@@ -64,6 +64,14 @@ public class AnimationsPageViewModel(
     // shockwaves, heat and lightning are drawn over the actor and under the cells, like the game
     private const int DistortionZ = -1;
 
+    // the Effekseer effects showing while the animation plays, one per effect, started when it first shows. They only
+    // play live, so stepping through frames doesn't show them
+    private readonly Dictionary<AnimationEffekseer, EffekseerEffect> _playingEffekseers = [];
+    private const int EffekseerZ = 1_000;
+
+    // effects picked since they last played, whose length is read from the effect when it plays
+    private readonly HashSet<AnimationEffekseer> _measureLength = [];
+
     #endregion
 
     #region Properties
@@ -205,6 +213,44 @@ public class AnimationsPageViewModel(
     }
 
     public AnimationLightning? FrameLightning => SelectedEntity?.Lightnings.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // the effects under Graphics\Effekseer, for the frame's Effekseer effect
+    public string[] EffekseerFiles
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    // an Effekseer effect starts playing on this frame
+    public bool StartsEffekseer
+    {
+        get => FrameEffekseer is not null;
+        set
+        {
+            if (SelectedEntity is null || value == StartsEffekseer) return;
+
+            if (value) SelectedEntity.Effekseers.Add(new AnimationEffekseer { Frame = SelectedFrame, Scale = 0.4 });
+            else SelectedEntity.Effekseers.Remove(FrameEffekseer!);
+            RefreshFrameDistortions();
+        }
+    }
+
+    public AnimationEffekseer? FrameEffekseer => SelectedEntity?.Effekseers.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // the combo box picks nothing while its list of files reloads, which must not clear the effect. A newly picked
+    // effect's length is filled in from the effect itself the next time it plays
+    public string? FrameEffekseerFile
+    {
+        get => FrameEffekseer?.File;
+        set
+        {
+            if (value is null || FrameEffekseer is not { } layer || layer.File == value) return;
+
+            layer.File = value;
+            _measureLength.Add(layer);
+            OnPropertyChanged();
+        }
+    }
 
     // the lightning's colour for the colour picker (saved as #RRGGBB)
     public Windows.UI.Color LightningColor
@@ -364,6 +410,7 @@ public class AnimationsPageViewModel(
     protected override async Task LoadedAction()
     {
         RefreshAnimationImageFiles();
+        EffekseerFiles = graphicsService.GetEffekseerFiles();
         SfxFiles = mediaService.GetMediaFiles(Cache.Sfx);
         RefreshFrameSound();
         await LoadActorSprite();
@@ -426,6 +473,48 @@ public class AnimationsPageViewModel(
         OnPropertyChanged(nameof(StartsLightning));
         OnPropertyChanged(nameof(FrameLightning));
         OnPropertyChanged(nameof(LightningColor));
+        OnPropertyChanged(nameof(StartsEffekseer));
+        OnPropertyChanged(nameof(FrameEffekseer));
+        OnPropertyChanged(nameof(FrameEffekseerFile));
+    }
+
+    // the Effekseer effects going on the selected frame while the animation plays, around the middle of the actor
+    // the way the game places them. Each starts the first time it shows
+    private IEnumerable<PictureBox> FrameEffekseers()
+    {
+        if (!IsPlaying || SelectedEntity is not { } animation) yield break;
+
+        var centerX = AnchorX + (AnchorWidth / 2.0);
+        var centerY = AnchorY + (AnchorHeight / 2.0);
+        var frame = SelectedFrame;
+        foreach (var layer in animation.Effekseers.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            if (string.IsNullOrEmpty(layer.File)) continue;
+
+            var path = Path.Combine(graphicsService.GetEffekseerPath(), layer.File);
+            if (!_playingEffekseers.TryGetValue(layer, out var effect))
+            {
+                effect = new EffekseerEffect { Z = EffekseerZ };
+                layer.ApplyTo(effect, path, 1.0);
+                effect.Play();
+                _playingEffekseers[layer] = effect;
+            }
+
+            layer.ApplyTo(effect, path, 1.0);
+            effect.X = (int) (centerX + layer.X);
+            effect.Y = (int) (centerY + layer.Y);
+            MeasureLength(layer, effect);
+            yield return effect;
+        }
+    }
+
+    // a newly picked effect's length, once the effect has loaded and says how long it runs
+    private void MeasureLength(AnimationEffekseer layer, EffekseerEffect effect)
+    {
+        if (!_measureLength.Contains(layer) || effect.Length is <= 0 or > 6000) return;
+
+        layer.Length = effect.Length;
+        _measureLength.Remove(layer);
     }
 
     private void OnFrameDistortionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _ = RebuildSprites();
@@ -521,6 +610,7 @@ public class AnimationsPageViewModel(
         IsPlaying = true;
         SelectedCell = null;
         SelectedFrame = 1;
+        _ = RebuildSprites();
         PlayFrameSfx(1);
 
         _playTimer = new DispatcherTimer
@@ -556,6 +646,7 @@ public class AnimationsPageViewModel(
         if (!IsPlaying) return;
 
         IsPlaying = false;
+        _playingEffekseers.Clear();
         SelectedFrame = _tempFrame;
     }
 
@@ -947,6 +1038,9 @@ public class AnimationsPageViewModel(
                 BlendMode = effect.BlendMode
             });
         }
+
+        // the Effekseer effects go over the cells, like the game
+        rebuilt.AddRange(FrameEffekseers());
 
         // Swap the contents in one tight synchronous batch
         Sprites.Clear();

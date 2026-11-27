@@ -165,6 +165,23 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
         return Path.Combine(locationService.GameDirectory!, "Graphics", "Animations");
     }
 
+    // Effekseer effects (.efkefc), each pack in its own folder with its Texture, Model and Materials folders
+    public string GetEffekseerPath()
+    {
+        return Path.Combine(locationService.GameDirectory!, "Graphics", "Effekseer");
+    }
+
+    // every effect under Graphics\Effekseer, as paths from that folder ("EVFX Slash\EVFX02_01_SanguineEdge.efkefc")
+    public string[] GetEffekseerFiles()
+    {
+        var path = GetEffekseerPath();
+        if (!Directory.Exists(path)) return [];
+
+        return [.. Directory.GetFiles(path, "*.efkefc", SearchOption.AllDirectories)
+            .Select(x => Path.GetRelativePath(path, x))
+            .Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
     // the maps' ground pictures (Graphics\Maps\Ground\mapN.png)
     public string GetMapGroundPath()
     {

@@ -4,8 +4,8 @@ using MercuryLibrary.WinUI3Components;
 
 namespace GameMaker.UX.ViewModels.EquipmentPage;
 
-// one state's tick box in a Resist States list: equipment's, or another state's
-public class StateResistViewModel(State state, List<Guid> resistStates) : PropertyChangedUpdater
+// one state's tick box in a list of states: equipment's or another state's Resist States, or a fighter's Battle Start States
+public class StateResistViewModel(State state, ICollection<Guid> resistStates) : PropertyChangedUpdater
 {
     public string Name => state.Name;
 

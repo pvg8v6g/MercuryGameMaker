@@ -484,6 +484,7 @@ public class MapScene(
             if (gameStateService.Battle is null) partyStates.Tick();
         }
         UpdateCamera(map);
+        if (!paused) animationSystem.UpdateScreen(Camera);
         mapWeather.Update(Camera);
         screenLayers.Update(Camera);
         if (!paused)

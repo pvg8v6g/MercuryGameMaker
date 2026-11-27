@@ -10,6 +10,7 @@
       xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
       xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
       xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:engineComboBox="using:GameMaker.UX.Components.EngineComboBox"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance termsPage:TermsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
@@ -91,12 +92,22 @@
       </Grid>
     </enginePanel:EnginePanel>
 
-    <!-- the sound effect the victory screen plays when it opens -->
+    <!-- the banner played after the pickup time, and the sound effect the victory screen plays when it opens -->
     <enginePanel:EnginePanel Grid.Row="0"
                              Grid.Column="1"
                              Title="Victory">
       <StackPanel Spacing="10"
                   Width="300">
+        <engineComboBox:EngineComboBox Header="Victory Animation"
+                                       IsClearable="True"
+                                       PlaceholderText="None"
+                                       HorizontalAlignment="Stretch"
+                                       ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                       SelectedValue="{x:Bind ViewModel.Settings.VictoryAnimation, Mode=TwoWay}"
+                                       DisplayMemberPath="Name"
+                                       SelectedValuePath="Guid"
+                                       ToolTipService.ToolTip="The animation played in the middle of the screen once the pickup time after a win is over, such as a VICTORY banner. The victory screen opens the moment it finishes." />
+
         <ComboBox Header="Victory SFX"
                   HorizontalAlignment="Stretch"
                   ItemsSource="{x:Bind ViewModel.SfxFiles, Mode=OneWay}"
@@ -152,6 +163,16 @@
                   ItemsSource="{extensions:EnumValues EnumType=enums:DefeatOutcome}"
                   SelectedItem="{x:Bind ViewModel.Defeat, Mode=TwoWay}"
                   ToolTipService.ToolTip="Game Over: the game is over and goes back to the title or the last save. Retry: the same battle is fought again from the start. A battle whose troop is marked Can Lose is never a game over, the story just carries on." />
+
+        <engineComboBox:EngineComboBox Header="Defeat Animation"
+                                       IsClearable="True"
+                                       PlaceholderText="None"
+                                       HorizontalAlignment="Stretch"
+                                       ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                       SelectedValue="{x:Bind ViewModel.Settings.DefeatAnimation, Mode=TwoWay}"
+                                       DisplayMemberPath="Name"
+                                       SelectedValuePath="Guid"
+                                       ToolTipService.ToolTip="The animation played in the middle of the screen the moment the party falls, such as a DEFEAT banner. The Game Over screen waits for it to finish. It doesn't play in a battle whose troop is marked Can Lose." />
 
         <ComboBox Header="Defeat SFX"
                   HorizontalAlignment="Stretch"

@@ -13,6 +13,8 @@
       xmlns:engineComboBox="using:GameMaker.UX.Components.EngineComboBox"
       xmlns:animations="using:GameLibrary.Models.Animations"
       xmlns:behaviors="using:GameLibrary.Behaviors"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance statesPage:StatesPageViewModel}">
   <Grid ColumnSpacing="10"
@@ -324,6 +326,69 @@
                      TextWrapping="Wrap"
                      MaxWidth="260"
                      Text="The element of a state's damage is set on its Tick Arte (Element Type on the Artes page)." />
+        </StackPanel>
+      </enginePanel:EnginePanel>
+      <!-- what the state does to hits, casts and control while it lasts -->
+      <enginePanel:EnginePanel Title="Combat"
+                               Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+        <StackPanel Spacing="10">
+          <engineTextBox:EngineTextBox Header="Damage Taken (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.DamageTaken, Mode=TwoWay, FallbackValue='100', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="How much of all damage the holder takes: 100 is normal, 50 is half (a shield), 0 is none at all (Invincible), 125 is a quarter more (Marked). Several states multiply, and each stack counts." />
+          <engineTextBox:EngineTextBox Header="Life Steal (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.LifeSteal, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="The percent of the Life damage the holder deals with its artes that heals it." />
+          <engineTextBox:EngineTextBox Header="Reflect (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.Reflect, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="The percent of the damage the holder takes from a hit that's dealt straight back to whoever hit it (a counter)." />
+          <engineTextBox:EngineTextBox Header="Redirect to Source (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.Redirect, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="The percent of the damage the holder takes that goes to whoever applied the state instead: a bodyguard. Nothing moves once the source has fallen." />
+          <engineTextBox:EngineTextBox Header="Cast Time (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.CastSpeed, Mode=TwoWay, FallbackValue='100', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="How long the holder's casts take: 100 is normal, 50 is twice as fast, 0 makes them instant. Several states multiply." />
+          <engineTextBox:EngineTextBox Header="Healing Threat (%)"
+                                       InputType="Integer"
+                                       Text="{x:Bind ViewModel.SelectedEntity.HealThreat, Mode=TwoWay, FallbackValue='100', UpdateSourceTrigger=PropertyChanged}"
+                                       Tooltip="How much of the usual Threat the holder's healing builds: 100 is normal, 0 is none." />
+          <ComboBox Header="Team"
+                    ItemsSource="{extensions:EnumValues EnumType=enums:StateTeam}"
+                    SelectedItem="{x:Bind ViewModel.SelectedEntity.Team, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch"
+                    ToolTipService.ToolTip="The side the holder fights for while it lasts. Source: whoever applied it (Charmed). Neutral: against everyone (Confused). Everyone else still treats the holder by its Original Team. The newest team-changing state wins, and the AI drives the holder while it lasts." />
+          <CheckBox Content="Can't Fall"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.CantFall, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="A hit that would take the holder's last Life leaves it on 1 instead (Undying)." />
+          <CheckBox Content="Seal"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.Seal, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="The holder can't use artes that have a cast time. Instant artes still work (Silence stops them all)." />
+          <CheckBox Content="Fear"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.Fear, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="The holder runs from whoever applied it and can't use artes. The AI drives it, even the leader. Tick Ends When Source Falls too." />
+          <CheckBox Content="Unstoppable"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.Unstoppable, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="The holder can't be knocked back. Add Stunned to its Resist States to keep stuns off as well." />
+          <CheckBox Content="Ends on Damage"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.EndsOnDamage, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="It ends the moment the holder takes damage (Asleep)." />
+          <CheckBox Content="Ends on Acting"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.EndsOnAction, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="It ends the moment the holder uses an arte (Hidden)." />
+          <CheckBox Content="AI Takes Control"
+                    IsChecked="{x:Bind ViewModel.SelectedEntity.AiControl, Mode=TwoWay, FallbackValue=False}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="The AI drives the holder while it lasts, even the leader. A team change or a fear does this anyway." />
         </StackPanel>
       </enginePanel:EnginePanel>
     </StackPanel>

@@ -37,8 +37,10 @@ public class HitCalculator(BattleAttributes attributes)
 
     // afterHit runs once the hit roll is passed and before any damage is worked out: the arte's states go on then, so
     // they count toward its own damage. A state's tick never misses (the state already landed), but it can still crit
-    public HitOutcome Resolve(Arte arte, AttackerSnapshot attacker, BattleFighter target, Action? afterHit = null, bool fromBehind = false, bool tick = false)
+    // modifiers are what the arte's effects add for this one target (a bonus on a low-Life target, missing-Life scaling)
+    public HitOutcome Resolve(Arte arte, AttackerSnapshot attacker, BattleFighter target, Action? afterHit = null, bool fromBehind = false, bool tick = false, HitModifiers? modifiers = null)
     {
+        var extra = modifiers ?? HitModifiers.None;
         var heals = arte.HpDamage < 0;
 
         // 2. hit or miss: healing, a state's tick, and anything landing on the attacker's own side never miss
@@ -71,7 +73,10 @@ public class HitCalculator(BattleAttributes attributes)
         if (fromBehind && !heals && !friendly) value *= BehindMultiplier;
 
         // 8. critical
-        var critical = _random.NextDouble() < CriticalChance(attacker);
+        // 7c. the arte's own multiplier for this target (its bonus, missing Life)
+        value *= extra.Multiplier;
+
+        var critical = extra.AlwaysCrits || _random.NextDouble() < CriticalChance(attacker) + (extra.CritBonus / 100.0);
         if (critical) value *= CriticalMultiplier;
 
         // 9. Variance, a share of the hit either way
@@ -102,6 +107,12 @@ public class HitCalculator(BattleAttributes attributes)
     }
 
     #endregion
+}
+
+// what an arte's effects change about one hit: times the damage, percent points of crit chance, and a sure crit
+public record HitModifiers(double Multiplier, int CritBonus, bool AlwaysCrits)
+{
+    public static HitModifiers None { get; } = new(1, 0, false);
 }
 
 // a hit's result: missed, or how much Life it takes (positive) or gives (negative), and whether it was critical

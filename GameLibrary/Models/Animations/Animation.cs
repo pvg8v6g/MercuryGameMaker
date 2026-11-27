@@ -47,6 +47,13 @@ public partial class Animation : BaseModel
         set => SetField(ref field, value);
     } = [];
 
+    // Effekseer effects drawn live around the target, each starting on its frame
+    public ObservableCollection<AnimationEffekseer> Effekseers
+    {
+        get;
+        set => SetField(ref field, value);
+    } = [];
+
     // sounds played on their frame, an animation can be only sounds
     public ObservableCollection<AnimationSound> Sounds
     {
@@ -54,7 +61,7 @@ public partial class Animation : BaseModel
         set => SetField(ref field, value);
     } = [];
 
-    // the last frame anything happens on: a cell, a tint, a sound, or a shockwave, heat or lightning still going
+    // the last frame anything happens on: a cell, a tint, a sound, or a shockwave, heat, lightning or effect still going
     public int LastFrame()
     {
         return Effects.Select(x => x.Frame)
@@ -63,6 +70,7 @@ public partial class Animation : BaseModel
             .Concat(Shockwaves.Select(x => x.LastFrame))
             .Concat(HeatHazes.Select(x => x.LastFrame))
             .Concat(Lightnings.Select(x => x.LastFrame))
+            .Concat(Effekseers.Select(x => x.LastFrame))
             .DefaultIfEmpty(0)
             .Max();
     }

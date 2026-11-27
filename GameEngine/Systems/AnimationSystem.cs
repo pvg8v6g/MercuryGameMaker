@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using GameEngine.Models;
+using GameEngine.Scenes;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.Animations;
 using GameLibrary.Models.Artes;
@@ -49,13 +50,19 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     // full sheet path to the size of one of its cells, in unscaled pixels
     private readonly ConcurrentDictionary<string, double> _cellSizes = [];
 
+    // animations playing in the middle of the screen rather than on an entity (a battle's Victory or Defeat banner)
+    private readonly List<PlayingAnimation> _screen = [];
+
     #endregion
 
     #region Load
 
-    // the animations the map's pages can play are measured with the map, so they start straight away
+    // the animations the map's pages can play are measured with the map, so they start straight away. A banner from the
+    // map being left doesn't follow the party onto the next one
     public async Task Load(IReadOnlyList<MapEntity> entities)
     {
+        _screen.Clear();
+
         var animations = entities
             .SelectMany(x => x.Entity.Pages)
             .SelectMany(x => AllActions(x.Actions))
@@ -101,10 +108,26 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
 
     public bool IsPlaying(MapEntity entity) => entity.State<AnimationState>().Playing.Count > 0;
 
+    // starts the animation in the middle of the screen, where it stays while the camera moves. It has no target, so its
+    // tints and its Plays Behind setting do nothing
+    public void PlayOnScreen(Guid? animationId)
+    {
+        if (Find(animationId) is not { } animation || animation.LastFrame() is var lastFrame && lastFrame < 1) return;
+
+        var playing = new PlayingAnimation(animation, lastFrame);
+        _screen.Add(playing);
+        if (Sheets(animation).All(_cellSizes.ContainsKey)) return;
+
+        playing.Waiting = true;
+        _ = MeasureThen(animation, playing);
+    }
+
+    public bool IsPlayingOnScreen => _screen.Count > 0;
+
     // the cells showing this update, for the scene to draw
     public IEnumerable<SceneSprite> Sprites(IEnumerable<MapEntity> entities)
     {
-        return entities.SelectMany(x => x.State<AnimationState>().Playing).SelectMany(x => x.Showing);
+        return entities.SelectMany(x => x.State<AnimationState>().Playing).Concat(_screen).SelectMany(x => x.Showing);
     }
 
     #endregion
@@ -138,7 +161,33 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             PlaySounds(playing);
             ShowFrame(playing, centerX, centerY);
             ShowDistortions(playing, centerX, centerY);
+            ShowEffekseers(playing, centerX, centerY);
             if (playing.Animation.PlaysBehind) PutBehind(playing, behind);
+        }
+    }
+
+    // the screen animations move on a frame, around the middle of what the camera shows (called by the scene once the
+    // camera has moved for this update, so they don't trail it)
+    public void UpdateScreen(GameCamera camera)
+    {
+        if (_screen.Count == 0) return;
+
+        var centerX = camera.X + (gameDataService.GameWidth / 2.0);
+        var centerY = camera.Y + (gameDataService.GameHeight / 2.0);
+        foreach (var playing in _screen.ToArray())
+        {
+            if (playing.Waiting) continue;
+
+            if (++playing.Frame > playing.LastFrame)
+            {
+                _screen.Remove(playing);
+                continue;
+            }
+
+            PlaySounds(playing);
+            ShowFrame(playing, centerX, centerY);
+            ShowDistortions(playing, centerX, centerY);
+            ShowEffekseers(playing, centerX, centerY);
         }
     }
 
@@ -231,6 +280,29 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             sprite.Y = centerY + (startY * scale);
             bolt.ToX = (float) ((endX - startX) * scale);
             bolt.ToY = (float) ((endY - startY) * scale);
+            playing.Showing.Add(sprite);
+        }
+    }
+
+    // the Effekseer effects playing on this frame, around the middle of the target. Each one starts when it first shows
+    // and stops when it's no longer handed to the canvas (its last frame, or the animation ending). It turns and mirrors
+    // with the animation's placement, the same as the cells
+    private void ShowEffekseers(PlayingAnimation playing, double centerX, double centerY)
+    {
+        var scale = gameDataService.ScaleFactor;
+        var frame = playing.Frame;
+        var (turn, mirror) = playing.Placement?.EffectTurn() ?? (0, false);
+        foreach (var layer in playing.Animation.Effekseers.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            if (string.IsNullOrEmpty(layer.File)) continue;
+
+            var path = Path.Combine(graphicsService.GetEffekseerPath(), layer.File);
+            var sprite = playing.Effekseer(layer, path, AnimationZ);
+            layer.ApplyTo((EffekseerEffect) sprite.Picture, path, scale, turn, mirror);
+
+            var (x, y) = Placed(playing, layer.X, layer.Y);
+            sprite.X = centerX + (x * scale);
+            sprite.Y = centerY + (y * scale);
             playing.Showing.Add(sprite);
         }
     }

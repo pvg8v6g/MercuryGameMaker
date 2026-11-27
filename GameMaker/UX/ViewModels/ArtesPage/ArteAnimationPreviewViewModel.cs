@@ -20,7 +20,7 @@ public record PreviewBox(double X, double Y, double Width, double Height);
 /// The Artes page's animation preview: the preview fighter standing on the anchor tile the way the game draws them,
 /// the hitboxes the game would use for the picked direction, and the caster animation placed the way the game places
 /// it (the animation for that direction by Id, or one animation mirrored, turned and moved). It shows the first frame
-/// until Play runs it once. Cells only: sounds, shockwaves and heat aren't previewed.
+/// until Play runs it once. Cells and Effekseer effects only: sounds, shockwaves and heat aren't previewed.
 /// </summary>
 public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGraphicsService graphicsService) : PropertyChangedUpdater
 {
@@ -40,6 +40,9 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
     private DispatcherTimer? _timer;
     private int _frame;
     private int _version;
+
+    // the Effekseer effects started in this play, so each starts once
+    private readonly HashSet<EffekseerEffect> _started = [];
 
     #endregion
 
@@ -136,14 +139,27 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
         return (turned ?? animation, null);
     }
 
-    // every frame's cells as pictures, worked out once so playing only swaps them
+    // every frame's cells as pictures, worked out once so playing only swaps them. An Effekseer effect is one picture
+    // in every frame it plays on, started when it first shows
     private async Task<List<PictureBox[]>> Frames(Animation animation, ArteAnimationPlacement? placement, double centerX, double centerY)
     {
         var frames = new List<PictureBox[]>();
         var folder = graphicsService.GetAnimationImagesPath();
+        var (turn, mirror) = placement?.EffectTurn() ?? (0, false);
+        var effects = animation.Effekseers.Where(x => !string.IsNullOrEmpty(x.File)).Select(layer =>
+        {
+            var effect = new EffekseerEffect { Z = int.MaxValue };
+            layer.ApplyTo(effect, Path.Combine(graphicsService.GetEffekseerPath(), layer.File!), 1.0, turn, mirror);
+            var (x, y) = placement?.Place(layer.X, layer.Y) ?? (layer.X, layer.Y);
+            effect.X = (int) Math.Round(centerX + x);
+            effect.Y = (int) Math.Round(centerY + y);
+            return (Layer: layer, Effect: effect);
+        }).ToArray();
+
         for (var frame = 1; frame <= animation.LastFrame(); frame++)
         {
             var cells = new List<PictureBox>();
+            cells.AddRange(effects.Where(x => frame >= x.Layer.Frame && frame <= x.Layer.LastFrame).Select(x => x.Effect));
             foreach (var effect in animation.Effects.Where(x => x.Frame == frame).OrderBy(x => x.Cell))
             {
                 if (string.IsNullOrEmpty(effect.Name)) continue;
@@ -176,13 +192,23 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
         return frames;
     }
 
-    // the fighter under one frame's cells. Before playing, the first frame with any cells shows, to place it by
+    // the fighter under one frame's cells. Before playing, the first frame with any cells shows, to place it by.
+    // Effekseer effects only play live: each starts the frame it first shows, and none show before playing
     private void ShowFrame(int index)
     {
-        var cells = index >= 0 && index < _frames.Count ? _frames[index] : _frames.FirstOrDefault(x => x.Length > 0) ?? [];
+        var playing = index >= 0 && index < _frames.Count;
+        var cells = playing
+            ? _frames[index]
+            : _frames.Select(x => x.Where(c => c is not EffekseerEffect).ToArray()).FirstOrDefault(x => x.Length > 0) ?? [];
         Sprites.Clear();
         if (_fighter is not null) Sprites.Add(_fighter);
-        foreach (var cell in cells) Sprites.Add(cell);
+        foreach (var cell in cells)
+        {
+            if (cell is EffekseerEffect effect && _started.Add(effect)) effect.Play();
+            Sprites.Add(cell);
+        }
+
+        if (!playing) _started.Clear();
     }
 
     private void Play()

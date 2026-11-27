@@ -1,4 +1,5 @@
 using GameEngine.Models.Battle;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Models.States;
 using GameLibrary.Services.GameData;
@@ -27,7 +28,7 @@ public class BattleStates(IGameDataService gameDataService)
     // silenced fighters can't use artes, and neither can stunned ones unless every stun-lock state they hold lets them
     public bool BlocksArtes(BattleFighter fighter)
     {
-        if (fighter.States.Any(x => x.State.Silence)) return true;
+        if (fighter.States.Any(x => x.State.Silence || x.State.Fear)) return true;
 
         var stuns = fighter.States.Where(x => x.State.StunLock).ToArray();
         return stuns.Length > 0 && stuns.Any(x => !x.State.CanUseArtes);
@@ -51,15 +52,15 @@ public class BattleStates(IGameDataService gameDataService)
     public bool Has(BattleFighter fighter, Guid state) => fighter.States.Any(x => x.State.Guid == state);
 
     /// <summary>
-    /// Puts a state on a fighter. Nothing can be added to an Incapacitated fighter, equipment can resist it, bosses
-    /// resist stun-lock states, and one already there is ignored unless it stacks. Chance is the percent chance of it going
-    /// on at all (100 always does). Returns whether it went on.
+    /// Puts a state on a fighter. Nothing can be added to an Incapacitated fighter, equipment or a held state can resist
+    /// it, and one already there is ignored unless it stacks. Chance is the percent chance of it going on at all (100
+    /// always does). Returns whether it went on. Being a boss resists nothing: a boss that should shrug states off starts
+    /// the battle with a state that resists them.
     /// </summary>
     public bool Add(BattleFighter fighter, Guid id, AttackerSnapshot attacker, int chance = 100)
     {
         if (id == IncapacitatedId || fighter.IsDown) return false;
         if (gameDataService.States.FirstOrDefault(x => x.Guid == id) is not { } state) return false;
-        if (state.StunLock && fighter.IsBoss) return false;
         if (Resists(fighter.Stats, fighter.States.Select(x => x.State), id)) return false;
         if (chance < 100 && Random.Shared.Next(100) >= chance) return false;
 
@@ -145,6 +146,50 @@ public class BattleStates(IGameDataService gameDataService)
     public double SpeedFactor(BattleFighter fighter) => fighter.States.Aggregate(1.0, (factor, x) => factor * x.State.MoveSpeed / 100.0);
 
     public double ElementChange(BattleFighter fighter, Guid element) => fighter.States.Sum(x => (x.State.ElementChanges.GetValueOrDefault(element, 100) - 100.0) * x.Stacks);
+
+    // the share of damage the fighter takes: every state's Damage Taken multiplied together, for every stack (1 is normal)
+    public double DamageTaken(BattleFighter fighter) => fighter.States.Aggregate(1.0, (factor, x) => factor * Math.Pow(x.State.DamageTaken / 100.0, x.Stacks));
+
+    public bool CantFall(BattleFighter fighter) => fighter.States.Any(x => x.State.CantFall);
+
+    // the percent of the damage it deals that heals it, from its states
+    public int LifeSteal(BattleFighter fighter) => fighter.States.Sum(x => x.State.LifeSteal * x.Stacks);
+
+    public int Reflect(BattleFighter fighter) => fighter.States.Sum(x => x.State.Reflect * x.Stacks);
+
+    // the newest state that sends part of the fighter's damage to its source, while that source is still standing
+    public BattleState? Redirect(BattleFighter fighter) => fighter.States.LastOrDefault(x => x.State.Redirect > 0 && !x.Source.IsDown && x.Source != fighter);
+
+    // how long its casts take: every state's Cast Speed multiplied together (1 is normal)
+    public double CastSpeed(BattleFighter fighter) => fighter.States.Aggregate(1.0, (factor, x) => factor * x.State.CastSpeed / 100.0);
+
+    public double HealThreat(BattleFighter fighter) => fighter.States.Aggregate(1.0, (factor, x) => factor * x.State.HealThreat / 100.0);
+
+    public bool Unstoppable(BattleFighter fighter) => fighter.States.Any(x => x.State.Unstoppable);
+
+    public bool Seals(BattleFighter fighter) => fighter.States.Any(x => x.State.Seal);
+
+    // whoever the fighter is running from, the newest fear first. A source that fell doesn't count
+    public BattleFighter? FearedOf(BattleFighter fighter) => fighter.States.LastOrDefault(x => x.State.Fear && !x.Source.IsDown && x.Source != fighter)?.Source;
+
+    // the team the fighter's states put it on: the newest team-changing state wins, otherwise its Original Team
+    public int TeamOf(BattleFighter fighter)
+    {
+        if (fighter.States.LastOrDefault(x => x.State.Team != StateTeam.None) is not { } changing) return fighter.OriginalTeam;
+
+        return changing.State.Team == StateTeam.Neutral ? BattleFighter.NeutralTeam : changing.Source.OriginalTeam;
+    }
+
+    // the AI drives it while it holds a state that says so, a team change or a fear
+    public bool AiControlled(BattleFighter fighter) => fighter.States.Any(x => x.State.AiControl || x.State.Team != StateTeam.None || x.State.Fear);
+
+    // the states that end on damage, or on acting, go
+    public bool EndOnDamage(BattleFighter fighter) => fighter.States.RemoveAll(x => x.State.EndsOnDamage) > 0;
+
+    public bool EndOnAction(BattleFighter fighter) => fighter.States.RemoveAll(x => x.State.EndsOnAction) > 0;
+
+    // every Friendly state goes (a dispel)
+    public bool RemovePositive(BattleFighter fighter) => fighter.States.RemoveAll(x => x.State.Friendly) > 0;
 
     #endregion
 

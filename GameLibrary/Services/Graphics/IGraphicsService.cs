@@ -32,6 +32,8 @@ public interface IGraphicsService
     int GetCharacterIndexFromDirection(string fileName, int index, Direction direction);
     Task<CroppedImage> GetCharacter(string fileName, int index, Direction direction);
     string GetAnimationImagesPath();
+    string GetEffekseerPath();
+    string[] GetEffekseerFiles();
     string GetMapGroundPath();
     FileSelection[] GetAnimationImages();
     Task<CroppedImage> GetAnimationImage(string fileName, int frame);

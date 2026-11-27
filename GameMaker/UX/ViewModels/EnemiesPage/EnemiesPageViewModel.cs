@@ -15,6 +15,7 @@ using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Models.ActorsPage;
 using GameMaker.UX.Models.EnemiesPage;
+using GameMaker.UX.ViewModels.EquipmentPage;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
 using MercuryLibrary.Extensions;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
@@ -41,6 +42,9 @@ public partial class EnemiesPageViewModel(
     public ObservableCollection<EnemyAttributeViewModel> AttributeStats { get; } = [];
 
     public ObservableCollection<ActorElementModel> ElementResistanceStats { get; } = [];
+
+    // the states this enemy starts every battle with (a boss's resist state, say)
+    public ObservableCollection<StateResistViewModel> StartStates { get; } = [];
 
     public Item[] AllItems =>
     [
@@ -306,8 +310,11 @@ public partial class EnemiesPageViewModel(
     {
         AttributeStats.Clear();
         ElementResistanceStats.Clear();
+        StartStates.Clear();
 
         if (SelectedEntity is null) return;
+
+        foreach (var state in GameDataService.States) StartStates.Add(new StateResistViewModel(state, SelectedEntity.States));
 
         foreach (var attribute in GameDataService.Attributes)
         {

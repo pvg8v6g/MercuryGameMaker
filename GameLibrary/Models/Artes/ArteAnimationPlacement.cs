@@ -62,6 +62,14 @@ public partial class ArteAnimationPlacement : PropertyChangedUpdater
         return ((x * cos) - (y * sin) + OffsetX, (x * sin) + (y * cos) + OffsetY);
     }
 
+    // the placement as one clockwise turn and a left to right mirror, for an Effekseer effect (which can only mirror
+    // left to right): a mirror up and down is a mirror left to right and half a turn, and both mirrors together are
+    // only the half turn
+    public (double Turn, bool Mirror) EffectTurn()
+    {
+        return (Rotation + (MirrorVertical ? 180 : 0), Mirror != MirrorVertical);
+    }
+
     // a cell's own scale and rotation once the animation is mirrored and turned. The renderer scales a picture before
     // it turns it, so a mirror is a negative width (or height), and the cell's own turn goes the other way inside one
     // mirror. Both mirrors together are a half turn, so the cell's turn goes its own way again

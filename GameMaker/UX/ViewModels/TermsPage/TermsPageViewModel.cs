@@ -8,7 +8,7 @@ using GameLibrary.Services.Media;
 namespace GameMaker.UX.ViewModels.TermsPage;
 
 /// <summary>
-/// The words and icons the game uses for Life, Mana and money, the sound effects the victory and game over screens play, and
+/// The words and icons the game uses for Life, Mana and money, the banners and sound effects that end a battle, and
 /// what a lost battle leads to (Settings\GameSettings.data), so a game can call them HP and MP, Magic, Gold and so on.
 /// </summary>
 public class TermsPageViewModel(IGameDataService gameDataService, IMediaService mediaService, IAudioService audioService) : BaseViewModel
@@ -23,6 +23,9 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
 
     // the settings are replaced when a game loads, so the page reads them fresh each time it opens
     public GameSettings Settings => gameDataService.GameSettings;
+
+    // the animations the Victory and Defeat banners are chosen from
+    public IGameDataService GameDataService => gameDataService;
 
     // the files in Media\SFX
     public string[] SfxFiles

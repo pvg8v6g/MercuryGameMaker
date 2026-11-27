@@ -348,9 +348,13 @@ public partial class TroopsPageViewModel(
 
     private void AddEnemyAction(Fighter enemy)
     {
+        AddTroopEnemy(new TroopEnemy { EnemyGuid = enemy.Guid }, enemy);
+    }
+
+    private void AddTroopEnemy(TroopEnemy troopEnemy, Fighter enemy)
+    {
         if (SelectedEntity is null) return;
 
-        var troopEnemy = new TroopEnemy { EnemyGuid = enemy.Guid };
         SelectedEntity.Enemies.Add(troopEnemy);
 
         var model = new TroopEnemyModel(troopEnemy, enemy, gameDataService.GridSize);
@@ -365,12 +369,13 @@ public partial class TroopsPageViewModel(
         CopiedTroopEnemy = SelectedTroopEnemy;
     }
 
-    // pasted enemies start unplaced and selected so the next arena click places them
+    // a pasted enemy keeps the copied one's spawn and spot, and is selected so an arena click can move it
     private void PasteEnemyAction()
     {
-        if (CopiedTroopEnemy is null) return;
-        var enemy = Enemies.FirstOrDefault(x => x.Guid == CopiedTroopEnemy.TroopEnemy.EnemyGuid);
-        if (enemy is not null) AddEnemyAction(enemy);
+        if (CopiedTroopEnemy?.TroopEnemy is not { } copied) return;
+        if (Enemies.FirstOrDefault(x => x.Guid == copied.EnemyGuid) is not { } enemy) return;
+
+        AddTroopEnemy(new TroopEnemy { EnemyGuid = copied.EnemyGuid, Spawn = copied.Spawn, X = copied.X, Y = copied.Y }, enemy);
     }
 
     private void DeleteEnemyAction()

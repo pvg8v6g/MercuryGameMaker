@@ -202,4 +202,178 @@ public partial class Arte : BaseModel
     }
 
     #endregion
+
+    #region Effects
+
+    // how many times it lands, Hit Interval updates apart. Every hit lands on the spot (and facing) of the first one, so
+    // a flurry stays on its tile and healing ground stays where it was put, even if the user walks away
+    public int Hits
+    {
+        get;
+        set => SetField(ref field, Math.Max(1, value));
+    } = 1;
+
+    public int HitInterval
+    {
+        get;
+        set => SetField(ref field, Math.Max(1, value));
+    } = 10;
+
+    // percent points added to the user's critical chance for this arte (30 is 30% more likely)
+    public int CritBonus
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public bool AlwaysCrits
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the percent of the Life damage it deals that heals the user
+    public int LifeSteal
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    // Mana the user gets back for every fighter it lands on
+    public int ManaGain
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // tiles every fighter it lands on is pushed away from where it came from. Unstoppable fighters stay put
+    public int KnockBack
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    // how it moves its user, and how far (tiles)
+    public ArteMove UserMove
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public int MoveTiles
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    } = 3;
+
+    // strips every Friendly state off the fighters it lands on (buffs, wards)
+    public bool RemovePositiveStates
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // breaks the cast of every fighter it lands on, whatever their Concentration
+    public bool BreaksCast
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // states put on the user when it's released, whoever else it lands on
+    public List<Guid> UserStates { get; init; } = [];
+
+    // another arte that goes off at the user right after this one, owned by them, with no cost, cast or cooldown: for an
+    // arte that does two things to different sides (taunt the enemies and shield yourself)
+    public Guid? AlsoActivates
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // a bonus on the targets that meet a condition: Bonus Damage times the damage and/or a sure crit
+    public ArteBonus BonusCondition
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public int BonusLifePercent
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 100));
+    } = 30;
+
+    public List<Guid> BonusStates { get; init; } = [];
+
+    public double BonusDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1;
+
+    public bool BonusCrits
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // it only lands on the targets that meet the bonus condition, and passes over the rest
+    public bool BonusRequired
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // stronger the more Life is missing: up to Missing Life Bonus percent more at no Life left
+    public MissingLifeScaling MissingLifeScaling
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public int MissingLifeBonus
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 100;
+
+    // it can only be used while the user is under this percent of their Life, 0 for any time
+    public int UserLifeBelow
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 100));
+    }
+
+    // after landing on its first target it jumps to the nearest other fighter in scope within Bounce Tiles, this many times
+    public int Bounces
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    public int BounceTiles
+    {
+        get;
+        set => SetField(ref field, Math.Max(1, value));
+    } = 3;
+
+    // when it's released one of these goes off instead, picked at random (a card drawn from the deck)
+    public List<Guid> RandomArtes { get; init; } = [];
+
+    // only one of the Add States goes on each target, picked at random
+    public bool RandomState
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // updates every arte of the fighters it lands on goes on cooldown for (60 = 1 second), 0 for none
+    public int TargetCooldown
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    #endregion
 }

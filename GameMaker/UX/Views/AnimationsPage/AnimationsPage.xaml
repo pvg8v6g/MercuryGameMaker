@@ -155,6 +155,95 @@
               </Flyout>
             </Button.Flyout>
           </Button>
+          <!-- an Effekseer effect (.efkefc from Graphics\Effekseer) drawn live around the target -->
+          <Button Style="{StaticResource AnimationToolButtonStyle}"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="Play an Effekseer effect around the target, starting on this frame. It only shows while the animation plays: press Play to see it.">
+            <StackPanel Spacing="2">
+              <FontIcon Glyph="&#xE734;"
+                        FontSize="20" />
+              <TextBlock Text="Effekseer"
+                         FontSize="10"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="Left">
+                <StackPanel Width="340"
+                            Spacing="10">
+                  <CheckBox Content="Play An Effect From This Frame"
+                            IsChecked="{x:Bind ViewModel.StartsEffekseer, Mode=TwoWay}" />
+                  <Grid ColumnSpacing="10"
+                        RowSpacing="10"
+                        Visibility="{x:Bind ViewModel.StartsEffekseer, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ComboBox Grid.ColumnSpan="2"
+                              Header="Effect"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.EffekseerFiles, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.FrameEffekseerFile, Mode=TwoWay}"
+                              ToolTipService.ToolTip="The effect, from Graphics\Effekseer. Each pack keeps its Texture, Model and Materials folders next to its effects." />
+                    <NumberBox Grid.Row="1"
+                               Header="X"
+                               SmallChange="1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.X, Mode=TwoWay, FallbackValue=0}"
+                               ToolTipService.ToolTip="Moves the effect from the middle of the target, in pixels." />
+                    <NumberBox Grid.Row="1"
+                               Grid.Column="1"
+                               Header="Y"
+                               SmallChange="1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.Y, Mode=TwoWay, FallbackValue=0}"
+                               ToolTipService.ToolTip="Moves the effect from the middle of the target, in pixels." />
+                    <NumberBox Grid.Row="2"
+                               Header="Scale"
+                               Minimum="0.05"
+                               SmallChange="0.05"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.Scale, Mode=TwoWay, FallbackValue=1}"
+                               ToolTipService.ToolTip="1 is the size in the pack's videos, made for RPG Maker's big battlers. About 0.4 suits a 48 x 96 character." />
+                    <NumberBox Grid.Row="2"
+                               Grid.Column="1"
+                               Header="Speed"
+                               Minimum="0.1"
+                               SmallChange="0.1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.Speed, Mode=TwoWay, FallbackValue=1}"
+                               ToolTipService.ToolTip="1 is normal speed, 2 plays it twice as fast." />
+                    <NumberBox Grid.Row="3"
+                               Header="Turn"
+                               SmallChange="15"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.Rotate, Mode=TwoWay, FallbackValue=0}"
+                               ToolTipService.ToolTip="Turns the effect clockwise, in degrees. For an arte that turns with its user, make it face down: the arte turns it for left, right and up." />
+                    <NumberBox Grid.Row="3"
+                               Grid.Column="1"
+                               Header="Length (frames)"
+                               Minimum="1"
+                               SmallChange="1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.FrameEffekseer.Length, Mode=TwoWay, FallbackValue=60}"
+                               ToolTipService.ToolTip="How many frames it plays at normal speed (60 is a second). Filled in from the effect the first time a newly picked effect plays." />
+                    <TextBlock Grid.Row="4"
+                               Grid.ColumnSpan="2"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"
+                               Text="Effekseer effects only show while the animation plays. The effect has no sound of its own: add the pack's sound with Sound." />
+                  </Grid>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
           <!-- a ring sent out from the target that bends the map and everyone on it as it spreads and fades -->
           <Button Style="{StaticResource AnimationToolButtonStyle}"
                   behaviors:PointerCursorBehavior.CursorType="Hand"

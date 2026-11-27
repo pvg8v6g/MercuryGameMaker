@@ -18,6 +18,9 @@ public class BattleFighter(MapEntity body, Fighter stats, bool isEnemy, bool isL
 
     public const int EnemyTeam = 1;
 
+    // the team of a fighter that's against everyone (Confused)
+    public const int NeutralTeam = 2;
+
     #endregion
 
     #region Properties
@@ -55,6 +58,9 @@ public class BattleFighter(MapEntity body, Fighter stats, bool isEnemy, bool isL
     public int CastLeft { get; set; }
 
     public int CastTotal { get; set; }
+
+    // the damage taken since the cast began, added up against the fighter's Concentration (it starts again with every cast)
+    public int CastDamage { get; set; }
 
     // Life reached 0: Incapacitated. Nothing but a revive can touch it
     public bool IsDown { get; set; }

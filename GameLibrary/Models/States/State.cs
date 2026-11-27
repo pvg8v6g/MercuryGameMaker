@@ -1,4 +1,6 @@
-﻿namespace GameLibrary.Models.States;
+﻿using GameLibrary.Enumerations;
+
+namespace GameLibrary.Models.States;
 
 public partial class State : BaseModel
 {
@@ -138,6 +140,105 @@ public partial class State : BaseModel
         get;
         set => SetField(ref field, value);
     } = 60;
+
+    // the percent of all damage the holder takes: 50 is half (a shield), 0 is none at all (Invincible), 125 is a quarter
+    // more (Marked). Several multiply
+    public int DamageTaken
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    } = 100;
+
+    // the holder can't fall: a hit that would take its last Life leaves it on 1 (Undying)
+    public bool CantFall
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the percent of the Life damage the holder deals that heals it
+    public int LifeSteal
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    // the percent of the damage the holder takes that's dealt straight back to whoever hit it
+    public int Reflect
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    }
+
+    // the percent of the damage the holder takes that goes to whoever applied the state instead (a bodyguard)
+    public int Redirect
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 100));
+    }
+
+    // how long the holder's casts take, in percent: 50 is twice as fast. Several multiply
+    public int CastSpeed
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    } = 100;
+
+    // the percent of the usual Threat the holder's healing builds: 0 is none
+    public int HealThreat
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    } = 100;
+
+    // the state ends the moment the holder takes damage (Asleep)
+    public bool EndsOnDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the state ends the moment the holder uses an arte (Hidden)
+    public bool EndsOnAction
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the holder can't be knocked back or moved by anyone else's arte
+    public bool Unstoppable
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // sealed: the holder can't use artes that have a cast time. Instant ones still work
+    public bool Seal
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // feared: the holder runs from whoever applied it and can't use artes
+    public bool Fear
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the team the holder fights for while it lasts (Charmed, Confused)
+    public StateTeam Team
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the AI drives the holder while it lasts, even the leader (a charmed or confused leader isn't the player's)
+    public bool AiControl
+    {
+        get;
+        set => SetField(ref field, value);
+    }
 
     #endregion
 }

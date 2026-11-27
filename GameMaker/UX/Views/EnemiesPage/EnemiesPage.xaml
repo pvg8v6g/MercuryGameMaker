@@ -4,6 +4,7 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:enemiesPage="using:GameMaker.UX.ViewModels.EnemiesPage"
+      xmlns:equipmentPage="using:GameMaker.UX.ViewModels.EquipmentPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
@@ -28,6 +29,7 @@
       <ColumnDefinition Width="{StaticResource DescriptionColumnWidth}" />
       <ColumnDefinition Width="*" />
       <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="Auto" />
     </Grid.ColumnDefinitions>
 
     <engineListView:EngineListView Grid.RowSpan="2" ItemsSource="{x:Bind ViewModel.GameDataService.Enemies}"
@@ -326,6 +328,46 @@
           </DataTemplate>
         </engineListView:EngineListView.ItemTemplate>
       </engineListView:EngineListView>
+    </enginePanel:EnginePanel>
+
+    <!-- states the enemy starts every battle with: a boss's resist state goes here -->
+    <enginePanel:EnginePanel Grid.Row="0"
+                             Grid.RowSpan="2"
+                             Grid.Column="4"
+                             Title="Battle Start States"
+                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <ItemsControl ItemsSource="{x:Bind ViewModel.StartStates, Mode=OneWay}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="15" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="equipmentPage:StateResistViewModel">
+            <Grid ColumnSpacing="10"
+                  ToolTipService.ToolTip="The enemy has the ticked state from the start of every battle. A boss can start with a state that resists others.">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <engineIcon:EngineIcon Grid.Column="0"
+                                     Icon="{x:Bind Icon}"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Text="{x:Bind Name}"
+                         VerticalAlignment="Center"
+                         TextWrapping="NoWrap"
+                         TextTrimming="CharacterEllipsis" />
+              <CheckBox Grid.Column="2"
+                        IsChecked="{x:Bind IsResisted, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </enginePanel:EnginePanel>
   </Grid>
 </Page>

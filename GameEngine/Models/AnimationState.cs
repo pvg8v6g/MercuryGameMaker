@@ -74,5 +74,18 @@ public class PlayingAnimation(Animation animation, int lastFrame)
         return sprite;
     }
 
+    // the Effekseer effect's sprite, kept while it plays and started once, when it first shows. It's drawn centred on
+    // where it's placed, so like a distortion it has no size for the renderer
+    public SceneSprite Effekseer(AnimationEffekseer source, string path, int z)
+    {
+        if (_distortions.TryGetValue(source, out var sprite)) return sprite;
+
+        var effect = new EffekseerEffect { EffectPath = path, Z = z };
+        effect.Play();
+        sprite = new SceneSprite(effect);
+        _distortions[source] = sprite;
+        return sprite;
+    }
+
     #endregion
 }

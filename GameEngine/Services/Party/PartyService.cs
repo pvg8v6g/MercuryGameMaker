@@ -49,6 +49,7 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
         if (gameDataService.Actors.FirstOrDefault(x => x.Guid == id) is not { } data || jsonService.Copy(data) is not { } copy) return null;
 
         gameStateService.Actors[id] = copy;
+        Learn(copy, 0, copy.Level);
         return copy;
     }
 
@@ -88,7 +89,9 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
     // a new level, and the life, mana and attributes its discipline's growths give at that level (static stats stay put)
     public void SetLevel(Fighter actor, int level)
     {
+        var before = actor.Level;
         actor.Level = Math.Clamp(level, MinLevel, Math.Max(MinLevel, gameDataService.LevelCap));
+        Learn(actor, before, actor.Level);
         if (actor.StaticStats || gameDataService.Disciplines.FirstOrDefault(x => x.Guid == actor.DisciplineGuid) is not { } discipline) return;
 
         if (Grown(discipline.LifeGrowthGuid, actor.Level) is { } life) actor.MaxLife = life;
@@ -138,6 +141,16 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
     #endregion
 
     #region Private Methods
+
+    // the artes on its level list for every level above from up to to: an arte it already knows, or one it was made to
+    // forget at a lower level, isn't learned twice. Going down a level forgets nothing
+    private static void Learn(Fighter actor, int from, int to)
+    {
+        foreach (var arte in actor.LevelArtes.Where(x => x.Level > from && x.Level <= to).OrderBy(x => x.Level))
+        {
+            if (arte.ArteGuid is { } id && !actor.Artes.Contains(id)) actor.Artes.Add(id);
+        }
+    }
 
     private int? Grown(Guid growthId, int level)
     {

@@ -71,6 +71,22 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value);
     }
 
+    // the animation (Animations page) played in the middle of the screen once a won battle's pickup time is over, a banner
+    // such as VICTORY. The victory screen opens the moment it finishes. None plays nothing
+    public Guid? VictoryAnimation
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // the animation played in the middle of the screen the moment the party falls in a battle that can end the game (not
+    // one marked Can Lose). The Game Over screen waits for it to finish. None plays nothing
+    public Guid? DefeatAnimation
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     // what losing a battle does once the Game Over screen is closed: the game is over, or the battle is fought again
     public DefeatOutcome Defeat
     {

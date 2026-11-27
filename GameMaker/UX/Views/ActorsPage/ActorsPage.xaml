@@ -15,6 +15,8 @@
       xmlns:markup="using:GameLibrary.MarkupExtensions"
       xmlns:enums="using:GameLibrary.Enumerations"
       xmlns:hitboxPreview="using:GameMaker.UX.Components.HitboxPreview"
+      xmlns:engineComboBox="using:GameMaker.UX.Components.EngineComboBox"
+      xmlns:artes="using:GameLibrary.Models.Artes"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance actorsPage:ActorsPageViewModel}">
   <Grid ColumnSpacing="10" Padding="5">
@@ -281,6 +283,66 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+    </enginePanel:EnginePanel>
+    <enginePanel:EnginePanel x:Name="ArtesPanel"
+                             Grid.Column="4"
+                             Grid.Row="0"
+                             Title="Artes"
+                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <StackPanel Spacing="15" Width="340">
+        <Button Content="Add Arte"
+                Command="{x:Bind ViewModel.AddLevelArteCommand}"
+                behaviors:PointerCursorBehavior.CursorType="Hand"
+                ToolTipService.ToolTip="Adds an arte the actor learns at a level. Set the level at or below the actor's starting level for an arte it knows when you meet it." />
+        <ItemsControl ItemsSource="{x:Bind ViewModel.LevelArtes, Mode=OneWay}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="10" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="actorsPage1:ActorArteModel">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="70" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <engineComboBox:EngineComboBox Grid.Column="0"
+                                               PlaceholderText="Arte"
+                                               ItemsSource="{x:Bind Artes, Mode=OneWay}"
+                                               SelectedValue="{x:Bind LevelArte.ArteGuid, Mode=TwoWay}"
+                                               SelectedValuePath="Guid"
+                                               MinHeight="48"
+                                               HorizontalAlignment="Stretch"
+                                               VerticalAlignment="Center"
+                                               ToolTipService.ToolTip="The arte the actor learns.">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="artes:Arte">
+                      <StackPanel Orientation="Horizontal" Spacing="10" MinHeight="36">
+                        <engineIcon:EngineIcon Icon="{x:Bind Icon, Mode=OneWay}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </engineComboBox:EngineComboBox>
+                <engineTextBox:EngineTextBox Grid.Column="1"
+                                             InputType="Integer"
+                                             Text="{x:Bind LevelArte.Level, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Tooltip="The level the actor learns it at. At or below the actor's starting level, it knows it when you meet it."
+                                             VerticalAlignment="Center" />
+                <Button Grid.Column="2"
+                        Command="{x:Bind RemoveCommand}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Removes this arte from the actor."
+                        VerticalAlignment="Center">
+                  <SymbolIcon Symbol="Delete" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
     </enginePanel:EnginePanel>
   </Grid>
 </Page>

@@ -434,6 +434,13 @@ that to about 11-21. At level 50 (Power 280) against Defense 200 it's about 163.
 
 ## States (user, 2026-11-20)
 
+**Battle Start States and bosses (user, 2026-11-26).** An enemy can start every battle with states, ticked under
+Battle Start States on the Enemies page (`Fighter.States`, put on in `BattleRunner.AddStartStates` after the party's
+carried states). They go on like any other state, so they can be resisted and one already held isn't doubled. **The
+Boss flag does nothing except show the Life bar at the top of the screen.** A boss that should shrug states off starts
+with a resist state instead (its Resist States list holds Confused, Charmed, Stunned and so on). The old rule that
+bosses resist every stun-lock state was removed from `BattleStates.Add`.
+
 **When a battle ends (user, 2026-11-20), every state is removed** unless that state specifically says it lasts past
 the battle. That needs a setting on states (something like "Remains after battle", off by default). Incapacitated is
 always cleared, and every fallen actor revives with 1 Life.
@@ -502,6 +509,47 @@ element changes (a rate like equipment's, 100% is no change, per stack), Resist 
 holder, owned by whoever applied the state, no cost, cast or cooldown; it lands on the holder whatever its scope says, never misses, and can still crit; user, 2026-11-23). Equipment's Resist
 States and Resist All States are checked when a state is added.
 
+**State options added for the arte trees (2026-11-26, Combat panel on the States page):** Damage Taken % (every
+state multiplies, per stack: 50 is a shield, 0 is Invincible, 125 is Marked), Can't Fall (a hit that would fell the
+holder leaves it on 1: Undying), Life Steal % (of the Life damage the holder deals), Reflect % (of the damage it takes,
+straight back at the hitter), Redirect to Source % (part of the damage it takes goes to whoever applied the state, and
+that fighter's own Damage Taken still counts: Bodyguard, Big Brother), Cast Time % (Charged is 50), Healing Threat %
+(Quiet Hands is 0), Team (None, Source = the applier's side, Neutral = against everyone; the newest wins, see Teams),
+Seal (no artes with a cast time), Fear (runs from the source, no artes), Unstoppable (no knock back), Ends on Damage
+(Asleep), Ends on Acting (Hidden) and AI Takes Control. A team change or a fear also hands the leader to the AI.
+Code: `State`, `BattleStates` (DamageTaken, Redirect, TeamOf, AiControlled and the rest), `BattleRunner.Land` and
+`TickStates`, `AiController.Update` (fear).
+
+**Arte effects (2026-11-26, the Effects button on the Artes page's Arte Damage panel):**
+
+- **Hits and Hit Interval:** an arte lands this many times. Every hit uses the spot and facing of the first one
+  (`PendingHit`), so a flurry stays on its tile and healing ground stays where it was put. They stop if the user falls.
+- **Crit Bonus** (percent points of crit chance), **Always Crits**, **Life Steal %**, **Mana Gain** (per fighter hit),
+  **Mana Damage** (now applied), **Target Cooldown** (every arte of the target goes on cooldown), **Breaks Casts**,
+  **Remove Good States** (a dispel) and **One Random Add State** (each target gets one of the ticked states).
+- **Moves the User:** Forward hits first and then dashes (a slide, so the hitboxes cover the path); Back, BehindTarget,
+  ToTarget and ToAlly leap first and then land the arte. Move Tiles is how far, or how far away the target can be.
+  Walls and fighters stop a move short.
+- **Knock Back:** tiles every target slides away from where the hit came from, unless it's Unstoppable.
+- **Bounces and Bounce Tiles:** after its first target it jumps on to the nearest untouched fighter in scope.
+- **Only Below Life %:** the arte can only be used while the user is under that share of their Life.
+- **Bonus:** Bonus When (TargetLowLife, UserLowLife, TargetHasState with the Bonus States), Bonus Damage (times),
+  Bonus Always Crits, and Only Lands With the Bonus (it passes over everyone else).
+- **Stronger With Missing Life:** the user's or the target's missing Life adds up to Missing Life Bonus % (straight line).
+- **User States:** put on the user when it's released.
+- **Also Activates:** a second arte that goes off at the user right after, free. It's how one arte does two things to
+  different sides (taunt the enemies and shield yourself, hurt the enemies and heal the allies). The installer names
+  these helpers "<arte> - <part>".
+- **Random Artes:** one of them goes off instead, drawn at random (Fortune Card). The AI judges it by its draws.
+
+The trees in `Tale Of Betrayal 1\Actors.md` were built from these on 2026-11-26 by `Reference\install_actor_artes.py`
+(numbers are first drafts from the tier). **Still to build:** summons (Sabine's Raise Dead, Bone Archer, Ghoul,
+Wraith, Raise the Fallen, The Barrow King, Army of the Dead, Corpse Burst, Bone Feast and Bound Soul), artes that change
+other artes (Double Down, Benediction, and properly Living Storm and Radiant Edge, which are stand-ins for now), drawn
+bolts between two fighters (Chain Lightning and Conduction strike from the sky on each target meanwhile), tethers that
+snap, a random tile inside an area (Thunderhead hits the whole area each second), Teamwork scaling, and the arte tree
+itself (artes aren't on any actor yet).
+
 The States page is a placeholder for now. **States can and should do whatever the game needs**, and options get added
 to the States page as they come up (stat changes, resistances, healing or damage over time, and so on). A missing
 option is never a reason to cut an idea.
@@ -528,6 +576,27 @@ option is never a reason to cut an idea.
   weapon attack, the Threat drop and 1-2 side quest artes, that's about 18, which fills the **18 key slots**.
 - Engine needs: a point cost and prerequisite list on artes (fighters already have level conditions on their artes),
   arte points on actors, granted artes, a starting list per actor, the respec setting, and a menu screen to buy artes.
+
+### Branches, gates and bridges (user, 2026-11-26)
+
+- **Every actor has several ways to play.** Their tree has **three branches**, each a complete build on its own
+  (Sabine: summoner, life drain damage, mind control), but the player can also mix them.
+- **A branch is about 9 artes and 30 points:** 2 Quick, 3 Standard, 2 Heavy, 1 Big and 1 Mystic.
+- **Gates by points spent in the branch,** instead of long prerequisite chains: Quick and Standard none, Heavy 6, Big
+  12, Mystic 22. Anyone can dip into a branch's early tools; only a committed build reaches its top.
+- **Bridge artes** sit between two branches and need one Heavy arte from each. They're the reward for a hybrid, so it's
+  more than two half-builds. Three bridges per actor (4 points each).
+- **One tree Mystic per actor:** learning one locks the other two. Granted artes (side quest Mystics like Army of the
+  Dead) don't count.
+- **Talents do the fine-tuning:** they swap freely, so some talents strengthen one branch and let a player lean one
+  way without a respec.
+- **Late joiners arrive with a small preset list and some unspent points,** so the player shapes them from the start.
+- With 49 points the builds come out as: **pure** (one full branch, 30, plus about 19 of the others' early tools),
+  **hybrid** (two branches up to Big, 22 each, plus their bridge) or **generalist** (the early tiers of all three
+  and the bridges).
+- Engine needs, all generic: a branch on each arte, a "points spent in branch" requirement, prerequisites that can
+  name artes from two branches, and a mutually exclusive group (the Mystics). Branch names and the gate numbers are
+  per game.
 
 ## Talents (user, 2026-11-20)
 
@@ -753,8 +822,8 @@ Options the player sets for each AI-controlled party member in the menu:
 - ~~Can a projectile detonate early by hitting something?~~ Answered by Detonate on Contact (2026-11-19).
 - ~~Is an activated arte's `Cost`, `CastTime` and cooldown ignored?~~ Answered (user, 2026-11-23): yes. An arte activated
   from a projectile has no cost, no cast time and no cooldown.
-- Concentration: does a hit on the user after the projectiles are fired do anything? The cast is already finished, so
-  probably not. (Nothing in step 5 links them.)
+- ~~Concentration: does a hit on the user after the projectiles are fired do anything?~~ Answered (user, 2026-11-25): no,
+  the cast is already finished. Concentration only breaks a cast that is still being cast (Step 15).
 - ~~Chains~~ Answered (user, 2026-11-23): an arte whose projectile activates another arte that fires projectiles of its
   own is a chain. The cap of 4 (`ArteChains.MaxDepth`) stays. Hitting it must never be silent: the Artes page shows a
   yellow warning over the Projectiles list when an arte's chain goes deeper than 4 (`ArtesPageViewModel.ShowsChainWarning`,
@@ -800,6 +869,17 @@ Parked on purpose, nothing here blocks the next step.
   Fire -20%), Red Fire and Burning (a Fire tick), Yellow Lightning and Stunned, Purple Dark and Hexed (Dark +30%). Pink is
   the healer: Sweet Spit, then Jelly Mend (heals around it) and Royal Jelly (heals a wide area and cures every ailment).
   Each colour resists its own element (half damage, Red a quarter) and is weak to one other (x1.5, Green x1.25).
+
+## Actor artes by level (user, 2026-11-26)
+
+- **The Actors page has an Artes panel.** Each row is an arte and the level the actor learns it at (`Fighter.LevelArtes`).
+  An arte at or below the actor's starting Level is known when you meet them; the rest are learned on the way.
+- **Learning happens in `PartyService`.** When an actor's game copy is made it learns everything up to its level, and each
+  level it gains (from experience or the Actor Level action) adds the artes for that level to its known Artes. Going down
+  a level forgets nothing, and an arte taken away by the Actor Arte action isn't learned again unless its level is
+  reached again.
+- **Still to build:** the victory screen doesn't say which artes were learned yet, and only the first artes known fit the
+  arte keys until the arte tree and slot menu exist.
 
 ## Inspecting enemies (user, 2026-11-23)
 
@@ -1074,3 +1154,29 @@ What the player knows about a normal enemy is earned, not given:
   - **No Items:** the holder can't use items (`BattleStates.BlocksItems`), and can do everything else.
   - **A plain stun still stops items too** (it stops everything), but a Stun-Lock state that lets the holder use artes (a
     root) no longer stops items, which fixes the old side effect of Step 11.
+- **Step 15, Concentration (user, 2026-11-25).** Damage taken during a cast can break it (`BattleRunner.TakeCastDamage`).
+  - **The rule.** Every point of damage that lowers a casting fighter's Life adds to `BattleFighter.CastDamage` (it
+    starts at 0 with every cast). The cast breaks the moment that total passes **Concentration x 2**
+    (`ConcentrationFactor`, a tuning value). The user wanted a cast to survive 3 or 4 ordinary hits, not 1 or 2: at level
+    50 that is 360 for Tavren, 680 for Odette and 160 for Garrick.
+  - **What counts.** Hits and an item that damages. **A state's tick never counts** (user, 2026-11-25): being poisoned
+    or burning doesn't stop anyone casting. Healing takes nothing off, a hit that does 0 adds
+    nothing, and a fighter that falls has nothing left to break. Concentration is read with the fighter's states
+    applied, so states that change it work. Enemies behave exactly the same (user, 2026-11-25).
+  - **When it breaks** the caster is free at once (`BreakCast`). The Mana was paid and the cooldown started when the
+    cast began, and nothing happens. A cast with no cast time can't be broken, and neither can an item (no cast).
+  - **No other effect for being hit during a cast** (user, 2026-11-25): no flinch, no popup, no sound.
+  - **Not built, with a place for it:** the animation for a broken cast. `BattleRunner.PlayCastBrokenAnimation` is an
+    empty method called when a cast breaks; the animation plays there once it exists.
+- **Step 16, Victory and Defeat banners (user, 2026-11-26).** Two new settings on the Terms page, **Victory Animation**
+  and **Defeat Animation** (`GameSettings.VictoryAnimation`, `DefeatAnimation`, an animation from the Animations page,
+  none plays nothing). Tale of Betrayal uses "Polish - Victory" and "Polish - Defeat" (the POLISH pack's ribbons).
+  - **Where:** in the middle of the screen, not on a fighter. `AnimationSystem.PlayOnScreen` plays an animation with no
+    target, around the middle of what the camera shows (`GameWidth` by `GameHeight`); `MapScene` moves it on with
+    `UpdateScreen` after the camera, so it doesn't trail it. Its tints and Plays Behind do nothing. Loading a map clears it.
+  - **Victory** plays **after the pickup time** (user, 2026-11-26), in `CheckForEnd` once `_endWait` has run out.
+    Anything still lying there is lost when it starts, so nothing is picked up under it. The victory screen opens the
+    moment the banner is gone.
+  - **Defeat** plays the moment the party falls (`Lose`), and the Game Over screen waits for it to finish. It doesn't
+    play in a **Can Lose** battle: a scripted story loss just carries on, so it isn't announced.
+  - The banner's own sound plays with it; the Victory SFX and Defeat SFX still play when their screens open.

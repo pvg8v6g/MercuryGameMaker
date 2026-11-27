@@ -1,4 +1,4 @@
-<Page x:Class="GameMaker.UX.Views.ArtesPage.ArtesPage"
+﻿<Page x:Class="GameMaker.UX.Views.ArtesPage.ArtesPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -40,6 +40,31 @@
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="MaxWidth" Value="380" />
     </Style>
+    <!-- one ticked row of a state or arte list (the Effects flyout's lists) -->
+    <DataTemplate x:Key="ArteToggleTemplate"
+                  x:DataType="artesPage:ArteToggleViewModel">
+      <Grid ColumnSpacing="10"
+            Margin="0,0,0,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="32" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <engineIcon:EngineIcon Grid.Column="0"
+                               Icon="{x:Bind Icon}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1"
+                   Text="{x:Bind Name}"
+                   VerticalAlignment="Center"
+                   TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis" />
+        <CheckBox Grid.Column="2"
+                  IsChecked="{x:Bind IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
   </Page.Resources>
   <Grid ColumnSpacing="10"
         RowSpacing="10"
@@ -504,6 +529,191 @@
                                        InputType="Integer"
                                        Text="{x:Bind ViewModel.SelectedEntity.Variance, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
                                        Tooltip="This is a percent variance of the damage dealt. For instance if the damage dealt happens to be 100, and you give it a variance of 10 it could cause anywhere from 90 to 110." />
+
+          <!-- everything an arte can do besides its damage, states and elements: repeats, crits, life steal, moving
+               fighters, bonuses, bounces, random draws and a second arte -->
+          <Button Grid.Column="1"
+                  Grid.Row="0"
+                  Grid.RowSpan="2"
+                  Content="Effects…"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  VerticalAlignment="Bottom"
+                  ToolTipService.ToolTip="Hits, crits, life steal, moving the user, knock back, bonuses, bounces, random draws and an arte that goes off with this one.">
+            <Button.Flyout>
+              <Flyout Placement="Bottom">
+                <Flyout.FlyoutPresenterStyle>
+                  <Style TargetType="FlyoutPresenter">
+                    <Setter Property="MaxWidth" Value="1500" />
+                    <Setter Property="MaxHeight" Value="900" />
+                  </Style>
+                </Flyout.FlyoutPresenterStyle>
+                <Grid ColumnSpacing="30">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="240" />
+                    <ColumnDefinition Width="230" />
+                    <ColumnDefinition Width="230" />
+                  </Grid.ColumnDefinitions>
+
+                  <!-- how it lands -->
+                  <StackPanel Grid.Column="0"
+                              Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Text="Hits" />
+                    <engineTextBox:EngineTextBox Header="Hits"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.Hits, Mode=TwoWay, FallbackValue='1', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="How many times it lands. Every hit lands where the first one did, facing the same way, so a flurry stays on its tile and healing ground stays where it was put." />
+                    <engineTextBox:EngineTextBox Header="Hit Interval (60 = 1sec)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.HitInterval, Mode=TwoWay, FallbackValue='10', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Updates between one hit and the next." />
+                    <engineTextBox:EngineTextBox Header="Crit Bonus (%)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.CritBonus, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Percent points added to the user's critical chance for this arte: 30 makes a crit 30% more likely." />
+                    <CheckBox Content="Always Crits"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.AlwaysCrits, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Every hit of it is critical." />
+                    <engineTextBox:EngineTextBox Header="Life Steal (%)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.LifeSteal, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="The percent of the Life damage it deals that heals the user." />
+                    <engineTextBox:EngineTextBox Header="Mana Gain"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.ManaGain, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Mana the user gets back for every fighter it lands on." />
+                    <engineTextBox:EngineTextBox Header="Target Cooldown (60 = 1sec)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.TargetCooldown, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Every arte of the fighters it lands on goes on cooldown for this long (unless it already has longer to wait). 0 for none." />
+                    <CheckBox Content="Breaks Casts"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.BreaksCast, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Breaks the cast of every fighter it lands on, whatever their Concentration." />
+                    <CheckBox Content="Remove Good States"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.RemovePositiveStates, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Strips every Friendly state (buffs, wards) off the fighters it lands on: a dispel." />
+                    <CheckBox Content="One Random Add State"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.RandomState, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Only one of the ticked Add States goes on each target, drawn at random for each one." />
+                  </StackPanel>
+
+                  <!-- moving fighters, bounces and when it can be used -->
+                  <StackPanel Grid.Column="1"
+                              Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Text="Movement" />
+                    <ComboBox Header="Moves the User"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:ArteMove}"
+                              SelectedItem="{x:Bind ViewModel.SelectedEntity.UserMove, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"
+                              ToolTipService.ToolTip="Forward: hits first, then dashes up to Move Tiles the way they face (a lunge that cuts everything it passes). Back: jumps back first, then lands it. BehindTarget: slips behind the nearest opponent in range first. ToTarget: leaps next to the nearest opponent in range first. ToAlly: leaps next to the most hurt ally in range first." />
+                    <engineTextBox:EngineTextBox Header="Move Tiles"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.MoveTiles, Mode=TwoWay, FallbackValue='3', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="How far the user moves, or how far away a target or ally can be for the leaps. Walls and other fighters stop a move short." />
+                    <engineTextBox:EngineTextBox Header="Knock Back (tiles)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.KnockBack, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Tiles every fighter it lands on is pushed away from where it came from. Unstoppable fighters stay put." />
+                    <engineTextBox:EngineTextBox Header="Bounces"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.Bounces, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="After its first target it jumps to the nearest other fighter in scope it hasn't touched, this many times (chain lightning, a ricochet)." />
+                    <engineTextBox:EngineTextBox Header="Bounce Tiles"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.BounceTiles, Mode=TwoWay, FallbackValue='3', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="How far a bounce can reach from the last fighter it landed on." />
+                    <engineTextBox:EngineTextBox Header="Only Below Life (%)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.UserLifeBelow, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="It can only be used while the user is under this percent of their Life (a last stand). 0 is any time." />
+                    <engineComboBox:EngineComboBox Header="Also Activates"
+                                                   IsClearable="True"
+                                                   PlaceholderText="None"
+                                                   ItemsSource="{x:Bind ViewModel.GameDataService.Artes, Mode=OneWay}"
+                                                   DisplayMemberPath="Name"
+                                                   SelectedValue="{x:Bind ViewModel.SelectedAlsoActivates, Mode=TwoWay}"
+                                                   SelectedValuePath="Guid"
+                                                   HorizontalAlignment="Stretch"
+                                                   ToolTipService.ToolTip="Another arte that goes off at the user right after this one, owned by them, with no cost, cast or cooldown. For an arte that does two things to different sides: taunt the enemies and shield yourself, or hurt the enemies and heal the allies." />
+                  </StackPanel>
+
+                  <!-- a bonus on some targets, and missing Life -->
+                  <StackPanel Grid.Column="2"
+                              Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Text="Bonus" />
+                    <ComboBox Header="Bonus When"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:ArteBonus}"
+                              SelectedItem="{x:Bind ViewModel.SelectedEntity.BonusCondition, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"
+                              ToolTipService.ToolTip="Which targets get the bonus. TargetLowLife: under Bonus Life %. UserLowLife: while the user is under Bonus Life %. TargetHasState: holding any of the Bonus States." />
+                    <engineTextBox:EngineTextBox Header="Bonus Life (%)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.BonusLifePercent, Mode=TwoWay, FallbackValue='30', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="The Life percent the low-Life conditions check against." />
+                    <engineTextBox:EngineTextBox Header="Bonus Damage (x)"
+                                                 InputType="Double"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.BonusDamage, Mode=TwoWay, FallbackValue='1', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="Times the damage or healing on a target that gets the bonus: 2 is double, 1 is no change." />
+                    <CheckBox Content="Bonus Always Crits"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.BonusCrits, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="A target that gets the bonus is always hit critically." />
+                    <CheckBox Content="Only Lands With the Bonus"
+                              IsChecked="{x:Bind ViewModel.SelectedEntity.BonusRequired, Mode=TwoWay, FallbackValue=False}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="It passes over every target that doesn't meet the bonus condition (an arte that only works on a charmed enemy)." />
+                    <ComboBox Header="Stronger With Missing Life"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:MissingLifeScaling}"
+                              SelectedItem="{x:Bind ViewModel.SelectedEntity.MissingLifeScaling, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"
+                              ToolTipService.ToolTip="User: the lower the user's Life, the harder it hits (or heals). Target: the lower the target's Life, the more it does (a triage heal)." />
+                    <engineTextBox:EngineTextBox Header="Missing Life Bonus (%)"
+                                                 InputType="Integer"
+                                                 Text="{x:Bind ViewModel.SelectedEntity.MissingLifeBonus, Mode=TwoWay, FallbackValue='100', UpdateSourceTrigger=PropertyChanged}"
+                                                 Tooltip="How much more it does with no Life left, in a straight line from none at full Life: 100 is double at the very end." />
+                    <TextBlock Text="Bonus States"
+                               ToolTipService.ToolTip="For Bonus When TargetHasState: a target holding any of these gets the bonus." />
+                    <ScrollViewer MaxHeight="260">
+                      <ItemsControl ItemsSource="{x:Bind ViewModel.BonusStates, Mode=OneWay}"
+                                    ItemTemplate="{StaticResource ArteToggleTemplate}" />
+                    </ScrollViewer>
+                  </StackPanel>
+
+                  <!-- states on the user -->
+                  <StackPanel Grid.Column="3"
+                              Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Text="User States"
+                               ToolTipService.ToolTip="States put on the user when it's released, whoever else it lands on." />
+                    <ScrollViewer MaxHeight="760">
+                      <ItemsControl ItemsSource="{x:Bind ViewModel.UserStates, Mode=OneWay}"
+                                    ItemTemplate="{StaticResource ArteToggleTemplate}" />
+                    </ScrollViewer>
+                  </StackPanel>
+
+                  <!-- a random draw -->
+                  <StackPanel Grid.Column="4"
+                              Spacing="10">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Text="Random Artes"
+                               ToolTipService.ToolTip="When it's released one of the ticked artes goes off instead, drawn at random, with its own animation, hitboxes and effects. This arte's own cost, cast and cooldown are what's paid." />
+                    <ScrollViewer MaxHeight="760">
+                      <ItemsControl ItemsSource="{x:Bind ViewModel.RandomArtes, Mode=OneWay}"
+                                    ItemTemplate="{StaticResource ArteToggleTemplate}" />
+                    </ScrollViewer>
+                  </StackPanel>
+                </Grid>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
         </Grid>
       </enginePanel:EnginePanel>
 

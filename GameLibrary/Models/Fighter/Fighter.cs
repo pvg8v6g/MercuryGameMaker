@@ -256,6 +256,13 @@ public partial class Fighter : BaseModel
         set => SetField(ref field, value);
     } = [];
 
+    // the artes an actor learns as it levels (an actor's own list: enemies use Conditional Artes)
+    public ObservableCollection<LevelArte> LevelArtes
+    {
+        get;
+        set => SetField(ref field, value);
+    } = [];
+
     public ObservableCollection<Guid> States
     {
         get;

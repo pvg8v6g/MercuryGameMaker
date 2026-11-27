@@ -35,6 +35,9 @@ public partial class ActorsPageViewModel(
 
     public ObservableCollection<EquipmentSlotModel> FighterEquipmentSlots { get; } = [];
 
+    // the artes the actor learns, by level: at or below its starting level it knows them when you meet it
+    public ObservableCollection<ActorArteModel> LevelArtes { get; } = [];
+
     protected override ObservableCollection<Fighter> EntityCollection => gameDataService.Actors;
 
     public CroppedImage? AnchorImage
@@ -109,6 +112,8 @@ public partial class ActorsPageViewModel(
 
     public RelayCommand<SpriteSelectedArgs> SelectSpriteCommand => new(SelectSpriteAction);
 
+    public RelayCommand AddLevelArteCommand => new(AddLevelArteAction);
+
     #endregion
 
     #region Fields
@@ -132,6 +137,22 @@ public partial class ActorsPageViewModel(
         _ = RefreshSprite();
     }
 
+    // a new row at the actor's starting level, so it's known from the start until the level is changed
+    private void AddLevelArteAction()
+    {
+        if (SelectedEntity is null) return;
+
+        var levelArte = new LevelArte { Level = Math.Max(1, SelectedEntity.Level) };
+        SelectedEntity.LevelArtes.Add(levelArte);
+        LevelArtes.Add(Row(levelArte));
+    }
+
+    private void RemoveLevelArte(ActorArteModel row)
+    {
+        SelectedEntity?.LevelArtes.Remove(row.LevelArte);
+        LevelArtes.Remove(row);
+    }
+
     private async Task RefreshSprite()
     {
         await RefreshAnchor();
@@ -151,6 +172,7 @@ public partial class ActorsPageViewModel(
     {
         RefreshStats();
         RefreshEquipment();
+        RefreshLevelArtes();
         SelectedDirection = Direction.None;
         await RefreshAnchor();
 
@@ -218,6 +240,17 @@ public partial class ActorsPageViewModel(
             FighterEquipmentSlots.Add(new EquipmentSlotModel(kvp.Key, kvp.Value, filtered));
         }
     }
+
+    // listed by level, the order the actor learns them in
+    private void RefreshLevelArtes()
+    {
+        LevelArtes.Clear();
+
+        if (SelectedEntity is null) return;
+        foreach (var levelArte in Enumerable.OrderBy(SelectedEntity.LevelArtes, x => x.Level)) LevelArtes.Add(Row(levelArte));
+    }
+
+    private ActorArteModel Row(LevelArte levelArte) => new(levelArte, GameDataService.Artes, RemoveLevelArte);
 
     private void LinkHitboxes(Direction direction)
     {

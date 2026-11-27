@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using GameLibrary.Enumerations;
@@ -148,6 +148,26 @@ public class ArtesPageViewModel(
     public ObservableCollection<ArteToggleViewModel> RemoveStates { get; } = [];
 
     public ObservableCollection<ArteToggleViewModel> Elements { get; } = [];
+
+    // the Effects flyout's lists: states put on the user, states a target needs for the bonus, and the artes a random
+    // arte can draw (never itself)
+    public ObservableCollection<ArteToggleViewModel> UserStates { get; } = [];
+
+    public ObservableCollection<ArteToggleViewModel> BonusStates { get; } = [];
+
+    public ObservableCollection<ArteToggleViewModel> RandomArtes { get; } = [];
+
+    // the arte that goes off with this one, null for none
+    public Guid? SelectedAlsoActivates
+    {
+        get => SelectedEntity?.AlsoActivates;
+        set
+        {
+            if (SelectedEntity is null || SelectedEntity.AlsoActivates == value) return;
+            SelectedEntity.AlsoActivates = value;
+            OnPropertyChanged();
+        }
+    }
 
     protected override ObservableCollection<Arte> EntityCollection => gameDataService.Artes;
 
@@ -328,6 +348,10 @@ public class ArtesPageViewModel(
         AddStates.Clear();
         RemoveStates.Clear();
         Elements.Clear();
+        UserStates.Clear();
+        BonusStates.Clear();
+        RandomArtes.Clear();
+        OnPropertyChanged(nameof(SelectedAlsoActivates));
 
         if (SelectedEntity is null) return;
 
@@ -335,6 +359,13 @@ public class ArtesPageViewModel(
         {
             AddStates.Add(new AddStateViewModel(state, SelectedEntity.AddStates, SelectedEntity.StateChances));
             RemoveStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.RemoveStates, state.Guid));
+            UserStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.UserStates, state.Guid));
+            BonusStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.BonusStates, state.Guid));
+        }
+
+        foreach (var arte in gameDataService.Artes.Where(x => x != SelectedEntity))
+        {
+            RandomArtes.Add(new ArteToggleViewModel(arte.Name, arte.Icon, SelectedEntity.RandomArtes, arte.Guid));
         }
 
         foreach (var element in gameDataService.Elements)

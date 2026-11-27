@@ -73,6 +73,10 @@ public class BattleRunner(
     private const int FleeUpdates = 180;
     private const double FleeFailChance = 0.1;
 
+    // a cast breaks once the damage taken during it passes the caster's Concentration times this. A tuning value: it's what
+    // lets a mid Concentration fighter (Tavren) keep a cast through 3 or 4 ordinary hits
+    private const double ConcentrationFactor = 2.0;
+
     // the one cooldown every item in the party shares: 15 seconds. A tuning value
     private const int ItemCooldownUpdates = 900;
 
@@ -81,6 +85,9 @@ public class BattleRunner(
 
     // how long the battle music takes to fade out once the last enemy has fallen
     private const double MusicFadeSeconds = 6.0;
+
+    // how far a dash or a knock back carries a fighter in one update, in tiles
+    private const double SlideTilesPerUpdate = 0.25;
 
     #endregion
 
@@ -98,6 +105,9 @@ public class BattleRunner(
 
     // the victory screen is up (or was), and the battle ends once it's closed
     private bool _summarized;
+
+    // the pickup time is over and the Victory banner has started
+    private bool _bannerShown;
 
     // how long the party has held the flee key: it stops fighting while the bar fills, and the enemies don't
     private int _fleeProgress;
@@ -118,6 +128,12 @@ public class BattleRunner(
     private readonly BattleRewards _rewards = new();
 
     private readonly List<BattleProjectile> _projectiles = [];
+
+    // the hits still to come of artes that land more than once, each on the spot of its first hit
+    private readonly List<PendingHit> _pendingHits = [];
+
+    // fighters being pushed or dashing across the field a little each update
+    private readonly List<Slide> _slides = [];
 
     // a projectile image's top left when its feet stand on tile 0, 0 (unscaled), measured when the battle begins
     private readonly ConcurrentDictionary<string, Point> _standOffsets = [];
@@ -160,6 +176,8 @@ public class BattleRunner(
         if (battle.IsEnding) return;
 
         UpdateProjectiles();
+        UpdatePendingHits();
+        UpdateSlides();
         if (battle.ItemCooldown > 0) battle.ItemCooldown--;
         foreach (var fighter in battle.Fighters) Tick(fighter);
 
@@ -183,7 +201,8 @@ public class BattleRunner(
 
     public bool CanUse(BattleFighter fighter, Arte arte)
     {
-        return !fighter.IsDown && !(_fleeProgress > 0 && !fighter.IsEnemy) && fighter.Casting is null && fighter.GlobalCooldown <= 0 && !fighter.Cooldowns.ContainsKey(arte.Guid) && fighter.Stats.Mana >= arte.Cost && !states.BlocksArtes(fighter);
+        return !fighter.IsDown && !(_fleeProgress > 0 && !fighter.IsEnemy) && fighter.Casting is null && fighter.GlobalCooldown <= 0 && !fighter.Cooldowns.ContainsKey(arte.Guid) && fighter.Stats.Mana >= arte.Cost && !states.BlocksArtes(fighter) &&
+               !(arte.CastTime > 0 && states.Seals(fighter)) && (arte.UserLifeBelow <= 0 || fighter.Stats.Life * 100 < fighter.Stats.MaxLife * arte.UserLifeBelow);
     }
 
     // an item is used where the fighter stands: it costs nothing but the item itself (it leaves the bag) and starts the
@@ -225,8 +244,16 @@ public class BattleRunner(
     // leave some give (the target can walk while it's on the way), so this is whether it's worth using, not a hit check
     public bool WouldHit(BattleFighter fighter, Arte arte, BattleFighter target, Direction facing)
     {
+        // a random arte is worth using when any of the artes it can draw would be
+        if (arte.RandomArtes.Count > 0) return Deck(arte).Any(x => WouldHit(fighter, x, target, facing));
+
         var revives = arte.RemoveStates.Contains(Incapacitated());
         if (!InScope(arte.EffectScope, fighter, fighter.Team, target, revives)) return false;
+        if (arte.BonusRequired && !MeetsBonus(arte, fighter, target)) return false;
+
+        // an arte that takes its user to someone reaches anyone in range
+        if (arte.UserMove is ArteMove.ToTarget or ArteMove.BehindTarget && IsOpponent(fighter, target)) return Distance(Feet(fighter), Feet(target)) <= (arte.MoveTiles + 0.5) * Tile;
+        if (arte.UserMove == ArteMove.ToAlly && target != fighter && !IsOpponent(fighter, target)) return Distance(Feet(fighter), Feet(target)) <= (arte.MoveTiles + 0.5) * Tile;
 
         // projectiles placed at random could land anywhere, so any target in scope will do
         if (arte.Projectiles.Any(x => Routes(x).Any(route => route.Route.OfType<PlaceRandomlyMovement>().Any()))) return true;
@@ -530,6 +557,7 @@ public class BattleRunner(
         _endTimer = 0;
         _won = false;
         _summarized = false;
+        _bannerShown = false;
         _lost = false;
         _gameOver = false;
         _fleeProgress = 0;
@@ -537,7 +565,10 @@ public class BattleRunner(
         _rewards.Clear();
         Remember(battle);
         partyStates.CarryIn(battle.Fighters);
+        AddStartStates(battle);
         _projectiles.Clear();
+        _pendingHits.Clear();
+        _slides.Clear();
         drops.Clear();
         playerController.Reset();
         FillItemSlots(battle);
@@ -548,6 +579,15 @@ public class BattleRunner(
         }
 
         _ = MeasureProjectiles(battle.Fighters.SelectMany(x => x.Slots).OfType<Arte>());
+    }
+
+    // every fighter starts the battle with its Battle Start States (a boss's resist state, say), on top of whatever the
+    // party carried in. They go on like any other state, so they can still be resisted and one already held isn't doubled
+    private void AddStartStates(ActiveBattle battle)
+    {
+        foreach (var fighter in battle.Fighters)
+        foreach (var id in fighter.Stats.States)
+            states.Add(fighter, id, attributes.Snapshot(fighter));
     }
 
     // the item keys start with the first consumables in the bag that can be used in battle, in the Items list's order. The
@@ -625,6 +665,7 @@ public class BattleRunner(
         if (wasDown && !target.IsDown && target.Stats.Life <= 0) target.Stats.Life = 1;
 
         var stats = target.Stats;
+        var lifeChange = 0;
         if (item.HpDamage != 0 || item.HpPercent != 0)
         {
             var amount = ItemAmount(item, item.HpDamage, item.HpPercent, stats.MaxLife);
@@ -634,6 +675,7 @@ public class BattleRunner(
             attacker.Source.Threat += change > 0 ? change : -change * 0.5;
             if (amount >= 0) battleHud.Popup(change.ToString(), Head(target), HudPopupKind.Damage);
             else battleHud.Popup((-change).ToString(), Head(target), HudPopupKind.Heal);
+            lifeChange = change;
         }
 
         if (item.ManaDamage != 0 || item.ManaPercent != 0)
@@ -646,6 +688,7 @@ public class BattleRunner(
         }
 
         if (stats.Life <= 0 && !target.IsDown) Fall(target);
+        if (lifeChange > 0) TakeCastDamage(target, lifeChange);
     }
 
     // flat plus a percent of the maximum, then spread by the item's Variance (never more than half either way)
@@ -719,6 +762,11 @@ public class BattleRunner(
         var lockState = fighter.Body.State<BattleLockState>();
         lockState.Stunned = !fighter.IsDown && states.IsStunned(fighter);
         fighter.Body.State<MovementState>().SpeedFactor = states.SpeedFactor(fighter);
+
+        // a team-changing state puts the fighter on its side for as long as it lasts, and the AI drives a leader that's
+        // charmed, confused or afraid
+        fighter.Team = states.TeamOf(fighter);
+        if (fighter.IsLeader) fighter.Controller = states.AiControlled(fighter) ? aiController : playerController;
         if (fighter.Casting is not null && states.BlocksArtes(fighter))
         {
             fighter.Casting = null;
@@ -736,14 +784,20 @@ public class BattleRunner(
         if (arte.Cooldown > 0) fighter.Cooldowns[arte.Guid] = (arte.Cooldown, arte.Cooldown);
         PlayCasterAnimation(fighter, arte);
 
-        if (arte.CastTime <= 0)
+        // acting ends the states that end on acting (Hidden)
+        states.EndOnAction(fighter);
+
+        // the fighter's states can speed its casts up (Charged)
+        var cast = arte.CastTime <= 0 ? 0 : (int) Math.Round(arte.CastTime * states.CastSpeed(fighter));
+        if (cast <= 0)
         {
             Release(fighter, arte);
             return;
         }
 
         fighter.Casting = arte;
-        fighter.CastLeft = fighter.CastTotal = arte.CastTime;
+        fighter.CastLeft = fighter.CastTotal = cast;
+        fighter.CastDamage = 0;
         Lock(fighter, true);
     }
 
@@ -753,25 +807,63 @@ public class BattleRunner(
         // the arte's own Threat, for tanks and Threat drops. Nobody goes below none
         user.Threat = Math.Max(0, user.Threat + arte.Threat);
 
+        // a random arte draws one of its artes, which goes off in its place with its own animation
+        if (Deck(arte) is { Length: > 0 } deck)
+        {
+            arte = deck[Random.Shared.Next(deck.Length)];
+            PlayCasterAnimation(user, arte);
+        }
+
         var attacker = attributes.Snapshot(user);
+        foreach (var id in arte.UserStates) states.Add(user, id, attacker);
+
+        // every move but a dash happens first, so the arte lands from where the user ends up
+        if (arte.UserMove is not (ArteMove.None or ArteMove.Forward)) MoveUser(user, arte);
+
         var facing = Facing(user);
         if (arte.Projectiles.Count > 0) Fire(arte, attacker, user.Body, facing, 0);
         else Detonate(arte, attacker, user.Body, facing);
+
+        if (arte.UserMove == ArteMove.Forward) MoveUser(user, arte);
+
+        // the arte that goes off with it, at the user, owned by them
+        if (arte.AlsoActivates is { } alsoId && alsoId != arte.Guid && gameDataService.Artes.FirstOrDefault(x => x.Guid == alsoId) is { } also)
+        {
+            PlayCasterAnimation(user, also);
+            foreach (var id in also.UserStates) states.Add(user, id, attacker);
+            if (also.Projectiles.Count > 0) Fire(also, attacker, user.Body, Facing(user), 1);
+            else Detonate(also, attacker, user.Body, Facing(user));
+        }
+    }
+
+    // the artes a random arte can draw (never itself, and never another random one)
+    private Arte[] Deck(Arte arte)
+    {
+        if (arte.RandomArtes.Count == 0) return [];
+
+        return [.. arte.RandomArtes.Select(id => gameDataService.Artes.FirstOrDefault(x => x.Guid == id)).OfType<Arte>().Where(x => x != arte && x.RandomArtes.Count == 0)];
     }
 
     // the arte lands at the origin (the user, or a projectile): its hitboxes from the origin's feet tile, turned the
     // way it faces, owned by the attacker. Landing never fires projectiles, only casting or activating an arte does
     private void Detonate(Arte arte, AttackerSnapshot attacker, MapEntity origin, Direction facing, BattleFighter? holder = null)
     {
+        DetonateAt(arte, attacker, FeetTile(origin), PushUp(origin, arte, facing), facing, holder, true);
+    }
+
+    // the arte lands with its hitboxes drawn from a feet tile (pushY lifts the up hitboxes to the body). The first hit of
+    // an arte that lands more than once books the rest, on this same spot
+    private void DetonateAt(Arte arte, AttackerSnapshot attacker, Point feet, double pushY, Direction facing, BattleFighter? holder, bool first)
+    {
         if (_battle is not { } battle) return;
 
-        var boxes = Hitboxes(origin, arte, facing).ToArray();
+        var boxes = Hitboxes(feet, pushY, arte, facing).ToArray();
         debugOverlay.FlashArteHitboxes(boxes.Select(x => (x.X, x.Y, x.Width, x.Height)));
         var revives = arte.RemoveStates.Contains(Incapacitated());
         // a state's tick lands on the fighter holding the state, whatever the arte's scope says
         var targets = holder is not null
             ? new[] { holder }
-            : battle.Fighters.Where(x => InScope(arte.EffectScope, attacker.Source, attacker.Team, x, revives) && Touches(x, boxes, arte.EffectScope)).ToArray();
+            : battle.Fighters.Where(x => InScope(arte.EffectScope, attacker.Source, attacker.Team, x, revives) && Touches(x, boxes, arte.EffectScope) && (!arte.BonusRequired || MeetsBonus(arte, attacker.Source, x))).ToArray();
         var targetAnimation = Turned(arte, arte.TargetAnimation, facing);
         var targetPlacement = MovesAndRotates(arte) ? arte.AnimationFor(facing).WithoutOffset() : null;
 
@@ -779,17 +871,94 @@ public class BattleRunner(
         {
             // the target animation turns with the user, but it's never moved: it plays where the target was hit
             animationSystem.Play(target.Body, targetAnimation, targetPlacement);
-            Land(arte, attacker, target, holder is null ? origin : null);
+            Land(arte, attacker, target, holder is null ? feet : null);
+        }
+
+        if (holder is not null) return;
+
+        if (arte.Bounces > 0 && targets.Length > 0) Bounce(arte, attacker, targets, revives, targetAnimation, targetPlacement);
+        if (first && arte.Hits > 1) _pendingHits.Add(new PendingHit(arte, attacker, feet, pushY, facing) { Left = arte.Hits - 1, Wait = arte.HitInterval });
+    }
+
+    // after its first targets the arte jumps on to the nearest fighter in scope it hasn't touched yet, within Bounce
+    // Tiles of the last one it landed on, as many times as it bounces
+    private void Bounce(Arte arte, AttackerSnapshot attacker, BattleFighter[] targets, bool revives, Guid? animation, ArteAnimationPlacement? placement)
+    {
+        var touched = targets.ToHashSet();
+        var last = targets[^1];
+        for (var i = 0; i < arte.Bounces; i++)
+        {
+            var from = last;
+            var next = Fighters
+                .Where(x => !touched.Contains(x) && InScope(arte.EffectScope, attacker.Source, attacker.Team, x, revives) && (!arte.BonusRequired || MeetsBonus(arte, attacker.Source, x)))
+                .Where(x => Distance(Feet(from), Feet(x)) <= (arte.BounceTiles + 0.5) * Tile)
+                .MinBy(x => Distance(Feet(from), Feet(x)));
+            if (next is null) return;
+
+            animationSystem.Play(next.Body, animation, placement);
+            Land(arte, attacker, next, FeetTile(from.Body));
+            touched.Add(next);
+            last = next;
         }
     }
 
-    // origin is where the hit came from (the user, or the projectile that detonated), and null for a state's tick, which
-    // never counts as from behind
-    private void Land(Arte arte, AttackerSnapshot attacker, BattleFighter target, MapEntity? origin)
+    // the later hits of artes that land more than once. They stop when their user falls
+    private void UpdatePendingHits()
+    {
+        foreach (var hit in _pendingHits.ToArray())
+        {
+            if (hit.Attacker.Source.IsDown)
+            {
+                _pendingHits.Remove(hit);
+                continue;
+            }
+
+            if (--hit.Wait > 0) continue;
+
+            DetonateAt(hit.Arte, hit.Attacker, hit.Feet, hit.PushY, hit.Facing, null, false);
+            hit.Wait = hit.Arte.HitInterval;
+            if (--hit.Left <= 0) _pendingHits.Remove(hit);
+        }
+    }
+
+    // whether the arte's bonus applies to the target. No condition always passes
+    private bool MeetsBonus(Arte arte, BattleFighter user, BattleFighter target) => arte.BonusCondition switch
+    {
+        ArteBonus.TargetLowLife => target.Stats.Life * 100 < target.Stats.MaxLife * arte.BonusLifePercent,
+        ArteBonus.UserLowLife => user.Stats.Life * 100 < user.Stats.MaxLife * arte.BonusLifePercent,
+        ArteBonus.TargetHasState => arte.BonusStates.Any(x => states.Has(target, x)),
+        _ => true
+    };
+
+    // what the arte's effects change about its hit on one target: its bonus, missing-Life scaling and crit chance
+    private HitModifiers Modifiers(Arte arte, AttackerSnapshot attacker, BattleFighter target)
+    {
+        var multiplier = 1.0;
+        var crits = arte.AlwaysCrits;
+        if (arte.BonusCondition != ArteBonus.None && MeetsBonus(arte, attacker.Source, target))
+        {
+            multiplier *= arte.BonusDamage;
+            crits |= arte.BonusCrits;
+        }
+
+        var scaled = arte.MissingLifeScaling switch
+        {
+            MissingLifeScaling.User => attacker.Source,
+            MissingLifeScaling.Target => target,
+            _ => null
+        };
+        if (scaled is { Stats.MaxLife: > 0 } who) multiplier *= 1 + ((1 - (who.Stats.Life / (double) who.Stats.MaxLife)) * arte.MissingLifeBonus / 100.0);
+
+        return new HitModifiers(multiplier, arte.CritBonus, crits);
+    }
+
+    // from is the top left of the tile the hit came from (the user, or the projectile that detonated), and null for a
+    // state's tick, which never counts as from behind
+    private void Land(Arte arte, AttackerSnapshot attacker, BattleFighter target, Point? from)
     {
         // once the hit lands: states are removed (a revive brings the fighter back first) and then added, so they count
         // toward the arte's own damage
-        var outcome = hitCalculator.Resolve(arte, attacker, target, () => ApplyStates(arte, attacker, target), origin is not null && IsBehind(target, origin), tick: origin is null);
+        var outcome = hitCalculator.Resolve(arte, attacker, target, () => ApplyStates(arte, attacker, target), from is { } spot && IsBehind(target, spot), tick: from is null, Modifiers(arte, attacker, target));
         if (outcome.Missed)
         {
             battleHud.Popup("Miss", Head(target), HudPopupKind.Miss);
@@ -797,33 +966,316 @@ public class BattleRunner(
         }
 
         // a taunted party member isn't forced to do anything, but hurts anyone else far less (a state's tick isn't aimed)
-        if (outcome.LifeChange > 0 && origin is not null && !attacker.Source.IsEnemy && states.TauntedBy(attacker.Source) is { } taunter && taunter != target)
+        if (outcome.LifeChange > 0 && from is not null && !attacker.Source.IsEnemy && states.TauntedBy(attacker.Source) is { } taunter && taunter != target)
         {
             outcome = outcome with { LifeChange = (int) Math.Round(outcome.LifeChange * TauntedDamage) };
         }
 
+        // the target's states: how much of the damage it takes (a shield, Invincible, Marked), and the part a bodyguard
+        // takes for it
+        if (outcome.LifeChange > 0)
+        {
+            var taken = (int) Math.Round(outcome.LifeChange * states.DamageTaken(target));
+            if (states.Redirect(target) is { } guard)
+            {
+                var moved = (int) Math.Round(taken * guard.State.Redirect / 100.0);
+                taken -= moved;
+
+                // the guard's own states still count against what it takes for them (Big Brother takes half)
+                Hurt(guard.Source, (int) Math.Round(moved * states.DamageTaken(guard.Source)));
+            }
+
+            outcome = outcome with { LifeChange = taken };
+        }
+
         var stats = target.Stats;
         var before = stats.Life;
-        stats.Life = Math.Clamp(stats.Life - outcome.LifeChange, 0, stats.MaxLife);
+        var after = Math.Clamp(stats.Life - outcome.LifeChange, 0, stats.MaxLife);
+        if (after <= 0 && before > 0 && states.CantFall(target)) after = 1;
+        stats.Life = after;
         var change = before - stats.Life;
 
-        // Threat: all the damage dealt, half of the healing actually done (overheal doesn't count). Hurting yourself (a
-        // carried poison whose enemy is gone) builds none
-        if (attacker.Source != target || change < 0) attacker.Source.Threat += change > 0 ? change : -change * 0.5;
+        // Threat: all the damage dealt, half of the healing actually done (overheal doesn't count), less for a healer whose
+        // states quiet it. Hurting yourself (a carried poison whose enemy is gone) builds none
+        if (attacker.Source != target || change < 0) attacker.Source.Threat += change > 0 ? change : -change * 0.5 * states.HealThreat(attacker.Source);
 
         // a heal shows green even when it restores nothing (the target was already full), a crit shows red on a hit and
         // blue on a heal
         if (outcome.LifeChange >= 0) battleHud.Popup(change.ToString(), Head(target), outcome.Critical ? HudPopupKind.Critical : HudPopupKind.Damage);
         else battleHud.Popup((-change).ToString(), Head(target), outcome.Critical ? HudPopupKind.CriticalHeal : HudPopupKind.Heal);
 
+        if (from is { } source) AfterHit(arte, attacker, target, change, source);
+
         if (stats.Life <= 0 && !target.IsDown) Fall(target);
+
+        // a state's tick (from is null) never counts: being poisoned doesn't stop anyone casting
+        if (change > 0 && from is not null) TakeCastDamage(target, change);
+    }
+
+    // what a hit that landed does besides Life (never a state's tick): life steal, reflected damage, Mana, broken casts,
+    // cooldowns and knock back
+    private void AfterHit(Arte arte, AttackerSnapshot attacker, BattleFighter target, int change, Point from)
+    {
+        var user = attacker.Source;
+        if (change > 0 && user != target)
+        {
+            var steal = arte.LifeSteal + states.LifeSteal(user);
+            if (steal > 0 && !user.IsDown) Heal(user, (int) Math.Round(change * steal / 100.0));
+
+            var reflect = states.Reflect(target);
+            if (reflect > 0 && !user.IsDown) Hurt(user, (int) Math.Round(change * reflect / 100.0));
+
+            states.EndOnDamage(target);
+        }
+
+        if (arte.ManaDamage != 0 && !target.IsDown)
+        {
+            var mana = target.Stats.Mana;
+            target.Stats.Mana = Math.Clamp(mana - arte.ManaDamage, 0, target.Stats.MaxMana);
+            var drained = mana - target.Stats.Mana;
+            if (drained != 0) battleHud.Popup($"{(drained < 0 ? "+" : "-")}{Math.Abs(drained)} {gameDataService.GameSettings.ManaName}", Head(target), drained < 0 ? HudPopupKind.Heal : HudPopupKind.Damage);
+        }
+
+        if (arte.ManaGain != 0 && !user.IsDown) user.Stats.Mana = Math.Clamp(user.Stats.Mana + arte.ManaGain, 0, user.Stats.MaxMana);
+        if (arte.BreaksCast && target.Casting is not null) BreakCast(target);
+
+        if (arte.TargetCooldown > 0)
+        {
+            foreach (var slot in target.Slots.OfType<Arte>())
+            {
+                var left = target.Cooldowns.TryGetValue(slot.Guid, out var now) ? now.Left : 0;
+                if (left < arte.TargetCooldown) target.Cooldowns[slot.Guid] = (arte.TargetCooldown, arte.TargetCooldown);
+            }
+        }
+
+        if (arte.KnockBack > 0 && !target.IsDown && !states.Unstoppable(target)) Push(target, from, arte.KnockBack);
+    }
+
+    // damage that isn't a hit (reflected, or taken for someone else): no roll, no Defense, but it can still fell or break a cast
+    private void Hurt(BattleFighter fighter, int amount)
+    {
+        if (amount <= 0 || fighter.IsDown) return;
+
+        var before = fighter.Stats.Life;
+        var after = Math.Max(0, before - amount);
+        if (after <= 0 && states.CantFall(fighter)) after = 1;
+        fighter.Stats.Life = after;
+        battleHud.Popup((before - after).ToString(), Head(fighter), HudPopupKind.Damage);
+        states.EndOnDamage(fighter);
+        if (fighter.Stats.Life <= 0) Fall(fighter);
+        else TakeCastDamage(fighter, before - after);
+    }
+
+    private void Heal(BattleFighter fighter, int amount)
+    {
+        if (amount <= 0 || fighter.IsDown) return;
+
+        var before = fighter.Stats.Life;
+        fighter.Stats.Life = Math.Min(fighter.Stats.MaxLife, before + amount);
+        battleHud.Popup((fighter.Stats.Life - before).ToString(), Head(fighter), HudPopupKind.Heal);
+    }
+
+    #endregion
+
+    #region Moving fighters
+
+    // the arte's move for its user: a dash forward slides, every other move is a leap that lands at once
+    private void MoveUser(BattleFighter user, Arte arte)
+    {
+        var facing = Facing(user);
+        var reach = (arte.MoveTiles + 0.5) * Tile;
+        switch (arte.UserMove)
+        {
+            case ArteMove.Forward:
+                StartSlide(user, facing, arte.MoveTiles);
+                break;
+            case ArteMove.Back:
+                Leap(user, Opposite(facing), arte.MoveTiles);
+                break;
+            case ArteMove.ToTarget or ArteMove.BehindTarget:
+            {
+                var target = Fighters.Where(x => !x.IsDown && IsOpponent(user, x) && !states.CantBeTargeted(x) && Distance(Feet(user), Feet(x)) <= reach).MinBy(x => Distance(Feet(user), Feet(x)));
+                if (target is null) return;
+
+                // behind is the tile at its back, otherwise the tile on the user's side of it
+                var side = arte.UserMove == ArteMove.BehindTarget ? Opposite(Facing(target)) : Toward(Feet(target), Feet(user));
+                if (!LandBeside(user, target, side) && !LandBeside(user, target, Toward(Feet(target), Feet(user)))) return;
+
+                Face(user, Toward(Feet(user), Feet(target)));
+                break;
+            }
+            case ArteMove.ToAlly:
+            {
+                var ally = Fighters.Where(x => !x.IsDown && x != user && !IsOpponent(user, x) && Distance(Feet(user), Feet(x)) <= reach)
+                    .MinBy(x => x.Stats.MaxLife <= 0 ? 1 : x.Stats.Life / (double) x.Stats.MaxLife);
+                if (ally is not null) LandBeside(user, ally, Toward(Feet(ally), Feet(user)));
+                break;
+            }
+        }
+    }
+
+    // puts the fighter on the tile next to the other one on that side, if it's free. True when it moved
+    private bool LandBeside(BattleFighter fighter, BattleFighter beside, Direction side)
+    {
+        var (dx, dy) = Unit(side);
+        var tile = FeetTile(beside.Body);
+        var at = FeetTile(fighter.Body);
+        return Shift(fighter.Body, tile.X + (dx * Tile) - at.X, tile.Y + (dy * Tile) - at.Y, side);
+    }
+
+    // a jump of up to so many tiles, a tile at a time, stopping short of whatever's in the way
+    private void Leap(BattleFighter fighter, Direction way, int tiles)
+    {
+        var (dx, dy) = Unit(way);
+        for (var i = 0; i < tiles; i++)
+        {
+            if (!Shift(fighter.Body, dx * Tile, dy * Tile, way)) return;
+        }
+    }
+
+    // pushed away from where the hit came from: along whichever way it's farther from it
+    private void Push(BattleFighter target, Point from, int tiles)
+    {
+        var at = FeetTile(target.Body);
+        var (dx, dy) = (at.X - from.X, at.Y - from.Y);
+        var way = Math.Abs(dx) < 1 && Math.Abs(dy) < 1 ? Opposite(Facing(target)) : Toward(from, at);
+        StartSlide(target, way, tiles);
+    }
+
+    private void StartSlide(BattleFighter fighter, Direction way, int tiles)
+    {
+        if (tiles <= 0) return;
+
+        _slides.RemoveAll(x => x.Fighter == fighter);
+        _slides.Add(new Slide(fighter, way) { Left = tiles * Tile });
+        Lock(fighter, true);
+    }
+
+    // the slides move a little each update until they've gone their distance or hit something
+    private void UpdateSlides()
+    {
+        foreach (var slide in _slides.ToArray())
+        {
+            var (dx, dy) = Unit(slide.Way);
+            var step = Math.Min(slide.Left, Tile * SlideTilesPerUpdate);
+            slide.Left -= step;
+            if (!slide.Fighter.IsDown && Shift(slide.Fighter.Body, dx * step, dy * step, slide.Way) && slide.Left > 0) continue;
+
+            _slides.Remove(slide);
+            if (!slide.Fighter.IsDown && slide.Fighter.Casting is null) Lock(slide.Fighter, false);
+        }
+    }
+
+    // moves the body by so many scaled pixels when its hitboxes would be clear of walls and other fighters there
+    private bool Shift(MapEntity body, double dx, double dy, Direction way)
+    {
+        if (body.GetModule<PositionModule>() is not { } position) return false;
+
+        if (body.GetModule<EntityHitboxModule>() is { } hitboxModule)
+        {
+            var current = hitboxSystem.Project(hitboxModule, position, 0, 0);
+            var moved = hitboxSystem.Project(hitboxModule, position, dx, dy);
+            if (hitboxSystem.Collides(position, current, moved, way)) return false;
+        }
+
+        var movement = body.State<MovementState>();
+        movement.DistanceX = 0;
+        movement.DistanceY = 0;
+        position.X += dx;
+        position.Y += dy;
+        return true;
+    }
+
+    private static (double X, double Y) Unit(Direction way) => way switch
+    {
+        Direction.Up => (0, -1),
+        Direction.Left => (-1, 0),
+        Direction.Right => (1, 0),
+        _ => (0, 1)
+    };
+
+    private static Direction Opposite(Direction way) => way switch
+    {
+        Direction.Up => Direction.Down,
+        Direction.Left => Direction.Right,
+        Direction.Right => Direction.Left,
+        _ => Direction.Up
+    };
+
+    // the way from one point to another, along whichever is farther
+    private static Direction Toward(Point from, Point to)
+    {
+        var (dx, dy) = (to.X - from.X, to.Y - from.Y);
+        if (Math.Abs(dx) > Math.Abs(dy)) return dx < 0 ? Direction.Left : Direction.Right;
+
+        return dy < 0 ? Direction.Up : Direction.Down;
+    }
+
+    private static double Distance(Point a, Point b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
+
+    // a hit still to come of an arte that lands more than once
+    private sealed class PendingHit(Arte arte, AttackerSnapshot attacker, Point feet, double pushY, Direction facing)
+    {
+        public Arte Arte => arte;
+
+        public AttackerSnapshot Attacker => attacker;
+
+        public Point Feet => feet;
+
+        public double PushY => pushY;
+
+        public Direction Facing => facing;
+
+        public int Left { get; set; }
+
+        public int Wait { get; set; }
+    }
+
+    // a fighter dashing or knocked back: the way it goes and the scaled pixels still to go
+    private sealed class Slide(BattleFighter fighter, Direction way)
+    {
+        public BattleFighter Fighter => fighter;
+
+        public Direction Way => way;
+
+        public double Left { get; set; }
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    // damage from a hit that lowered a fighter's Life while they're casting adds up toward breaking the cast (Concentration).
+    // Healing doesn't take anything off, a hit that did nothing adds nothing, and a fighter that fell has no cast left to break
+    private void TakeCastDamage(BattleFighter target, int damage)
+    {
+        if (target.IsDown || target.Casting is null || damage <= 0) return;
+
+        target.CastDamage += damage;
+        if (target.CastDamage > attributes.Value(target, BattleAttributes.Concentration) * ConcentrationFactor) BreakCast(target);
+    }
+
+    // too much damage during a cast: it's over. The Mana was paid and the cooldown started when it began, and nothing
+    // happens, the caster is just free again
+    private void BreakCast(BattleFighter fighter)
+    {
+        fighter.Casting = null;
+        fighter.CastLeft = 0;
+        fighter.CastDamage = 0;
+        Lock(fighter, false);
+        PlayCastBrokenAnimation(fighter);
+    }
+
+    // TODO (user, 2026-11-25): the animation for a broken cast plays here, on the caster. It doesn't exist yet and a broken
+    // cast has no other effect, popup or sound
+    private void PlayCastBrokenAnimation(BattleFighter fighter)
+    {
     }
 
     // the hit came from behind when its origin is on the back side of the target's feet tile: opposite the way it faces,
     // and farther back than it is to the side (so the back is a quarter-turn wide, the way the front is)
-    private bool IsBehind(BattleFighter target, MapEntity origin)
+    private bool IsBehind(BattleFighter target, Point from)
     {
-        var from = FeetTile(origin);
         var at = FeetTile(target.Body);
         var dx = from.X - at.X;
         var dy = from.Y - at.Y;
@@ -852,8 +1304,11 @@ public class BattleRunner(
         }
 
         if (arte.RemoveNegativeStates) states.RemoveNegative(target);
+        if (arte.RemovePositiveStates) states.RemovePositive(target);
 
-        foreach (var id in arte.AddStates) states.Add(target, id, attacker, arte.StateChances.GetValueOrDefault(id, 100));
+        // Random State puts on one of them, drawn for each target
+        List<Guid> adding = arte.RandomState && arte.AddStates.Count > 1 ? [arte.AddStates[Random.Shared.Next(arte.AddStates.Count)]] : arte.AddStates;
+        foreach (var id in adding) states.Add(target, id, attacker, arte.StateChances.GetValueOrDefault(id, 100));
     }
 
     // Incapacitated: every state goes and Incapacitated goes on, it can't move, nobody bumps into it, and enemies fade away.
@@ -944,7 +1399,7 @@ public class BattleRunner(
         if (!_won && !_lost)
         {
             if (enemiesDown) Win(battle);
-            else if (partyDown) Lose();
+            else if (partyDown) Lose(battle);
         }
 
         if (_lost)
@@ -962,26 +1417,38 @@ public class BattleRunner(
         // a won battle waits out its whole pause, so the party can pick up what the enemies left and nothing cuts it short
         if (++_endTimer < _endWait) return;
 
-        // a win shows the victory screen first, and the battle ends when it's closed. Anything still lying there is lost
+        // then the Victory banner plays (anything still lying there is lost, so nothing is picked up under it), and the
+        // victory screen opens the moment it's gone. The battle ends when that's closed
+        if (!_bannerShown)
+        {
+            _bannerShown = true;
+            drops.Clear();
+            animationSystem.PlayOnScreen(gameDataService.GameSettings.VictoryAnimation);
+        }
+
+        if (animationSystem.IsPlayingOnScreen) return;
+
         _summarized = true;
-        drops.Clear();
         victoryScreen.Show(_rewards);
     }
 
     // every party member on the field is down: the party lost. Nobody is left to pick anything up, so what the enemies
-    // that fell dropped is lost, and no EXP or spoils are handed out
-    private void Lose()
+    // that fell dropped is lost, and no EXP or spoils are handed out. The Defeat banner plays only when the loss can end the
+    // game: a scripted story loss (Can Lose) just carries on, so it isn't announced
+    private void Lose(ActiveBattle battle)
     {
         _lost = true;
         _endTimer = 0;
         drops.Clear();
+        if (!CanLose(battle)) animationSystem.PlayOnScreen(gameDataService.GameSettings.DefeatAnimation);
     }
 
-    // after the same short pause a win has, a battle that can't be lost for good just ends and the story carries on (the
-    // fallen get up with 1 Life), and any other opens the game over screen. What follows is settled when it's closed
+    // after the same short pause a win has (and once the Defeat banner has finished), a battle that can't be lost for good
+    // just ends and the story carries on (the fallen get up with 1 Life), and any other opens the game over screen. What
+    // follows is settled when it's closed
     private void Defeat(ActiveBattle battle)
     {
-        if (++_endTimer < EndDelay) return;
+        if (++_endTimer < EndDelay || animationSystem.IsPlayingOnScreen) return;
 
         if (CanLose(battle))
         {
@@ -1084,6 +1551,8 @@ public class BattleRunner(
     {
         foreach (var projectile in _projectiles) Remove(projectile);
         _projectiles.Clear();
+        _pendingHits.Clear();
+        _slides.Clear();
 
         // whatever wasn't picked up is lost
         drops.Clear();
@@ -1143,10 +1612,20 @@ public class BattleRunner(
     // it detonates). An arte that turns with its user uses the hitboxes drawn for the way they face, exactly as drawn. A
     // direction with none of its own turns the down hitboxes about the tile's middle instead, and facing up those are
     // measured from the top of the origin's hitbox, so an up swing touches the body instead of leaving a gap above it
-    private IEnumerable<Rect> Hitboxes(MapEntity origin, Arte arte, Direction facing)
+    private IEnumerable<Rect> Hitboxes(MapEntity origin, Arte arte, Direction facing) => Hitboxes(FeetTile(origin), PushUp(origin, arte, facing), arte, facing);
+
+    // facing up, the turned down hitboxes are measured from the top of the origin's hitbox instead of its feet tile
+    private double PushUp(MapEntity origin, Arte arte, Direction facing)
+    {
+        var turn = arte.DirectionRotate ? facing : Direction.Down;
+        if (turn != Direction.Up || arte.HitboxesFor(turn).Count > 0) return 0;
+
+        return hitboxSystem.Main(origin) is { } body ? body.Y - FeetTile(origin).Y : 0.0;
+    }
+
+    private IEnumerable<Rect> Hitboxes(Point feet, double pushY, Arte arte, Direction facing)
     {
         var scale = gameDataService.ScaleFactor;
-        var feet = FeetTile(origin);
         var turn = arte.DirectionRotate ? facing : Direction.Down;
 
         var drawn = arte.HitboxesFor(turn);
@@ -1156,7 +1635,6 @@ public class BattleRunner(
             yield break;
         }
 
-        var pushY = turn == Direction.Up && hitboxSystem.Main(origin) is { } body ? body.Y - feet.Y : 0.0;
         foreach (var box in arte.Hitboxes.Select(x => Arte.TurnedFromDown(x, turn, gameDataService.GridSize)))
         {
             yield return new Rect(feet.X + (box.OffsetX * scale), feet.Y + (box.OffsetY * scale) + pushY, box.Width * scale, box.Height * scale);

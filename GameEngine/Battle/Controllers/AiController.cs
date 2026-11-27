@@ -37,6 +37,9 @@ public class AiController(PickMeIf pickMeIf, PickItem pickItem, BattleWalk battl
     private const double FleeTiles = 3.5;
     private const double FleeHoldTiles = 4.5;
 
+    // how far a feared fighter tries to get from whoever scared it
+    private const double FearTiles = 8;
+
     // a temper (what lets a fighter use risky artes) lasts about five seconds. Losing Life can set it off, the bigger the
     // loss the likelier, and so can an ally falling. And now and then it's just in a mood
     private const int SpicyUpdates = 300;
@@ -57,6 +60,14 @@ public class AiController(PickMeIf pickMeIf, PickItem pickItem, BattleWalk battl
     public void Update(BattleFighter fighter, IBattleActions battle)
     {
         var state = fighter.Ai;
+
+        // a feared fighter does nothing but run from whoever scared it
+        if (states.FearedOf(fighter) is { } scarer)
+        {
+            battleWalk.Away(fighter, battle, battle.Feet(scarer), battle.Tile * FearTiles);
+            return;
+        }
+
         Temper(fighter, battle);
         ChooseTarget(fighter, battle, state);
         Act(fighter, battle, state);
