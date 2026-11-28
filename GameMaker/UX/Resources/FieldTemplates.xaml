@@ -1,0 +1,279 @@
+<ResourceDictionary x:Class="GameMaker.UX.Resources.FieldTemplates"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:fields="using:GameMaker.UX.ViewModels.Fields"
+                    xmlns:fieldControls="using:GameMaker.UX.Components.Fields"
+                    xmlns:rows="using:GameMaker.UX.ViewModels.Rows"
+                    xmlns:engineIcon="using:GameMaker.UX.Components.EngineIcon"
+                    xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
+                    xmlns:behaviors="using:GameLibrary.Behaviors">
+
+  <!-- Editors built from field descriptions (GameMaker.UX.ViewModels.Fields): one template per kind of field, the
+       selector that picks between them, and the card a group of fields sits in. Any page can show a FieldGroup with
+       FieldGroupCardTemplate. -->
+
+  <Style x:Key="FieldCardStyle" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="18,14,18,18" />
+  </Style>
+
+  <Style x:Key="FieldCaptionStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- the rows of the tick lists. The icon and name are the box's own label, so the box sits beside what it ticks
+       (not against the next row's icon) and clicking the name ticks it too -->
+  <DataTemplate x:Key="FieldToggleRowTemplate"
+                x:DataType="rows:ToggleRow">
+    <CheckBox MinWidth="0"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              IsChecked="{x:Bind IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+              behaviors:PointerCursorBehavior.CursorType="Hand">
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="32" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <engineIcon:EngineIcon Grid.Column="0"
+                               Icon="{x:Bind Icon, Mode=OneWay}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1"
+                   Text="{x:Bind Name, Mode=OneWay}"
+                   VerticalAlignment="Center"
+                   TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </CheckBox>
+  </DataTemplate>
+
+  <DataTemplate x:Key="FieldChanceRowTemplate"
+                x:DataType="rows:ChanceRow">
+    <Grid ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <CheckBox Grid.Column="0"
+                MinWidth="0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                IsChecked="{x:Bind IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                behaviors:PointerCursorBehavior.CursorType="Hand">
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="32" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <engineIcon:EngineIcon Grid.Column="0"
+                                 Icon="{x:Bind Icon, Mode=OneWay}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="{x:Bind Name, Mode=OneWay}"
+                     VerticalAlignment="Center"
+                     TextWrapping="NoWrap"
+                     TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </CheckBox>
+      <engineTextBox:EngineTextBox Grid.Column="1"
+                                 InputType="Integer"
+                                 BoxMinWidth="56"
+                                 Text="{x:Bind Chance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Tooltip="The percent chance of the state going on."
+                                 Visibility="{x:Bind IsChecked, Mode=OneWay}"
+                                 VerticalAlignment="Center" />
+    </Grid>
+  </DataTemplate>
+
+  <!-- the kinds of field -->
+  <DataTemplate x:Key="NumberFieldTemplate"
+                x:DataType="fields:NumberField">
+    <NumberBox Header="{x:Bind Label}"
+               Value="{x:Bind Value, Mode=TwoWay}"
+               Minimum="{x:Bind Minimum}"
+               Maximum="{x:Bind Maximum}"
+               SmallChange="{x:Bind SmallChange}"
+               LargeChange="{x:Bind LargeChange}"
+               SpinButtonPlacementMode="Inline"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Top"
+               ToolTipService.ToolTip="{x:Bind Tooltip}" />
+  </DataTemplate>
+
+  <!-- the top margin lines the box up with the boxes beside it, under their headers -->
+  <DataTemplate x:Key="ToggleFieldTemplate"
+                x:DataType="fields:ToggleField">
+    <CheckBox Content="{x:Bind Label}"
+              IsChecked="{x:Bind Value, Mode=TwoWay}"
+              Margin="0,28,0,0"
+              VerticalAlignment="Top"
+              behaviors:PointerCursorBehavior.CursorType="Hand"
+              ToolTipService.ToolTip="{x:Bind Tooltip}" />
+  </DataTemplate>
+
+  <DataTemplate x:Key="ChoiceFieldTemplate"
+                x:DataType="fields:ChoiceField">
+    <StackPanel Spacing="4"
+                VerticalAlignment="Top">
+      <ComboBox Header="{x:Bind Label}"
+                ItemsSource="{x:Bind Options}"
+                SelectedItem="{x:Bind Selected, Mode=TwoWay}"
+                DisplayMemberPath="Name"
+                HorizontalAlignment="Stretch"
+                ToolTipService.ToolTip="{x:Bind Tooltip}" />
+      <TextBlock Text="{x:Bind SelectedHint, Mode=OneWay}"
+                 Visibility="{x:Bind HasHint, Mode=OneWay}"
+                 Style="{StaticResource FieldCaptionStyle}" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate x:Key="ToggleListFieldTemplate"
+                x:DataType="fields:ToggleListField">
+    <StackPanel Spacing="6">
+      <TextBlock Text="{x:Bind Label}"
+                 FontWeight="SemiBold"
+                 ToolTipService.ToolTip="{x:Bind Tooltip}" />
+      <TextBlock Text="{x:Bind Picked, Mode=OneWay}"
+                 Style="{StaticResource FieldCaptionStyle}" />
+      <ScrollViewer MaxHeight="280"
+                    Padding="0,4,12,0">
+        <ItemsRepeater ItemsSource="{x:Bind Rows}"
+                       ItemTemplate="{StaticResource FieldToggleRowTemplate}">
+          <ItemsRepeater.Layout>
+            <UniformGridLayout MinItemWidth="230"
+                               MinColumnSpacing="20"
+                               MinRowSpacing="8"
+                               ItemsStretch="Fill" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+      </ScrollViewer>
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate x:Key="ChanceListFieldTemplate"
+                x:DataType="fields:ChanceListField">
+    <StackPanel Spacing="6">
+      <TextBlock Text="{x:Bind Label}"
+                 FontWeight="SemiBold"
+                 ToolTipService.ToolTip="{x:Bind Tooltip}" />
+      <TextBlock Text="{x:Bind Picked, Mode=OneWay}"
+                 Style="{StaticResource FieldCaptionStyle}" />
+      <ScrollViewer MaxHeight="280"
+                    Padding="0,4,12,0">
+        <ItemsRepeater ItemsSource="{x:Bind Rows}"
+                       ItemTemplate="{StaticResource FieldChanceRowTemplate}">
+          <ItemsRepeater.Layout>
+            <UniformGridLayout MinItemWidth="260"
+                               MinColumnSpacing="20"
+                               MinRowSpacing="8"
+                               ItemsStretch="Fill" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+      </ScrollViewer>
+    </StackPanel>
+  </DataTemplate>
+
+  <fieldControls:FieldTemplateSelector x:Key="FieldTemplateSelector"
+                                       Number="{StaticResource NumberFieldTemplate}"
+                                       Toggle="{StaticResource ToggleFieldTemplate}"
+                                       Choice="{StaticResource ChoiceFieldTemplate}"
+                                       ToggleList="{StaticResource ToggleListFieldTemplate}"
+                                       ChanceList="{StaticResource ChanceListFieldTemplate}" />
+
+  <!-- a group of fields: its icon, title and line, a remove button for an effect, the fields in a grid and the lists
+       under them -->
+  <DataTemplate x:Key="FieldGroupCardTemplate"
+                x:DataType="fields:FieldGroup">
+    <Border Style="{StaticResource FieldCardStyle}">
+      <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0"
+                  Width="36"
+                  Height="36"
+                  CornerRadius="18"
+                  VerticalAlignment="Top"
+                  Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+            <FontIcon Glyph="{x:Bind Glyph}"
+                      FontSize="18" />
+          </Border>
+          <StackPanel Grid.Column="1"
+                      Spacing="2">
+            <TextBlock Text="{x:Bind Title}"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="{x:Bind Description}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  VerticalAlignment="Top"
+                  Visibility="{x:Bind CanRemove}"
+                  Command="{x:Bind RemoveCommand}"
+                  Padding="8"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="Remove this effect. Its settings go back to off.">
+            <FontIcon Glyph="&#xE711;"
+                      FontSize="14" />
+          </Button>
+        </Grid>
+        <ItemsRepeater ItemsSource="{x:Bind Fields}"
+                       ItemTemplate="{StaticResource FieldTemplateSelector}">
+          <ItemsRepeater.Layout>
+            <fieldControls:FieldGridLayout MinColumnWidth="190"
+                                           MaxColumns="4" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+        <ItemsRepeater ItemsSource="{x:Bind Lists}"
+                       ItemTemplate="{StaticResource FieldTemplateSelector}">
+          <ItemsRepeater.Layout>
+            <StackLayout Spacing="16" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+      </StackPanel>
+    </Border>
+  </DataTemplate>
+
+  <!-- an effect that can be added: a row of the Add Effect list -->
+  <DataTemplate x:Key="FieldGroupAddTemplate"
+                x:DataType="fields:FieldGroup">
+    <Button Command="{x:Bind AddCommand}"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
+            Padding="12,10"
+            Background="Transparent"
+            BorderThickness="0"
+            behaviors:PointerCursorBehavior.CursorType="Hand">
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <FontIcon Grid.Column="0"
+                  Glyph="{x:Bind Glyph}"
+                  FontSize="18"
+                  VerticalAlignment="Top"
+                  Margin="0,2,0,0" />
+        <StackPanel Grid.Column="1"
+                    Spacing="2">
+          <TextBlock Text="{x:Bind Title}"
+                     FontWeight="SemiBold" />
+          <TextBlock Text="{x:Bind Description}"
+                     Style="{StaticResource FieldCaptionStyle}" />
+        </StackPanel>
+      </Grid>
+    </Button>
+  </DataTemplate>
+</ResourceDictionary>

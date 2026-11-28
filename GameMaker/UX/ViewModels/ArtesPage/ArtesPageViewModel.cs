@@ -15,12 +15,36 @@ using GameLibrary.Utilities.Calculations;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Components.GridArea;
-using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Popups.EntityEditor;
-using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
+/// <summary>
+/// A tab of the arte editor.
+/// </summary>
+public sealed record ArteSectionItem(string Name, string Glyph);
+
+/// <summary>
+/// A template in the Start From list, with the command that applies it to the picked arte.
+/// </summary>
+public sealed class ArteTemplateItem(ArteTemplate template, Func<ArteTemplate, Task> apply)
+{
+    public string Name => template.Name;
+
+    public string Description => template.Description;
+
+    public string Glyph => template.Glyph;
+
+    public AsyncRelayCommand ApplyCommand => new(() => apply(template));
+}
+
+/// <summary>
+/// The Artes page. An arte is shown as a card saying what it does in plain words (with anything that would stop it
+/// working), then four tabs: Effects (Casting and the effects the arte is built from, added and removed like blocks),
+/// Area &amp; Look (hitboxes and animations), Projectiles and AI. The Effects and AI tabs are built from
+/// <see cref="ArteFields"/>; a new arte, or one that does nothing yet, offers templates to start from.
+/// </summary>
 public class ArtesPageViewModel(
     IGameDataService gameDataService,
     IJsonService jsonService,
@@ -29,9 +53,105 @@ public class ArtesPageViewModel(
     INavigationService navigationService)
     : BaseViewModel<Arte>(jsonService)
 {
+    #region Constants
+
+    private const int EffectsTab = 0;
+    private const int LookTab = 1;
+    private const int ProjectilesTab = 2;
+    private const int AiTab = 3;
+
+    #endregion
+
     #region Properties
 
     public IGameDataService GameDataService => gameDataService;
+
+    #region Editor
+
+    // the Casting group and the effects, and the AI group: see ArteFields
+    public FieldGroups<Arte> Effects { get; } = ArteFields.Effects(gameDataService);
+
+    public FieldGroups<Arte> Ai { get; } = ArteFields.Ai();
+
+    public ArteSectionItem[] Sections { get; } =
+    [
+        new("Effects", ""),
+        new("Area & Look", ""),
+        new("Projectiles", ""),
+        new("AI", "")
+    ];
+
+    public int SectionIndex
+    {
+        get;
+        set
+        {
+            // switching tabs passes through "nothing picked" (-1), which is ignored so a tab always shows
+            if (value < 0) return;
+
+            SetField(ref field, value);
+            OnPropertyChanged(nameof(ShowsEffects));
+            OnPropertyChanged(nameof(ShowsLook));
+            OnPropertyChanged(nameof(ShowsProjectiles));
+            OnPropertyChanged(nameof(ShowsAi));
+        }
+    }
+
+    public bool ShowsEffects => SectionIndex == EffectsTab;
+
+    public bool ShowsLook => SectionIndex == LookTab;
+
+    public bool ShowsProjectiles => SectionIndex == ProjectilesTab;
+
+    public bool ShowsAi => SectionIndex == AiTab;
+
+    public ArteTemplateItem[] Templates => field ??= [.. ArteTemplates.All.Select(x => new ArteTemplateItem(x, ApplyTemplate))];
+
+    #endregion
+
+    #region Insights
+
+    // what it does, in a sentence or two
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // an arte that does nothing yet (a new one) shows the templates in its Effects tab, not just behind a button
+    public bool ShowsTemplateGallery
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public bool HasEffectsToAdd
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    #endregion
+
+    #region Area and look
 
     // the preview fighter, the hitboxes and the caster animation for the picked direction, as the game shows them
     public ArteAnimationPreviewViewModel AnimationPreview { get; } = new(gameDataService, graphicsService);
@@ -58,9 +178,9 @@ public class ArtesPageViewModel(
         }
     } = Direction.Down;
 
-    // HitboxDirection by its place in HitboxDirections, for the Animations panel's direction radio buttons. Switching
-    // buttons passes through "nothing picked" (-1, or a null SelectedItem, which crashes a binding to an enum), and
-    // that's ignored so the direction stays until the new one is picked
+    // HitboxDirection by its place in HitboxDirections, for the direction radio buttons. Switching buttons passes
+    // through "nothing picked" (-1, or a null SelectedItem, which crashes a binding to an enum), and that's ignored so
+    // the direction stays until the new one is picked
     public int HitboxDirectionIndex
     {
         get => Array.IndexOf(HitboxDirections, HitboxDirection);
@@ -72,11 +192,6 @@ public class ArtesPageViewModel(
 
     // where the one animation goes for the picked direction, when the arte moves and rotates one animation
     public ArteAnimationPlacement? SelectedAnimationPlacement => SelectedEntity?.AnimationFor(ShownDirection);
-
-    // an arte whose projectiles activate artes that fire projectiles, deeper than the battle allows, gets cut off
-    public bool ShowsChainWarning => SelectedEntity is { } arte && ArteChains.IsCutOff(arte, id => gameDataService.Artes.ById(id));
-
-    public string ChainWarning => $"This arte's chain of projectiles goes more than {ArteChains.MaxDepth} deep (projectiles activating artes that fire projectiles). The battle stops there, so the last artes in the chain won't do anything.";
 
     public bool ShowsAnimationPlacement => SelectedEntity is { DirectionRotate: true, DirectionAnimations: DirectionAnimations.MoveAndRotate };
 
@@ -144,30 +259,7 @@ public class ArtesPageViewModel(
         private set => SetField(ref field, value);
     }
 
-    // the state, element and arte lists: made once and pointed at the picked arte, see RecordRows
-    public RecordRows<Arte, ChanceRow<Arte>> AddStates { get; } = new(gameDataService.States, x => new ChanceRow<Arte>(x, a => a.AddStates, a => a.StateChances));
-
-    public RecordRows<Arte, ToggleRow<Arte>> RemoveStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.RemoveStates));
-
-    public RecordRows<Arte, ToggleRow<Arte>> Elements { get; } = new(gameDataService.Elements, x => new ToggleRow<Arte>(x, a => a.Elements));
-
-    // states put on the user, and the states a target needs for the bonus
-    public RecordRows<Arte, ToggleRow<Arte>> UserStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.UserStates));
-
-    public RecordRows<Arte, ToggleRow<Arte>> BonusStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.BonusStates));
-
-    // settings that only mean something once another one is set show only then
-    public bool ShowsHitInterval => SelectedEntity is { Hits: > 1 };
-
-    public bool ShowsMoveTiles => SelectedEntity is { UserMove: not ArteMove.None };
-
-    public bool ShowsBonus => SelectedEntity is { BonusCondition: not ArteBonus.None };
-
-    public bool ShowsBonusLife => SelectedEntity is { BonusCondition: ArteBonus.TargetLowLife or ArteBonus.UserLowLife };
-
-    public bool ShowsBonusStates => SelectedEntity is { BonusCondition: ArteBonus.TargetHasState };
-
-    public bool ShowsMissingLifeBonus => SelectedEntity is { MissingLifeScaling: not MissingLifeScaling.None };
+    #endregion
 
     protected override ObservableCollection<Arte> EntityCollection => gameDataService.Artes;
 
@@ -184,7 +276,6 @@ public class ArtesPageViewModel(
     }
 
     #endregion
-
 
     #region Hitbox relays
 
@@ -234,20 +325,35 @@ public class ArtesPageViewModel(
 
     protected override Task OnSelectedIndexChanged(int index)
     {
-        OnPropertyChanged(nameof(ShowsChainWarning));
-        RefreshToggles();
+        if (_watchingGroups is false)
+        {
+            Effects.Changed += RefreshInsights;
+            Ai.Changed += RefreshInsights;
+            _watchingGroups = true;
+        }
+
+        Effects.Bind(SelectedEntity);
+        Ai.Bind(SelectedEntity);
         WatchArte();
         LinkHitboxes();
         SelectedProjectileIndex = -1;
         PreviewFighter ??= PreviewFighters.FirstOrDefault();
         _ = RefreshPreviewImage();
+        RefreshInsights();
+        RefreshUsedBy();
         return Task.CompletedTask;
     }
 
-    // turning Rotate Arte With Character Direction on or off shows or hides the direction picker
+    // other pages may have started or stopped using this arte since it was last shown
+    protected override Task LoadedAction()
+    {
+        RefreshInsights();
+        RefreshUsedBy();
+        return Task.CompletedTask;
+    }
+
     private void OnArtePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Arte.Hits) or nameof(Arte.UserMove) or nameof(Arte.BonusCondition) or nameof(Arte.MissingLifeScaling)) RefreshShown();
         if (e.PropertyName == nameof(Arte.DirectionAnimations))
         {
             OnPropertyChanged(nameof(ShowsAnimationPlacement));
@@ -256,11 +362,34 @@ public class ArtesPageViewModel(
         if (e.PropertyName is nameof(Arte.DirectionAnimations) or nameof(Arte.CasterAnimation)) RefreshAnimationPreview();
         if (e.PropertyName != nameof(Arte.DirectionRotate)) return;
 
+        // turning Rotate With the User on or off shows or hides the direction picker
         OnPropertyChanged(nameof(ShowsHitboxDirections));
         OnPropertyChanged(nameof(ShowsAnimationPlacement));
         OnPropertyChanged(nameof(SelectedAnimationPlacement));
         LinkHitboxes();
         _ = RefreshPreviewImage();
+    }
+
+    // sets the picked arte up as the template's kind of arte. Its name, icon, description, animations and projectiles
+    // stay; a template that fires a projectile makes one and opens it
+    private async Task ApplyTemplate(ArteTemplate template)
+    {
+        if (SelectedEntity is not { } arte) return;
+
+        Effects.ResetAll(arte);
+        ArteTemplates.ClearBasics(arte);
+        template.Apply(arte);
+        foreach (var key in template.Opens) Effects.Open(arte, key);
+
+        Effects.Refresh();
+        Ai.Refresh();
+        LinkHitboxes();
+        SectionIndex = EffectsTab;
+
+        if (!template.FiresProjectile || arte.Projectiles.Count > 0) return;
+
+        SectionIndex = ProjectilesTab;
+        await NewProjectile(template.Name);
     }
 
     private async Task NewProjectile(string? name = null)
@@ -299,6 +428,7 @@ public class ArtesPageViewModel(
 
         var index = SelectedEntity.Projectiles.AddSorted(clone, x => x.Id);
         SelectedProjectileIndex = index;
+        RefreshInsights();
     }
 
     private void DeleteProjectile()
@@ -322,6 +452,8 @@ public class ArtesPageViewModel(
         {
             SelectedProjectileIndex = index;
         }
+
+        RefreshInsights();
     }
 
     private async Task EditProjectile()
@@ -332,35 +464,43 @@ public class ArtesPageViewModel(
         var projectile = SelectedEntity.Projectiles[SelectedProjectileIndex];
         var popupViewModel = new EntityEditorViewModel(projectile, gameDataService, JsonService, graphicsService, locationService, navigationService, "Projectile");
         await navigationService.ShowEntityEditorPopup(popupViewModel);
-        OnPropertyChanged(nameof(ShowsChainWarning));
+        RefreshInsights();
     }
 
     private void OnHitboxesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         RefreshHitboxes();
+        RefreshInsights();
     }
 
     #endregion
 
     #region Private methods
 
-    private void RefreshToggles()
+    private void RefreshInsights()
     {
-        AddStates.Bind(SelectedEntity);
-        RemoveStates.Bind(SelectedEntity);
-        Elements.Bind(SelectedEntity);
-        UserStates.Bind(SelectedEntity);
-        BonusStates.Bind(SelectedEntity);
+        HasEffectsToAdd = Effects.Available.Count > 0;
+
+        if (SelectedEntity is not { } arte)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            ShowsTemplateGallery = false;
+            return;
+        }
+
+        Summary = ArteInsights.Describe(arte, gameDataService);
+        Problems = ArteInsights.Problems(arte, gameDataService);
+        HasProblems = Problems.Count > 0;
+        ShowsTemplateGallery = Effects.Shown.Count <= 1 && arte.Projectiles.Count == 0 && !arte.Hitboxes.Any();
     }
 
-    private void RefreshShown()
+    // who uses it only changes on other pages (and in other artes' projectiles), so it's read when the arte is picked
+    // or the page is shown, not on every edit
+    private void RefreshUsedBy()
     {
-        OnPropertyChanged(nameof(ShowsHitInterval));
-        OnPropertyChanged(nameof(ShowsMoveTiles));
-        OnPropertyChanged(nameof(ShowsBonus));
-        OnPropertyChanged(nameof(ShowsBonusLife));
-        OnPropertyChanged(nameof(ShowsBonusStates));
-        OnPropertyChanged(nameof(ShowsMissingLifeBonus));
+        UsedBy = SelectedEntity is { } arte ? ArteInsights.UsedBy(arte, gameDataService) : string.Empty;
     }
 
     private void WatchArte()
@@ -382,7 +522,6 @@ public class ArtesPageViewModel(
         OnPropertyChanged(nameof(ShowsAnimationPlacement));
         OnPropertyChanged(nameof(SelectedAnimationPlacement));
         OnPropertyChanged(nameof(DirectionAnimationsHint));
-        RefreshShown();
     }
 
     private void LinkHitboxes()
@@ -519,6 +658,7 @@ public class ArtesPageViewModel(
 
     private ObservableCollection<Area>? _trackedHitboxes;
     private Arte? _watchedArte;
+    private bool _watchingGroups;
 
     #endregion
 }
