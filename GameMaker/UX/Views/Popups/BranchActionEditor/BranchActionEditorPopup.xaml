@@ -1,11 +1,11 @@
 ﻿<UserControl x:Class="GameMaker.UX.Views.Popups.BranchActionEditor.BranchActionEditorPopup"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:fighter="using:GameLibrary.Models.Fighter"
              xmlns:items="using:GameLibrary.Models.Items"
-             xmlns:artes="using:GameLibrary.Models.Artes"
              xmlns:states="using:GameLibrary.Models.States"
              xmlns:disciplines="using:GameLibrary.Models.Disciplines"
              xmlns:enums="using:GameLibrary.Enumerations"
@@ -152,16 +152,11 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <ComboBox Header="Arte" PlaceholderText="None" HorizontalAlignment="Stretch"
-                              ItemsSource="{x:Bind ViewModel.Artes, Mode=OneWay}"
-                              SelectedValue="{x:Bind ViewModel.Branch.ActorHasArteConditionArte, Mode=TwoWay, FallbackValue={x:Null}}"
-                              SelectedValuePath="Guid">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="artes:Arte">
-                                <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <enginePicker:EnginePicker Header="Arte"
+                                               PlaceholderText="None"
+                                               HorizontalAlignment="Stretch"
+                                               ItemsSource="{x:Bind ViewModel.Artes, Mode=OneWay}"
+                                               SelectedValue="{x:Bind ViewModel.Branch.ActorHasArteConditionArte, Mode=TwoWay, FallbackValue={x:Null}}" />
                     <CheckBox Content="Has Arte"
                               IsChecked="{x:Bind ViewModel.Branch.ActorHasArteConditionValue, Mode=TwoWay}" />
 

@@ -15,10 +15,11 @@ using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Models.ActorsPage;
 using GameMaker.UX.Models.EnemiesPage;
-using GameMaker.UX.ViewModels.EquipmentPage;
+using GameMaker.UX.ViewModels.Rows;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
 using MercuryLibrary.Extensions;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.EnemiesPage;
 
@@ -44,7 +45,7 @@ public partial class EnemiesPageViewModel(
     public ObservableCollection<ActorElementModel> ElementResistanceStats { get; } = [];
 
     // the states this enemy starts every battle with (a boss's resist state, say)
-    public ObservableCollection<StateResistViewModel> StartStates { get; } = [];
+    public RecordRows<Fighter, ToggleRow<Fighter>> StartStates { get; } = new(gameDataService.States, x => new ToggleRow<Fighter>(x, f => f.States));
 
     public Item[] AllItems =>
     [
@@ -263,7 +264,7 @@ public partial class EnemiesPageViewModel(
 
         foreach (var fighterArte in SelectedEntity.ConditionalArtes)
         {
-            var arte = gameDataService.Artes.FirstOrDefault(x => x.Guid == fighterArte.ArteGuid);
+            var arte = gameDataService.Artes.ById(fighterArte.ArteGuid);
             EnemyArtes.Add(new EnemyArteModel(fighterArte, arte));
         }
     }
@@ -310,11 +311,10 @@ public partial class EnemiesPageViewModel(
     {
         AttributeStats.Clear();
         ElementResistanceStats.Clear();
-        StartStates.Clear();
+        StartStates.Bind(SelectedEntity);
 
         if (SelectedEntity is null) return;
 
-        foreach (var state in GameDataService.States) StartStates.Add(new StateResistViewModel(state, SelectedEntity.States));
 
         foreach (var attribute in GameDataService.Attributes)
         {

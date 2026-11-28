@@ -5,7 +5,7 @@ using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameMaker.UX.Components.GridArea;
-using GameMaker.UX.ViewModels.StatesPage;
+using GameMaker.UX.ViewModels.Rows;
 
 namespace GameMaker.UX.ViewModels.ItemsPage;
 
@@ -43,9 +43,10 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
 
     public ObservableCollection<ConsumableAttributeViewModel> AttributeChanges { get; } = [];
 
-    public ObservableCollection<AddStateViewModel> AddStates { get; } = [];
+    // made once and pointed at the picked consumable, see RecordRows
+    public RecordRows<Consumable, ChanceRow<Consumable>> AddStates { get; } = new(gameDataService.States, x => new ChanceRow<Consumable>(x, c => c.AddStates, c => c.StateChances));
 
-    public ObservableCollection<ConsumableToggleViewModel> RemoveStates { get; } = [];
+    public RecordRows<Consumable, ToggleRow<Consumable>> RemoveStates { get; } = new(gameDataService.States, x => new ToggleRow<Consumable>(x, c => c.RemoveStates));
 
     protected override ObservableCollection<Consumable> EntityCollection => gameDataService.Consumables;
 
@@ -72,8 +73,8 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
     private void RefreshStats()
     {
         AttributeChanges.Clear();
-        AddStates.Clear();
-        RemoveStates.Clear();
+        AddStates.Bind(SelectedEntity);
+        RemoveStates.Bind(SelectedEntity);
 
         if (SelectedEntity is null) return;
 
@@ -85,16 +86,9 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
             AttributeChanges.Add(new ConsumableAttributeViewModel(attribute.Name, attribute.Icon, attribute.Guid, SelectedEntity));
         }
 
-        foreach (var state in gameDataService.States)
-        {
-            AddStates.Add(new AddStateViewModel(state, SelectedEntity.AddStates, SelectedEntity.StateChances));
-            RemoveStates.Add(new ConsumableToggleViewModel(state.Name, state.Icon, SelectedEntity.RemoveStates, state.Guid));
-        }
-
         OnPropertyChanged(nameof(AttributeChanges));
-        OnPropertyChanged(nameof(AddStates));
-        OnPropertyChanged(nameof(RemoveStates));
     }
+
 
     private void LinkHitboxes()
     {

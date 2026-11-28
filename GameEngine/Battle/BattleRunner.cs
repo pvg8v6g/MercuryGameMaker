@@ -19,6 +19,7 @@ using GameLibrary.Models.Modules;
 using GameLibrary.Models.Movements;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Battle;
 
@@ -56,7 +57,7 @@ public class BattleRunner(
     VictoryScreen victoryScreen,
     GameOverScreen gameOverScreen,
     GameOverSequence gameOverSequence,
-    MapAudio mapAudio) : IBattleActions
+    MapAudio mapAudio) : IBattleActions, IProjectileTargets
 {
     #region Constants
 
@@ -244,9 +245,6 @@ public class BattleRunner(
     // leave some give (the target can walk while it's on the way), so this is whether it's worth using, not a hit check
     public bool WouldHit(BattleFighter fighter, Arte arte, BattleFighter target, Direction facing)
     {
-        // a random arte is worth using when any of the artes it can draw would be
-        if (arte.RandomArtes.Count > 0) return Deck(arte).Any(x => WouldHit(fighter, x, target, facing));
-
         var revives = arte.RemoveStates.Contains(Incapacitated());
         if (!InScope(arte.EffectScope, fighter, fighter.Team, target, revives)) return false;
         if (arte.BonusRequired && !MeetsBonus(arte, fighter, target)) return false;
@@ -255,9 +253,10 @@ public class BattleRunner(
         if (arte.UserMove is ArteMove.ToTarget or ArteMove.BehindTarget && IsOpponent(fighter, target)) return Distance(Feet(fighter), Feet(target)) <= (arte.MoveTiles + 0.5) * Tile;
         if (arte.UserMove == ArteMove.ToAlly && target != fighter && !IsOpponent(fighter, target)) return Distance(Feet(fighter), Feet(target)) <= (arte.MoveTiles + 0.5) * Tile;
 
-        // projectiles placed at random could land anywhere, so any target in scope will do
+        // projectiles placed at random could land anywhere, so any target in scope will do. Projectiles that never move
+        // land around the user, so the arte's own hitboxes say, as for one without projectiles
         if (arte.Projectiles.Any(x => Routes(x).Any(route => route.Route.OfType<PlaceRandomlyMovement>().Any()))) return true;
-        if (arte.Projectiles.Count > 0) return InFlightLine(fighter, arte, target, facing);
+        if (arte.Projectiles.Count > 0 && !ArteRoutes.StaysPut(arte)) return InFlightLine(fighter, arte, target, facing);
 
         Rect[] boxes = [.. Hitboxes(fighter.Body, arte, facing)];
         return Touches(target, boxes, arte.EffectScope) && (arte.DirectionRotate || WellInside(fighter, target, boxes, arte.EffectScope));
@@ -320,9 +319,11 @@ public class BattleRunner(
             }
 
             var body = new MapEntity(entity) { ActivePage = page };
-            body.State<ProjectileState>().IsProjectile = true;
+            var state = body.State<ProjectileState>();
+            state.IsProjectile = true;
+            state.Targets = this;
             gameStateService.MapEntities.Add(body);
-            _projectiles.Add(new BattleProjectile(body, arte, attacker, routes, entity.DetonateOnContact, entity.DetonateAtRouteEnd, depth));
+            _projectiles.Add(new BattleProjectile(body, arte, attacker, routes, entity.DetonateOnContact, entity.DetonateAtRouteEnd, depth) { StandsInFor = ArteRoutes.Moves(template) ? null : origin });
         }
     }
 
@@ -347,15 +348,31 @@ public class BattleRunner(
         var body = projectile.Body;
         var state = body.State<ProjectileState>();
 
-        // Activate Arte steps: each arte goes off here and the projectile keeps going
-        while (state.Activations.TryDequeue(out var arteId)) Activate(projectile, arteId);
+        // Hit, Activate Arte and Activate Random Arte steps: each lands here and the projectile keeps going
+        while (state.Landings.TryDequeue(out var arteId))
+        {
+            if (arteId is { } id) Activate(projectile, id);
+            else Hit(projectile);
+        }
+
         if (projectile.IsGone) return;
 
-        // a contact projectile goes off with the full arte on the first fighter it touches, and goes off empty on a wall
-        if (projectile.Contact != ContactTarget.None)
+        // a contact projectile goes off with the full arte on the first fighter it touches, and goes off empty on a wall.
+        // One with another route after the one it's on lands there and carries on with that route instead (a bolt that
+        // chains on from its first target): its contact is spent, and from then on it only lands at its own steps
+        if (projectile.Contact != ContactTarget.None && !projectile.ContactSpent)
         {
-            if (Contacted(projectile))
+            if (Contacted(projectile) is { } touched)
             {
+                if (projectile.RouteIndex + 1 < projectile.Routes.Count)
+                {
+                    projectile.ContactSpent = true;
+                    state.Touched.Add(touched.Body);
+                    Hit(projectile);
+                    movementRouteSystem.Start(body, projectile.Routes[++projectile.RouteIndex]);
+                    return;
+                }
+
                 GoOff(projectile, true);
                 return;
             }
@@ -367,9 +384,26 @@ public class BattleRunner(
             }
         }
 
+        // a Move Toward Fighter step with nobody to go for: it goes away without landing
+        if (state.Fizzled)
+        {
+            Remove(projectile);
+            return;
+        }
+
         // the Detonate step, and the safety net: a projectile that ran out of routes goes off wherever it stopped. Either
-        // way a contact projectile that touched nobody only goes away, unless it's set to detonate at its route's end
-        if (state.Detonated || !NextRoute(projectile)) GoOff(projectile, projectile.Contact == ContactTarget.None || projectile.DetonatesAtEnd);
+        // way a contact projectile that touched nobody only goes away, unless it's set to detonate at its route's end. One
+        // whose contact is spent has landed already: its Detonate step lands again, and running out of routes only ends it
+        var lands = projectile.Contact == ContactTarget.None || projectile.DetonatesAtEnd;
+        if (state.Detonated) GoOff(projectile, lands || projectile.ContactSpent);
+        else if (!NextRoute(projectile)) GoOff(projectile, lands && !projectile.ContactSpent);
+    }
+
+    // the projectile's own arte lands where it is, and the fighters it lands on count as touched for New Only
+    private void Hit(BattleProjectile projectile)
+    {
+        var touched = projectile.Body.State<ProjectileState>().Touched;
+        foreach (var target in Detonate(projectile.Arte, projectile.Attacker, projectile.Body, Facing(projectile.Body), reachFrom: projectile.StandsInFor)) touched.Add(target.Body);
     }
 
     // keeps the projectile on a route: the one it's on, or the next of its page's routes. False when none are left
@@ -385,19 +419,26 @@ public class BattleRunner(
     // the arte the projectile belongs to lands where it is (full), or it just goes away (empty), and it's removed
     private void GoOff(BattleProjectile projectile, bool full)
     {
-        if (full) Detonate(projectile.Arte, projectile.Attacker, projectile.Body, Facing(projectile.Body));
+        if (full) Detonate(projectile.Arte, projectile.Attacker, projectile.Body, Facing(projectile.Body), reachFrom: projectile.StandsInFor);
         Remove(projectile);
     }
 
-    // an activated arte is owned by the projectile's attacker and costs nothing, with no cast and no cooldown. One with
-    // projectiles of its own fires them from here (a bomb bursting into fragments), as deep as ArteChains.MaxDepth. A
-    // chain that goes deeper is cut off here, and that's reported so a designer isn't left wondering why it stopped
+    // an activated arte is owned by the projectile's attacker and costs nothing, with no cast and no cooldown. Its User
+    // States go on the attacker while they're up. One with projectiles of its own fires them from here (a bomb bursting
+    // into fragments), as deep as ArteChains.MaxDepth. A chain that goes deeper is cut off here, and that's reported so a
+    // designer isn't left wondering why it stopped
     private void Activate(BattleProjectile projectile, Guid arteId)
     {
-        if (gameDataService.Artes.FirstOrDefault(x => x.Guid == arteId) is not { } arte) return;
+        if (gameDataService.Artes.ById(arteId) is not { } arte) return;
+
+        var owner = projectile.Attacker.Source;
+        if (!owner.IsDown)
+        {
+            foreach (var id in arte.UserStates) states.Add(owner, id, projectile.Attacker);
+        }
 
         var facing = Facing(projectile.Body);
-        if (arte.Projectiles.Count == 0) Detonate(arte, projectile.Attacker, projectile.Body, facing);
+        if (arte.Projectiles.Count == 0) Detonate(arte, projectile.Attacker, projectile.Body, facing, reachFrom: projectile.StandsInFor);
         else if (projectile.Depth < ArteChains.MaxDepth) Fire(arte, projectile.Attacker, projectile.Body, facing, projectile.Depth + 1);
         else Debug.WriteLine($"Arte chain cut off: '{arte.Name}' was activated {ArteChains.MaxDepth} projectiles deep from '{projectile.Arte.Name}', so its projectiles were not fired (the limit is {ArteChains.MaxDepth}).");
     }
@@ -408,12 +449,38 @@ public class BattleRunner(
         gameStateService.MapEntities.Remove(projectile.Body);
     }
 
+    // Move Toward Fighter: the nearest standing fighter on the step's side (counted from the side of whoever fired the
+    // projectile), within its tiles of the projectile. Never the one who fired it, nobody who can't be targeted, and with
+    // New Only nobody it has gone for or landed on already
+    MapEntity? IProjectileTargets.Nearest(MapEntity body, MoveTowardFighterMovement step)
+    {
+        if (_projectiles.FirstOrDefault(x => x.Body == body) is not { } projectile) return null;
+
+        var touched = body.State<ProjectileState>().Touched;
+        var team = projectile.Attacker.Team;
+        var tile = FeetTile(body);
+        var from = new Point(tile.X + (Tile / 2.0), tile.Y + (Tile / 2.0));
+        return Fighters
+            .Where(x => !x.IsDown && x != projectile.Attacker.Source && !states.CantBeTargeted(x))
+            .Where(x => step.Side switch
+            {
+                FighterSide.Enemies => x.OriginalTeam != team,
+                FighterSide.Allies => x.OriginalTeam == team,
+                _ => true
+            })
+            .Where(x => !step.NewOnly || !touched.Contains(x.Body))
+            .Where(x => step.Tiles <= 0 || Distance(from, Feet(x)) <= (step.Tiles + 0.5) * Tile)
+            .MinBy(x => Distance(from, Feet(x)))?.Body;
+    }
+
+    bool IProjectileTargets.IsStanding(MapEntity body) => Fighters.Any(x => x.Body == body && !x.IsDown);
+
     // a fighter it detonates on, touched anywhere between last update and this one so a fast projectile can't skip one.
     // Teams are from the side of the fighter who fired it, it never goes off on that fighter, and it passes through
     // the fighters it ignores (and anyone who's down)
-    private bool Contacted(BattleProjectile projectile)
+    private BattleFighter? Contacted(BattleProjectile projectile)
     {
-        if (Bounds(projectile.Body) is not { } now) return false;
+        if (Bounds(projectile.Body) is not { } now) return null;
 
         if (projectile.Body.State<ProjectileState>() is { Jumped: true } jumped)
         {
@@ -426,7 +493,7 @@ public class BattleRunner(
         projectile.LastBounds = now;
 
         var team = projectile.Attacker.Team;
-        return Fighters.Any(fighter =>
+        return Fighters.FirstOrDefault(fighter =>
             !fighter.IsDown &&
             fighter != projectile.Attacker.Source &&
             projectile.Contact switch
@@ -530,10 +597,10 @@ public class BattleRunner(
             {
                 foreach (var image in page.Modules.OfType<CharacterImageModule>().Select(x => x.ImageName).OfType<string>()) images.Add(image);
 
-                var activated = page.Actions.OfType<EntityMovementAction>().SelectMany(x => x.Route).OfType<ActivateArteMovement>().Select(x => x.ArteId);
+                var activated = ArteRoutes.Activated(page.Actions.OfType<EntityMovementAction>().SelectMany(x => x.Route));
                 foreach (var id in activated)
                 {
-                    if (gameDataService.Artes.FirstOrDefault(x => x.Guid == id) is { } next) waiting.Enqueue(next);
+                    if (gameDataService.Artes.ById(id) is { } next) waiting.Enqueue(next);
                 }
             }
         }
@@ -706,12 +773,12 @@ public class BattleRunner(
         var slots = new Arte?[PlayerController.SlotKeys.Length];
         var known = new List<Guid>();
         if (fighter.Stats.Equipment.GetValueOrDefault("Weapon")?.Id is { } weaponId &&
-            gameDataService.Equipment.FirstOrDefault(x => x.Guid == weaponId)?.Arte is { } weaponArte) known.Add(weaponArte);
+            gameDataService.Equipment.ById(weaponId)?.Arte is { } weaponArte) known.Add(weaponArte);
 
         known.AddRange(fighter.Stats.Artes);
         known.AddRange(fighter.Stats.ConditionalArtes.Where(x => Learned(fighter, x)).Select(x => x.ArteGuid).OfType<Guid>());
 
-        var artes = known.Distinct().Select(id => gameDataService.Artes.FirstOrDefault(x => x.Guid == id)).OfType<Arte>().Take(slots.Length).ToArray();
+        var artes = known.Distinct().Select(id => gameDataService.Artes.ById(id)).OfType<Arte>().Take(slots.Length).ToArray();
         for (var i = 0; i < artes.Length; i++) slots[i] = artes[i];
         return slots;
     }
@@ -754,7 +821,7 @@ public class BattleRunner(
 
             // the state's animation plays on the holder every tick, whether or not there's an arte to go with it
             if (each.State.TickAnimation != Guid.Empty) animationSystem.Play(fighter.Body, each.State.TickAnimation);
-            if (gameDataService.Artes.FirstOrDefault(x => x.Guid == each.State.TickArte) is { } arte) Detonate(arte, each.Attacker, fighter.Body, Facing(fighter), fighter);
+            if (gameDataService.Artes.ById(each.State.TickArte) is { } arte) Detonate(arte, each.Attacker, fighter.Body, Facing(fighter), fighter);
         }
 
         // holding a stun-lock state means doing nothing: no walking or turning (see BattleLockState), and no artes unless
@@ -807,13 +874,6 @@ public class BattleRunner(
         // the arte's own Threat, for tanks and Threat drops. Nobody goes below none
         user.Threat = Math.Max(0, user.Threat + arte.Threat);
 
-        // a random arte draws one of its artes, which goes off in its place with its own animation
-        if (Deck(arte) is { Length: > 0 } deck)
-        {
-            arte = deck[Random.Shared.Next(deck.Length)];
-            PlayCasterAnimation(user, arte);
-        }
-
         var attacker = attributes.Snapshot(user);
         foreach (var id in arte.UserStates) states.Add(user, id, attacker);
 
@@ -825,37 +885,21 @@ public class BattleRunner(
         else Detonate(arte, attacker, user.Body, facing);
 
         if (arte.UserMove == ArteMove.Forward) MoveUser(user, arte);
-
-        // the arte that goes off with it, at the user, owned by them
-        if (arte.AlsoActivates is { } alsoId && alsoId != arte.Guid && gameDataService.Artes.FirstOrDefault(x => x.Guid == alsoId) is { } also)
-        {
-            PlayCasterAnimation(user, also);
-            foreach (var id in also.UserStates) states.Add(user, id, attacker);
-            if (also.Projectiles.Count > 0) Fire(also, attacker, user.Body, Facing(user), 1);
-            else Detonate(also, attacker, user.Body, Facing(user));
-        }
-    }
-
-    // the artes a random arte can draw (never itself, and never another random one)
-    private Arte[] Deck(Arte arte)
-    {
-        if (arte.RandomArtes.Count == 0) return [];
-
-        return [.. arte.RandomArtes.Select(id => gameDataService.Artes.FirstOrDefault(x => x.Guid == id)).OfType<Arte>().Where(x => x != arte && x.RandomArtes.Count == 0)];
     }
 
     // the arte lands at the origin (the user, or a projectile): its hitboxes from the origin's feet tile, turned the
-    // way it faces, owned by the attacker. Landing never fires projectiles, only casting or activating an arte does
-    private void Detonate(Arte arte, AttackerSnapshot attacker, MapEntity origin, Direction facing, BattleFighter? holder = null)
+    // way it faces, owned by the attacker. Landing never fires projectiles, only casting or activating an arte does.
+    // A projectile that stands in for its user reaches up from the user's body (reachFrom). Returns the fighters it landed on
+    private BattleFighter[] Detonate(Arte arte, AttackerSnapshot attacker, MapEntity origin, Direction facing, BattleFighter? holder = null, MapEntity? reachFrom = null)
     {
-        DetonateAt(arte, attacker, FeetTile(origin), PushUp(origin, arte, facing), facing, holder, true);
+        return DetonateAt(arte, attacker, FeetTile(origin), PushUp(reachFrom ?? origin, arte, facing), facing, holder, true);
     }
 
     // the arte lands with its hitboxes drawn from a feet tile (pushY lifts the up hitboxes to the body). The first hit of
     // an arte that lands more than once books the rest, on this same spot
-    private void DetonateAt(Arte arte, AttackerSnapshot attacker, Point feet, double pushY, Direction facing, BattleFighter? holder, bool first)
+    private BattleFighter[] DetonateAt(Arte arte, AttackerSnapshot attacker, Point feet, double pushY, Direction facing, BattleFighter? holder, bool first)
     {
-        if (_battle is not { } battle) return;
+        if (_battle is not { } battle) return [];
 
         var boxes = Hitboxes(feet, pushY, arte, facing).ToArray();
         debugOverlay.FlashArteHitboxes(boxes.Select(x => (x.X, x.Y, x.Width, x.Height)));
@@ -874,32 +918,10 @@ public class BattleRunner(
             Land(arte, attacker, target, holder is null ? feet : null);
         }
 
-        if (holder is not null) return;
+        if (holder is not null) return targets;
 
-        if (arte.Bounces > 0 && targets.Length > 0) Bounce(arte, attacker, targets, revives, targetAnimation, targetPlacement);
         if (first && arte.Hits > 1) _pendingHits.Add(new PendingHit(arte, attacker, feet, pushY, facing) { Left = arte.Hits - 1, Wait = arte.HitInterval });
-    }
-
-    // after its first targets the arte jumps on to the nearest fighter in scope it hasn't touched yet, within Bounce
-    // Tiles of the last one it landed on, as many times as it bounces
-    private void Bounce(Arte arte, AttackerSnapshot attacker, BattleFighter[] targets, bool revives, Guid? animation, ArteAnimationPlacement? placement)
-    {
-        var touched = targets.ToHashSet();
-        var last = targets[^1];
-        for (var i = 0; i < arte.Bounces; i++)
-        {
-            var from = last;
-            var next = Fighters
-                .Where(x => !touched.Contains(x) && InScope(arte.EffectScope, attacker.Source, attacker.Team, x, revives) && (!arte.BonusRequired || MeetsBonus(arte, attacker.Source, x)))
-                .Where(x => Distance(Feet(from), Feet(x)) <= (arte.BounceTiles + 0.5) * Tile)
-                .MinBy(x => Distance(Feet(from), Feet(x)));
-            if (next is null) return;
-
-            animationSystem.Play(next.Body, animation, placement);
-            Land(arte, attacker, next, FeetTile(from.Body));
-            touched.Add(next);
-            last = next;
-        }
+        return targets;
     }
 
     // the later hits of artes that land more than once. They stop when their user falls
@@ -1687,7 +1709,7 @@ public class BattleRunner(
     // Animations list, which is loaded in file order. When there's no animation with that Id, the arte's own one plays
     private Guid? Turned(Arte arte, Guid? animationId, Direction facing)
     {
-        if (!arte.DirectionRotate || MovesAndRotates(arte) || gameDataService.Animations.FirstOrDefault(x => x.Guid == animationId) is not { } animation) return animationId;
+        if (!arte.DirectionRotate || MovesAndRotates(arte) || gameDataService.Animations.ById(animationId) is not { } animation) return animationId;
 
         var turnedId = animation.Id + (int) facing;
         return gameDataService.Animations.FirstOrDefault(x => x.Id == turnedId)?.Guid ?? animationId;

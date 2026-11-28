@@ -3,6 +3,7 @@ using GameLibrary.Enumerations;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Models.States;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Battle;
 
@@ -60,7 +61,7 @@ public class BattleStates(IGameDataService gameDataService)
     public bool Add(BattleFighter fighter, Guid id, AttackerSnapshot attacker, int chance = 100)
     {
         if (id == IncapacitatedId || fighter.IsDown) return false;
-        if (gameDataService.States.FirstOrDefault(x => x.Guid == id) is not { } state) return false;
+        if (gameDataService.States.ById(id) is not { } state) return false;
         if (Resists(fighter.Stats, fighter.States.Select(x => x.State), id)) return false;
         if (chance < 100 && Random.Shared.Next(100) >= chance) return false;
 
@@ -83,7 +84,7 @@ public class BattleStates(IGameDataService gameDataService)
     public void Incapacitate(BattleFighter fighter, AttackerSnapshot attacker)
     {
         fighter.States.Clear();
-        if (gameDataService.States.FirstOrDefault(x => x.Guid == IncapacitatedId) is { } state) fighter.States.Add(new BattleState(state, attacker));
+        if (gameDataService.States.ById(IncapacitatedId) is { } state) fighter.States.Add(new BattleState(state, attacker));
     }
 
     public bool Remove(BattleFighter fighter, Guid id) => fighter.States.RemoveAll(x => x.State.Guid == id) > 0;
@@ -203,7 +204,7 @@ public class BattleStates(IGameDataService gameDataService)
 
         foreach (var slot in stats.Equipment.Values)
         {
-            if (slot.Id is not { } equipmentId || gameDataService.Equipment.FirstOrDefault(x => x.Guid == equipmentId) is not { } equipment) continue;
+            if (slot.Id is not { } equipmentId || gameDataService.Equipment.ById(equipmentId) is not { } equipment) continue;
             if (equipment.ResistAllStates || equipment.ResistStates.Contains(id)) return true;
         }
 

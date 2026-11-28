@@ -22,18 +22,26 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
     // every icon on every sheet is this size, in pixels
     public int IconSize => 32;
 
-    // the icon sheets: every picture in Graphics\Icons, named for its theme (Weapons.png, Status Effects.png ...), in name order
+    // the icon sheets: every picture in Graphics\Icons, named for its theme (Weapons.png, Status Effects.png ...), in name order.
+    // The list is read again only when the folder changes (a sheet added, removed or renamed), since every icon without
+    // a sheet of its own asks for it
     public IReadOnlyList<string> GetIconSheets()
     {
         var folder = GetIconsFolder();
         if (!Directory.Exists(folder)) return [];
 
-        return Directory.GetFiles(folder, "*.png")
+        var changed = Directory.GetLastWriteTimeUtc(folder);
+        if (_iconSheets is { } known && known.folder == folder && known.changed == changed) return known.sheets;
+
+        string[] sheets = [.. Directory.GetFiles(folder, "*.png")
             .Select(Path.GetFileName)
             .OfType<string>()
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            .Order(StringComparer.OrdinalIgnoreCase)];
+        _iconSheets = (folder, changed, sheets);
+        return sheets;
     }
+
+    private (string folder, DateTime changed, string[] sheets)? _iconSheets;
 
     // a sheet's full path; no sheet means the first one
     public string GetIconSheetPath(string? sheet)
@@ -234,13 +242,21 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
 
     #region Images
 
+    // a picture's size is read from its file once and remembered, until the file is saved again (a sheet edited by hand
+    // or given new icons is measured afresh). Opening and decoding the file every time was what made every list of
+    // icons slow: each icon on screen measured its whole sheet
     public async Task<(double width, double height)> GetImageDimensions(string imagePath)
     {
+        var written = File.GetLastWriteTimeUtc(imagePath);
+        if (DimensionsCache.TryGetValue(imagePath, out var known) && known.written == written) return known.size;
+
         var file = await StorageFile.GetFileFromPathAsync(imagePath);
         using var stream = await file.OpenReadAsync();
         var decoder = await BitmapDecoder.CreateAsync(stream);
 
-        return (decoder.PixelWidth, decoder.PixelHeight);
+        var size = ((double) decoder.PixelWidth, (double) decoder.PixelHeight);
+        DimensionsCache[imagePath] = (written, size);
+        return size;
     }
 
     public async Task<BitmapImage> GetImage(string imagePath, Cache cache = Cache.Regular)
@@ -373,6 +389,9 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
     private Dictionary<string, BitmapImage> ImagesCache { get; } = new();
 
     private Dictionary<string, BitmapImage> AnimationsCache { get; } = new();
+
+    // picture sizes by path, with the file's last save time they were read at
+    private Dictionary<string, (DateTime written, (double width, double height) size)> DimensionsCache { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     #endregion
 }

@@ -1,6 +1,8 @@
 <Page x:Class="GameMaker.UX.Views.ActorsPage.ActorsPage"
+      NavigationCacheMode="Required"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:actorsPage="using:GameMaker.UX.ViewModels.ActorsPage"
@@ -15,8 +17,6 @@
       xmlns:markup="using:GameLibrary.MarkupExtensions"
       xmlns:enums="using:GameLibrary.Enumerations"
       xmlns:hitboxPreview="using:GameMaker.UX.Components.HitboxPreview"
-      xmlns:engineComboBox="using:GameMaker.UX.Components.EngineComboBox"
-      xmlns:artes="using:GameLibrary.Models.Artes"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance actorsPage:ActorsPageViewModel}">
   <Grid ColumnSpacing="10" Padding="5">
@@ -308,24 +308,15 @@
                   <ColumnDefinition Width="70" />
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <engineComboBox:EngineComboBox Grid.Column="0"
-                                               PlaceholderText="Arte"
-                                               ItemsSource="{x:Bind Artes, Mode=OneWay}"
-                                               SelectedValue="{x:Bind LevelArte.ArteGuid, Mode=TwoWay}"
-                                               SelectedValuePath="Guid"
-                                               MinHeight="48"
-                                               HorizontalAlignment="Stretch"
-                                               VerticalAlignment="Center"
-                                               ToolTipService.ToolTip="The arte the actor learns.">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="artes:Arte">
-                      <StackPanel Orientation="Horizontal" Spacing="10" MinHeight="36">
-                        <engineIcon:EngineIcon Icon="{x:Bind Icon, Mode=OneWay}" VerticalAlignment="Center" />
-                        <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </engineComboBox:EngineComboBox>
+                <enginePicker:EnginePicker Grid.Column="0"
+                                           PlaceholderText="Arte"
+                                           ItemsSource="{x:Bind Artes, Mode=OneWay}"
+                                           SelectedValue="{x:Bind LevelArte.ArteGuid, Mode=TwoWay}"
+                                           MinHeight="48"
+                                           HorizontalAlignment="Stretch"
+                                           VerticalAlignment="Center"
+                                           ToolTipService.ToolTip="The arte the actor learns."
+                                           ShowIcons="True" />
                 <engineTextBox:EngineTextBox Grid.Column="1"
                                              InputType="Integer"
                                              Text="{x:Bind LevelArte.Level, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

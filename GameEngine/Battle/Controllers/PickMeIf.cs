@@ -6,6 +6,7 @@ using GameLibrary.Models.Modules;
 using GameLibrary.Models.Movements;
 using GameLibrary.Models.Actions;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Battle.Controllers;
 
@@ -122,7 +123,8 @@ public class PickMeIf(IGameDataService gameDataService, BattleStates states)
 
     // who the arte could be turned toward, the best first. An attack is for the target first, then for anyone else it would
     // land on (Threat says where a fighter walks, not that it won't hit whoever is in its way). A projectile at someone
-    // other than the target is only for someone in its face, or Threat would mean nothing to a fighter at range
+    // other than the target is only for someone in its face, or Threat would mean nothing to a fighter at range. One
+    // that never moves lands around the user, like an arte without projectiles
     private IEnumerable<BattleFighter> Focuses(BattleFighter fighter, IBattleActions battle, Arte arte, ArteKind kind, BattleFighter? target)
     {
         var me = battle.Feet(fighter);
@@ -131,7 +133,7 @@ public class PickMeIf(IGameDataService gameDataService, BattleStates states)
 
         return battle.Fighters
             .Where(x => !x.IsDown && battle.IsOpponent(fighter, x) && !states.CantBeTargeted(x))
-            .Where(x => x == target || arte.Projectiles.Count == 0 || Distance(me, battle.Feet(x)) <= battle.Tile * InTheFaceTiles)
+            .Where(x => x == target || arte.Projectiles.Count == 0 || ArteRoutes.StaysPut(arte) || Distance(me, battle.Feet(x)) <= battle.Tile * InTheFaceTiles)
             .OrderBy(x => x == target ? 0 : 1)
             .ThenBy(x => Distance(me, battle.Feet(x)));
     }
@@ -267,10 +269,10 @@ public class PickMeIf(IGameDataService gameDataService, BattleStates states)
     // a state that ticks healing, or projectiles that pulse healing artes along their route (healing ground)
     private bool HealsOverTime(Arte arte)
     {
-        var ticks = arte.AddStates.Select(id => gameDataService.States.FirstOrDefault(x => x.Guid == id)?.TickArte);
-        var pulses = arte.Projectiles.SelectMany(x => x.Pages).SelectMany(x => x.Actions).OfType<EntityMovementAction>()
-            .SelectMany(x => x.Route).OfType<ActivateArteMovement>().Select(x => (Guid?) x.ArteId);
-        var artes = ticks.Concat(pulses).OfType<Guid>().Select(id => gameDataService.Artes.FirstOrDefault(x => x.Guid == id));
+        var ticks = arte.AddStates.Select(id => gameDataService.States.ById(id)?.TickArte);
+        var pulses = ArteRoutes.Activated(arte.Projectiles.SelectMany(x => x.Pages).SelectMany(x => x.Actions).OfType<EntityMovementAction>()
+            .SelectMany(x => x.Route)).Select(x => (Guid?) x);
+        var artes = ticks.Concat(pulses).OfType<Guid>().Select(id => gameDataService.Artes.ById(id));
         return arte.HpDamage >= 0 && artes.Any(x => x is { HpDamage: < 0 });
     }
 

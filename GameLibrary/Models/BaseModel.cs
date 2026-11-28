@@ -48,10 +48,13 @@ public partial class BaseModel : PropertyChangedUpdater
         return obj is BaseModel baseModel && baseModel.Guid.Equals(Guid);
     }
 
+    // records are equal by Guid, so they hash by it too. A record's Guid must not change while it's a key in a set or
+    // dictionary: every copy that gets a new Guid (a paste, a projectile) gets it before it goes anywhere
     public override int GetHashCode()
     {
-        return 0;
+        return Guid.GetHashCode();
     }
+
 
     #endregion
 }

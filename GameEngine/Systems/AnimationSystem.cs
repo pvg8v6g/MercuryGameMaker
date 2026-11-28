@@ -12,6 +12,7 @@ using GameLibrary.Utilities;
 using Microsoft.UI;
 using MercuryLibrary.ImageComponents;
 using Windows.Foundation;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Systems;
 
@@ -360,7 +361,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
         return entity.GetModule<PositionModule>() is { } position ? (position.X + (tile / 2.0), position.Y + (tile / 2.0)) : (0, 0);
     }
 
-    private Animation? Find(Guid? id) => id is { } guid ? gameDataService.Animations.FirstOrDefault(x => x.Guid == guid) : null;
+    private Animation? Find(Guid? id) => id is { } guid ? gameDataService.Animations.ById(guid) : null;
 
     private IEnumerable<string> Sheets(Animation animation)
     {

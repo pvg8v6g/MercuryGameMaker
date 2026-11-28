@@ -1,11 +1,8 @@
-using GameLibrary.Models.Actions;
-using GameLibrary.Models.Movements;
-
 namespace GameLibrary.Models.Artes;
 
 /// <summary>
-/// A chain is an arte whose projectile activates another arte that fires projectiles of its own, which can activate
-/// another, and so on. The battle stops a chain after <see cref="MaxDepth" /> steps so a loop can't run away, and the
+/// A chain is an arte whose projectile activates (or draws at random) another arte that fires projectiles of its own,
+/// which can activate another, and so on. The battle stops a chain after <see cref="MaxDepth" /> steps so a loop can't run away, and the
 /// editor uses the same check to warn that an arte's chain will be cut off.
 /// </summary>
 public static class ArteChains
@@ -23,16 +20,7 @@ public static class ArteChains
     {
         foreach (var projectile in arte.Projectiles)
         {
-            var page = projectile.Pages.OrderByDescending(x => x.Id).FirstOrDefault(x => x.Conditions.Count == 0)
-                       ?? projectile.Pages.OrderByDescending(x => x.Id).FirstOrDefault();
-            if (page is null) continue;
-
-            var activated = page.Actions.OfType<EntityMovementAction>()
-                .Where(x => x.EntityId is null)
-                .SelectMany(x => x.Route)
-                .OfType<ActivateArteMovement>()
-                .Select(x => x.ArteId)
-                .OfType<Guid>();
+            var activated = ArteRoutes.Activated(ArteRoutes.Of(projectile).SelectMany(x => x.Route));
             foreach (var id in activated)
             {
                 if (findArte(id) is not { Projectiles.Count: > 0 } next) continue;

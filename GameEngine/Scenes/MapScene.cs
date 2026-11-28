@@ -20,6 +20,7 @@ using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using MercuryLibrary.ImageComponents;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Scenes;
 
@@ -277,7 +278,7 @@ public class MapScene(
         var footprints = new List<MapArea>();
         foreach (var placed in map.Props)
         {
-            if (gameDataService.Props.FirstOrDefault(x => x.Guid == placed.PropGuid) is not { ImageName: { } imageName } prop) continue;
+            if (gameDataService.Props.ById(placed.PropGuid) is not { ImageName: { } imageName } prop) continue;
 
             var path = Path.Combine(folder, imageName);
             if (!File.Exists(path)) continue;

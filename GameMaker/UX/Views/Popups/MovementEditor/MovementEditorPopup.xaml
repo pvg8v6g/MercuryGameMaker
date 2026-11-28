@@ -5,7 +5,9 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:movementEditor="using:GameMaker.UX.Views.Popups.MovementEditor"
              xmlns:movements="using:GameLibrary.Models.Movements"
-             xmlns:artes="using:GameLibrary.Models.Artes"
+             xmlns:rows="using:GameMaker.UX.ViewModels.Rows"
+             xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
+             xmlns:behaviors="using:GameLibrary.Behaviors"
              xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
              xmlns:engineIcon="using:GameMaker.UX.Components.EngineIcon"
              xmlns:enums="using:GameLibrary.Enumerations"
@@ -50,6 +52,25 @@
         <engineTextBox:EngineTextBox Header="Distance (tiles)" InputType="Integer"
                                      Text="{x:Bind Distance, Mode=TwoWay, FallbackValue='5', UpdateSourceTrigger=PropertyChanged}"
                                      ToolTipService.ToolTip="How far to get from the target. Stops sooner when it can't get any farther." />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="MoveTowardFighterTemplate" x:DataType="movements:MoveTowardFighterMovement">
+      <StackPanel Spacing="10">
+        <ComboBox Header="Goes For"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:FighterSide}"
+                  SelectedItem="{x:Bind Side, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Which fighters it goes for, counted from the side of whoever fired it. Never the one who fired it." />
+        <engineTextBox:EngineTextBox Header="Reach (tiles)" InputType="Integer"
+                                     Text="{x:Bind Tiles, Mode=TwoWay, FallbackValue='3', UpdateSourceTrigger=PropertyChanged}"
+                                     Tooltip="How far from the projectile a fighter can be. 0 for anywhere on the field. With nobody in reach the projectile goes away without landing." />
+        <CheckBox Content="New Only"
+                  IsChecked="{x:Bind NewOnly, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Passes over every fighter it has already gone for or landed on, so a Hit after each of these steps chains from fighter to fighter." />
+        <TextBlock Text="Put a Hit step after it to land the arte on them."
+                   TextWrapping="Wrap"
+                   Opacity="0.8" />
       </StackPanel>
     </DataTemplate>
 
@@ -141,6 +162,7 @@
                                                     Move="{StaticResource MoveTemplate}"
                                                     MoveToward="{StaticResource MoveTowardTemplate}"
                                                     MoveAway="{StaticResource MoveAwayTemplate}"
+                                                    MoveTowardFighter="{StaticResource MoveTowardFighterTemplate}"
                                                     Speed="{StaticResource SpeedTemplate}"
                                                     Opacity="{StaticResource OpacityTemplate}"
                                                     Wait="{StaticResource WaitTemplate}"
@@ -197,22 +219,51 @@
                   DisplayMemberPath="Name"
                   Visibility="{x:Bind ViewModel.ShowsBalloon, Converter={StaticResource BooleanToVisibilityConverter}}"
                   ToolTipService.ToolTip="Balloons are made in Settings, Balloon Icons" />
-        <ComboBox Header="Arte"
-                  PlaceholderText="None"
-                  HorizontalAlignment="Stretch"
-                  MinHeight="48"
-                  ItemsSource="{x:Bind ViewModel.Artes}"
-                  SelectedItem="{x:Bind ViewModel.SelectedArte, Mode=TwoWay}"
-                  Visibility="{x:Bind ViewModel.ShowsArte, Converter={StaticResource BooleanToVisibilityConverter}}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="artes:Arte">
-              <StackPanel Orientation="Horizontal" Spacing="10" MinHeight="36">
-                <engineIcon:EngineIcon Icon="{x:Bind Icon, Mode=OneWay}" VerticalAlignment="Center" />
-                <TextBlock Text="{x:Bind Name, Mode=OneWay}" VerticalAlignment="Center" />
-              </StackPanel>
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+        <enginePicker:EnginePicker Header="Arte"
+                                   PlaceholderText="None"
+                                   ShowIcons="True"
+                                   HorizontalAlignment="Stretch"
+                                   ItemsSource="{x:Bind ViewModel.Artes}"
+                                   SelectedValue="{x:Bind ViewModel.SelectedArteId, Mode=TwoWay}"
+                                   Visibility="{x:Bind ViewModel.ShowsArte, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        <!-- Activate Random Arte: every arte it can draw, ticked -->
+        <StackPanel Spacing="8"
+                    Visibility="{x:Bind ViewModel.ShowsRandomArtes, Converter={StaticResource BooleanToVisibilityConverter}}">
+          <TextBlock Text="Draws one of these at random each time the step runs. The drawn arte goes off where the projectile is, owned by whoever fired it."
+                     TextWrapping="Wrap"
+                     Opacity="0.8" />
+          <ScrollViewer MaxHeight="420">
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.RandomArtes}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="10" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="rows:ToggleRow">
+                  <Grid ColumnSpacing="10"
+                        Margin="0,0,12,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="32" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <engineIcon:EngineIcon Grid.Column="0"
+                                           Icon="{x:Bind Icon, Mode=OneWay}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{x:Bind Name, Mode=OneWay}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <CheckBox Grid.Column="2"
+                              IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+          </ScrollViewer>
+        </StackPanel>
         <ComboBox Header="Animation"
                   PlaceholderText="None"
                   HorizontalAlignment="Stretch"

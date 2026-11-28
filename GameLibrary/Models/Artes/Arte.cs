@@ -280,16 +280,8 @@ public partial class Arte : BaseModel
         set => SetField(ref field, value);
     }
 
-    // states put on the user when it's released, whoever else it lands on
+    // states put on the user when it's released (or when a projectile activates it), whoever else it lands on
     public List<Guid> UserStates { get; init; } = [];
-
-    // another arte that goes off at the user right after this one, owned by them, with no cost, cast or cooldown: for an
-    // arte that does two things to different sides (taunt the enemies and shield yourself)
-    public Guid? AlsoActivates
-    {
-        get;
-        set => SetField(ref field, value);
-    }
 
     // a bonus on the targets that meet a condition: Bonus Damage times the damage and/or a sure crit
     public ArteBonus BonusCondition
@@ -344,22 +336,6 @@ public partial class Arte : BaseModel
         get;
         set => SetField(ref field, Math.Clamp(value, 0, 100));
     }
-
-    // after landing on its first target it jumps to the nearest other fighter in scope within Bounce Tiles, this many times
-    public int Bounces
-    {
-        get;
-        set => SetField(ref field, Math.Max(0, value));
-    }
-
-    public int BounceTiles
-    {
-        get;
-        set => SetField(ref field, Math.Max(1, value));
-    } = 3;
-
-    // when it's released one of these goes off instead, picked at random (a card drawn from the deck)
-    public List<Guid> RandomArtes { get; init; } = [];
 
     // only one of the Add States goes on each target, picked at random
     public bool RandomState

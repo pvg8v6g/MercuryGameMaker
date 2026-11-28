@@ -54,7 +54,7 @@
                   ItemsSource="{x:Bind ViewModel.ContactTargets}"
                   SelectedItem="{x:Bind ViewModel.Entity.DetonateOnContact, Mode=TwoWay}"
                   Visibility="{x:Bind ViewModel.IsProjectile}"
-                  ToolTipService.ToolTip="Who this projectile detonates on when it touches them, counted from the side of whoever fired it. It flies through everyone else. A contact projectile that reaches its Detonate step without hitting anything is just removed, unless Detonate at Route End is ticked." />
+                  ToolTipService.ToolTip="Who this projectile detonates on when it touches them, counted from the side of whoever fired it. It flies through everyone else. A contact projectile that reaches its Detonate step without hitting anything is just removed, unless Detonate at Route End is ticked. With another movement route after the one it's on, it lands its arte on the first fighter it touches and carries on with that route (chain lightning: Move Toward Fighter and Hit steps in the second route)." />
         <CheckBox Grid.Column="4"
                   VerticalAlignment="Bottom"
                   Content="Detonate at Route End"
@@ -67,7 +67,7 @@
                  Foreground="{StaticResource LightYellowBrush}"
                  TextWrapping="Wrap"
                  Visibility="{x:Bind ViewModel.ShowsDetonateWarning, Mode=OneWay}"
-                 Text="This projectile never detonates. Add a Detonate step to one of its movement routes so it activates its arte and leaves the battle." />
+                 Text="This projectile never lands its arte. Add a Detonate step (or Hit steps) to one of its movement routes." />
 
       <Grid Grid.Row="2"
             ColumnSpacing="10">

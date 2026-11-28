@@ -25,6 +25,7 @@ using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.MovementRouteEditor;
 using Microsoft.UI.Xaml.Media;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.Popups.EntityEditor;
 
@@ -107,7 +108,7 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         _gameDataService = gameDataService;
         _navigationService = navigationService;
         // the patrol picks from the paths and named areas on the entity's own map, None first
-        var map = gameDataService.GameMaps.FirstOrDefault(x => x.Guid == entity.MapId);
+        var map = gameDataService.GameMaps.ById(entity.MapId);
         _pathNames = [NoneText, .. map?.PatrolPaths.Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct() ?? []];
         _zoneNames = [NoneText, .. map?.Areas.Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct() ?? []];
         _balloonChoices = NamedChoice.List(NoneText, gameDataService.BalloonIcons.AsEnumerable().OrderBy(x => x.Id));
@@ -160,12 +161,12 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         }
     }
 
-    // a projectile with no Detonate step in any of its routes never activates its arte or leaves the battle
+    // a projectile with no Detonate or Hit step in any of its routes never lands its arte
     public bool ShowsDetonateWarning => _isProjectile && !Entity.Pages
         .SelectMany(x => AllActions(x.Actions))
         .OfType<EntityMovementAction>()
         .SelectMany(x => x.Route)
-        .Any(x => x is DetonateMovement);
+        .Any(x => x is DetonateMovement or HitMovement);
 
     private IEnumerable<PositionModule> Positions => Entity.Pages.SelectMany(x => x.Modules).OfType<PositionModule>();
 

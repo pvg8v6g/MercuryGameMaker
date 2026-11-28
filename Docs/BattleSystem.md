@@ -140,6 +140,26 @@ A move route alone can't express "stop when you touch something", so the project
 
 So an arrow is: contact = Enemies, route = one Step Forward of 60 walking steps (5 tiles) then Detonate, and an arte with a one-tile hitbox and the arrow's damage.
 
+**Projectile steps for effects (user, 2026-11-28).** Three more projectile-only steps, so a projectile can do what used
+to be arte settings:
+
+- **Hit:** the projectile's own arte lands where it is, and the projectile keeps going (Detonate does the same and ends
+  it). Fighters it lands on count as touched.
+- **Activate Random Arte:** one of its ticked artes is drawn each time the step runs and goes off where the projectile
+  is, like Activate Arte (owned by whoever fired it, free, and its own projectiles fire as part of the chain).
+- **Move Toward Fighter:** goes for the nearest fighter on a side (Enemies, Allies or Anyone, from the firer's side;
+  never the firer, nobody who can't be targeted) within Reach tiles (0 is anywhere), and moves until it touches them.
+  New Only passes over everyone it has gone for or landed on. With nobody to go for, the projectile goes away without
+  landing.
+- **Contact, then carry on:** a contact projectile with another route after the one it's on lands its arte on the first
+  fighter it touches and walks that next route instead of going away. Its contact is spent: from then on it only lands
+  at its own Hit and Detonate steps, and running out of routes just ends it. That's how a bolt chains on from its first
+  target.
+- **An activated arte's User States** go on whoever fired the projectile.
+- **A projectile that never moves** (no step takes it anywhere) stands in for its user: the AI judges the arte by its own
+  hitboxes, as for an arte without projectiles, and what it lands reaches up from the user's body when facing up.
+  Code: `ArteRoutes`, `BattleRunner.UpdateProjectile`, `MovementRouteSystem.TowardFighter`.
+
 **Detonate at Route End (user, 2026-11-23).** A projectile setting next to Detonate on Contact: a contact projectile that reaches its Detonate step without touching anyone goes off with its **full arte** there instead of just being removed, so it detonates by slamming into an enemy **or** where it lands (Acid Spit's glob splats on the ground). Walls still only remove it. A detonation's animation only plays on the fighters it hits, so a projectile that should splat on empty ground plays its splat as a route step (Play Animation, Wait For Completion) just before Detonate. A Play Animation step that waits holds the route until **every** animation on the projectile has finished, so a projectile's own flying animation must last no longer than its flight.
 
 ## The battle style (user, 2026-11-20)
@@ -520,7 +540,8 @@ Seal (no artes with a cast time), Fear (runs from the source, no artes), Unstopp
 Code: `State`, `BattleStates` (DamageTaken, Redirect, TeamOf, AiControlled and the rest), `BattleRunner.Land` and
 `TickStates`, `AiController.Update` (fear).
 
-**Arte effects (2026-11-26, the Effects button on the Artes page's Arte Damage panel):**
+**Arte effects (2026-11-26; since 2026-11-28 on the Artes page itself, next to what each one changes, instead of an
+Effects flyout):**
 
 - **Hits and Hit Interval:** an arte lands this many times. Every hit uses the spot and facing of the first one
   (`PendingHit`), so a flurry stays on its tile and healing ground stays where it was put. They stop if the user falls.
@@ -531,16 +552,21 @@ Code: `State`, `BattleStates` (DamageTaken, Redirect, TeamOf, AiControlled and t
   ToTarget and ToAlly leap first and then land the arte. Move Tiles is how far, or how far away the target can be.
   Walls and fighters stop a move short.
 - **Knock Back:** tiles every target slides away from where the hit came from, unless it's Unstoppable.
-- **Bounces and Bounce Tiles:** after its first target it jumps on to the nearest untouched fighter in scope.
 - **Only Below Life %:** the arte can only be used while the user is under that share of their Life.
 - **Bonus:** Bonus When (TargetLowLife, UserLowLife, TargetHasState with the Bonus States), Bonus Damage (times),
   Bonus Always Crits, and Only Lands With the Bonus (it passes over everyone else).
 - **Stronger With Missing Life:** the user's or the target's missing Life adds up to Missing Life Bonus % (straight line).
-- **User States:** put on the user when it's released.
-- **Also Activates:** a second arte that goes off at the user right after, free. It's how one arte does two things to
-  different sides (taunt the enemies and shield yourself, hurt the enemies and heal the allies). The installer names
-  these helpers "<arte> - <part>".
-- **Random Artes:** one of them goes off instead, drawn at random (Fortune Card). The AI judges it by its draws.
+- **User States:** put on the user when it's released, or when a projectile activates the arte.
+
+**Moved to projectiles (user, 2026-11-28).** Also Activates, Bounces / Bounce Tiles and Random Artes are no longer arte
+settings; projectile steps do the same (see "Projectile steps for effects" above), and the 16 artes that used them were
+converted:
+
+- **Two artes at once** (taunt the enemies and shield yourself, hurt the enemies and heal the allies): an invisible
+  projectile that never moves, route [Activate Arte helper, Detonate]. The helpers are still named "<arte> - <part>".
+- **Bounces** (Chain Lightning, Ricochet, Conduction, Wild Card): the contact projectile gets a second route of
+  [Move Toward Fighter, Hit] once per bounce.
+- **A random draw** (Fortune Card): an invisible projectile, route [Activate Random Arte, Detonate].
 
 The trees in `Tale Of Betrayal 1\Actors.md` were built from these on 2026-11-26 by `Reference\install_actor_artes.py`
 (numbers are first drafts from the tier). **Still to build:** summons (Sabine's Raise Dead, Bone Archer, Ghoul,

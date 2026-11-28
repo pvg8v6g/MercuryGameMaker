@@ -1,0 +1,113 @@
+﻿<UserControl x:Class="GameMaker.UX.Components.EnginePicker.EnginePicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:behaviors="using:GameLibrary.Behaviors"
+             xmlns:models="using:GameLibrary.Models"
+             xmlns:engineIcon="using:GameMaker.UX.Components.EngineIcon"
+             mc:Ignorable="d">
+  <UserControl.Resources>
+    <DataTemplate x:Key="NameTemplate"
+                  x:DataType="models:BaseModel">
+      <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                 TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+    <DataTemplate x:Key="IconTemplate"
+                  x:DataType="models:BaseModel">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="10"
+                  MinHeight="36">
+        <engineIcon:EngineIcon Icon="{x:Bind Icon, Mode=OneWay}"
+                               VerticalAlignment="Center" />
+        <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel>
+    <!-- the header, spaced like a ComboBox's -->
+    <TextBlock x:Name="HeaderText"
+               Margin="0,0,0,8"
+               Visibility="Collapsed" />
+
+    <Grid>
+      <Button x:Name="PickButton"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              CornerRadius="4"
+              Padding="11,5,8,6"
+              behaviors:PointerCursorBehavior.CursorType="Hand">
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="24" />
+          </Grid.ColumnDefinitions>
+
+          <engineIcon:EngineIcon x:Name="ShownIcon"
+                                 Grid.Column="0"
+                                 VerticalAlignment="Center"
+                                 Visibility="Collapsed" />
+          <TextBlock x:Name="ShownText"
+                     Grid.Column="1"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="PlaceholderTextBlock"
+                     Grid.Column="1"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+          <FontIcon x:Name="Caret"
+                    Grid.Column="2"
+                    FontSize="12"
+                    Glyph="&#xE70D;"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center" />
+        </Grid>
+
+        <Button.Flyout>
+          <Flyout x:Name="PickFlyout"
+                  Placement="BottomEdgeAlignedLeft">
+            <StackPanel x:Name="FlyoutRoot"
+                        Spacing="8">
+              <TextBox x:Name="SearchBox"
+                       PlaceholderText="Search by name or Id" />
+              <ListView x:Name="ResultsList"
+                        MaxHeight="420"
+                        IsItemClickEnabled="True"
+                        SelectionMode="Single"
+                        ItemTemplate="{StaticResource NameTemplate}" />
+
+              <TextBlock x:Name="NoResultsText"
+                         Text="Nothing matches."
+                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                         Visibility="Collapsed" />
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+
+      <!-- the clear X sits over the caret, outside the button so clicking it doesn't open the list -->
+      <Button x:Name="ClearButton"
+              Width="24"
+              Height="24"
+              MinWidth="0"
+              Padding="0"
+              Margin="0,0,8,0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              Background="Transparent"
+              BorderThickness="0"
+              IsTabStop="False"
+              Visibility="Collapsed"
+              ToolTipService.ToolTip="Clear"
+              behaviors:PointerCursorBehavior.CursorType="Hand">
+        <FontIcon FontSize="10"
+                  Glyph="&#xE711;" />
+      </Button>
+    </Grid>
+  </StackPanel>
+</UserControl>

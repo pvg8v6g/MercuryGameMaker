@@ -4,6 +4,7 @@ using GameLibrary.Models.Actions;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Pages.Handlers;
 
@@ -32,8 +33,8 @@ public class InitiateBattleHandler(IGameDataService gameDataService, IGameStateS
         var fightable = new List<(Troop, GameMap)>();
         foreach (var troopId in ids)
         {
-            if (gameDataService.Troops.FirstOrDefault(x => x.Guid == troopId) is not { } troop) continue;
-            if (gameDataService.GameMaps.FirstOrDefault(x => x.Guid == troop.BattleMapId) is not { } battleMap) continue;
+            if (gameDataService.Troops.ById(troopId) is not { } troop) continue;
+            if (gameDataService.GameMaps.ById(troop.BattleMapId) is not { } battleMap) continue;
             fightable.Add((troop, battleMap));
         }
 

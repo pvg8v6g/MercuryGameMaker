@@ -15,8 +15,9 @@ using GameLibrary.Utilities.Calculations;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Components.GridArea;
-using GameMaker.UX.ViewModels.StatesPage;
+using GameMaker.UX.ViewModels.Rows;
 using GameMaker.UX.ViewModels.Popups.EntityEditor;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
@@ -73,7 +74,7 @@ public class ArtesPageViewModel(
     public ArteAnimationPlacement? SelectedAnimationPlacement => SelectedEntity?.AnimationFor(ShownDirection);
 
     // an arte whose projectiles activate artes that fire projectiles, deeper than the battle allows, gets cut off
-    public bool ShowsChainWarning => SelectedEntity is { } arte && ArteChains.IsCutOff(arte, id => gameDataService.Artes.FirstOrDefault(x => x.Guid == id));
+    public bool ShowsChainWarning => SelectedEntity is { } arte && ArteChains.IsCutOff(arte, id => gameDataService.Artes.ById(id));
 
     public string ChainWarning => $"This arte's chain of projectiles goes more than {ArteChains.MaxDepth} deep (projectiles activating artes that fire projectiles). The battle stops there, so the last artes in the chain won't do anything.";
 
@@ -143,31 +144,30 @@ public class ArtesPageViewModel(
         private set => SetField(ref field, value);
     }
 
-    public ObservableCollection<AddStateViewModel> AddStates { get; } = [];
+    // the state, element and arte lists: made once and pointed at the picked arte, see RecordRows
+    public RecordRows<Arte, ChanceRow<Arte>> AddStates { get; } = new(gameDataService.States, x => new ChanceRow<Arte>(x, a => a.AddStates, a => a.StateChances));
 
-    public ObservableCollection<ArteToggleViewModel> RemoveStates { get; } = [];
+    public RecordRows<Arte, ToggleRow<Arte>> RemoveStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.RemoveStates));
 
-    public ObservableCollection<ArteToggleViewModel> Elements { get; } = [];
+    public RecordRows<Arte, ToggleRow<Arte>> Elements { get; } = new(gameDataService.Elements, x => new ToggleRow<Arte>(x, a => a.Elements));
 
-    // the Effects flyout's lists: states put on the user, states a target needs for the bonus, and the artes a random
-    // arte can draw (never itself)
-    public ObservableCollection<ArteToggleViewModel> UserStates { get; } = [];
+    // states put on the user, and the states a target needs for the bonus
+    public RecordRows<Arte, ToggleRow<Arte>> UserStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.UserStates));
 
-    public ObservableCollection<ArteToggleViewModel> BonusStates { get; } = [];
+    public RecordRows<Arte, ToggleRow<Arte>> BonusStates { get; } = new(gameDataService.States, x => new ToggleRow<Arte>(x, a => a.BonusStates));
 
-    public ObservableCollection<ArteToggleViewModel> RandomArtes { get; } = [];
+    // settings that only mean something once another one is set show only then
+    public bool ShowsHitInterval => SelectedEntity is { Hits: > 1 };
 
-    // the arte that goes off with this one, null for none
-    public Guid? SelectedAlsoActivates
-    {
-        get => SelectedEntity?.AlsoActivates;
-        set
-        {
-            if (SelectedEntity is null || SelectedEntity.AlsoActivates == value) return;
-            SelectedEntity.AlsoActivates = value;
-            OnPropertyChanged();
-        }
-    }
+    public bool ShowsMoveTiles => SelectedEntity is { UserMove: not ArteMove.None };
+
+    public bool ShowsBonus => SelectedEntity is { BonusCondition: not ArteBonus.None };
+
+    public bool ShowsBonusLife => SelectedEntity is { BonusCondition: ArteBonus.TargetLowLife or ArteBonus.UserLowLife };
+
+    public bool ShowsBonusStates => SelectedEntity is { BonusCondition: ArteBonus.TargetHasState };
+
+    public bool ShowsMissingLifeBonus => SelectedEntity is { MissingLifeScaling: not MissingLifeScaling.None };
 
     protected override ObservableCollection<Arte> EntityCollection => gameDataService.Artes;
 
@@ -247,6 +247,7 @@ public class ArtesPageViewModel(
     // turning Rotate Arte With Character Direction on or off shows or hides the direction picker
     private void OnArtePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(Arte.Hits) or nameof(Arte.UserMove) or nameof(Arte.BonusCondition) or nameof(Arte.MissingLifeScaling)) RefreshShown();
         if (e.PropertyName == nameof(Arte.DirectionAnimations))
         {
             OnPropertyChanged(nameof(ShowsAnimationPlacement));
@@ -345,37 +346,21 @@ public class ArtesPageViewModel(
 
     private void RefreshToggles()
     {
-        AddStates.Clear();
-        RemoveStates.Clear();
-        Elements.Clear();
-        UserStates.Clear();
-        BonusStates.Clear();
-        RandomArtes.Clear();
-        OnPropertyChanged(nameof(SelectedAlsoActivates));
+        AddStates.Bind(SelectedEntity);
+        RemoveStates.Bind(SelectedEntity);
+        Elements.Bind(SelectedEntity);
+        UserStates.Bind(SelectedEntity);
+        BonusStates.Bind(SelectedEntity);
+    }
 
-        if (SelectedEntity is null) return;
-
-        foreach (var state in gameDataService.States)
-        {
-            AddStates.Add(new AddStateViewModel(state, SelectedEntity.AddStates, SelectedEntity.StateChances));
-            RemoveStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.RemoveStates, state.Guid));
-            UserStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.UserStates, state.Guid));
-            BonusStates.Add(new ArteToggleViewModel(state.Name, state.Icon, SelectedEntity.BonusStates, state.Guid));
-        }
-
-        foreach (var arte in gameDataService.Artes.Where(x => x != SelectedEntity))
-        {
-            RandomArtes.Add(new ArteToggleViewModel(arte.Name, arte.Icon, SelectedEntity.RandomArtes, arte.Guid));
-        }
-
-        foreach (var element in gameDataService.Elements)
-        {
-            Elements.Add(new ArteToggleViewModel(element.Name, element.Icon, SelectedEntity.Elements, element.Guid));
-        }
-
-        OnPropertyChanged(nameof(AddStates));
-        OnPropertyChanged(nameof(RemoveStates));
-        OnPropertyChanged(nameof(Elements));
+    private void RefreshShown()
+    {
+        OnPropertyChanged(nameof(ShowsHitInterval));
+        OnPropertyChanged(nameof(ShowsMoveTiles));
+        OnPropertyChanged(nameof(ShowsBonus));
+        OnPropertyChanged(nameof(ShowsBonusLife));
+        OnPropertyChanged(nameof(ShowsBonusStates));
+        OnPropertyChanged(nameof(ShowsMissingLifeBonus));
     }
 
     private void WatchArte()
@@ -397,6 +382,7 @@ public class ArtesPageViewModel(
         OnPropertyChanged(nameof(ShowsAnimationPlacement));
         OnPropertyChanged(nameof(SelectedAnimationPlacement));
         OnPropertyChanged(nameof(DirectionAnimationsHint));
+        RefreshShown();
     }
 
     private void LinkHitboxes()

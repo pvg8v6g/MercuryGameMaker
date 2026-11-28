@@ -1,9 +1,9 @@
 <UserControl x:Class="GameMaker.UX.Views.Popups.EnemyArteEditor.EnemyArteEditorPopup"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:artes="using:GameLibrary.Models.Artes"
              xmlns:conditions="using:GameLibrary.Models.Conditions"
              xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
              xmlns:popup="using:GameMaker.UX.Components.Popup"
@@ -13,18 +13,11 @@
                     SecondaryButtonText="Cancel">
     <StackPanel Width="420"
                 Spacing="15">
-      <ComboBox Header="Arte"
-                PlaceholderText="Choose an arte"
-                HorizontalAlignment="Stretch"
-                ItemsSource="{x:Bind ViewModel.Artes, Mode=OneWay}"
-                SelectedValue="{x:Bind ViewModel.FighterArte.ArteGuid, Mode=TwoWay, FallbackValue={x:Null}}"
-                SelectedValuePath="Guid">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="artes:Arte">
-            <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
+      <enginePicker:EnginePicker Header="Arte"
+                                 PlaceholderText="Choose an arte"
+                                 HorizontalAlignment="Stretch"
+                                 ItemsSource="{x:Bind ViewModel.Artes, Mode=OneWay}"
+                                 SelectedValue="{x:Bind ViewModel.FighterArte.ArteGuid, Mode=TwoWay, FallbackValue={x:Null}}" />
 
       <TextBlock Text="Conditions" />
       <engineListView:EngineListView Height="200"

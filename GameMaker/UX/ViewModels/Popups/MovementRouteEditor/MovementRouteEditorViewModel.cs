@@ -118,8 +118,19 @@ public class MovementRouteEditorViewModel(
             ]
         },
         new() { Text = "Wait", Command = AddMovementCommand, CommandParameter = "Wait" },
-        new() { Text = "Detonate", Command = AddMovementCommand, CommandParameter = "Detonate" },
-        new() { Text = "Activate Arte", Command = AddMovementCommand, CommandParameter = "ActivateArte" }
+        // the steps only an arte's projectile acts on in a battle
+        new()
+        {
+            Text = "Projectile",
+            Children =
+            [
+                new() { Text = "Detonate", Command = AddMovementCommand, CommandParameter = "Detonate" },
+                new() { Text = "Hit", Command = AddMovementCommand, CommandParameter = "Hit" },
+                new() { Text = "Activate Arte", Command = AddMovementCommand, CommandParameter = "ActivateArte" },
+                new() { Text = "Activate Random Arte", Command = AddMovementCommand, CommandParameter = "ActivateRandomArte" },
+                new() { Text = "Move Toward Fighter", Command = AddMovementCommand, CommandParameter = "MoveTowardFighter" }
+            ]
+        }
     ];
 
     #endregion
@@ -220,7 +231,9 @@ public class MovementRouteEditorViewModel(
     private async Task<ContentDialogResult> ShowEditor(Movement movement)
     {
         var viewModel = new MovementEditorViewModel(movement, gameDataService.Artes, gameDataService.Animations, mapEntities, gameDataService.BalloonIcons, gameDataService.Division);
-        return await navigationService.ShowMovementEditorPopup(viewModel);
+        var result = await navigationService.ShowMovementEditorPopup(viewModel);
+        viewModel.Close();
+        return result;
     }
 
     private static bool IsEditable(Movement movement) => movement.HasEntityTarget || IsParameterized(movement);
@@ -239,6 +252,8 @@ public class MovementRouteEditorViewModel(
         BlendModeMovement or
         CharacterImageMovement or
         ActivateArteMovement or
+        ActivateRandomArteMovement or
+        MoveTowardFighterMovement or
         AnimationMovement;
 
     private static Movement? CreateMovement(string key) => key switch
@@ -263,6 +278,9 @@ public class MovementRouteEditorViewModel(
         "Wait" => new WaitMovement(),
         "Detonate" => new DetonateMovement(),
         "ActivateArte" => new ActivateArteMovement(),
+        "ActivateRandomArte" => new ActivateRandomArteMovement(),
+        "Hit" => new HitMovement(),
+        "MoveTowardFighter" => new MoveTowardFighterMovement(),
         "PlaceRandomly" => new PlaceRandomlyMovement(),
         "Animation" => new AnimationMovement(),
         _ => null

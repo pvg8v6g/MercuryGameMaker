@@ -5,6 +5,7 @@ using GameLibrary.Models.Actions;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Modules;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Pages.Handlers;
 
@@ -21,7 +22,7 @@ public class EntityTransferHandler(IGameDataService gameDataService, IGameStateS
     {
         if (gameStateService.ActiveMap is not { } here) return ActionResult.Done;
 
-        var map = action.MapId is { } id ? gameDataService.GameMaps.FirstOrDefault(x => x.Guid == id) ?? here : here;
+        var map = action.MapId is { } id ? gameDataService.GameMaps.ById(id) ?? here : here;
         if (action.TargetsPlayer)
         {
             var facing = action.Direction is Direction.None && gameStateService.Player?.GetModule<PositionModule>() is { } playerPosition

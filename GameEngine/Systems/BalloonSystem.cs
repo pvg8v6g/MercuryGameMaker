@@ -5,6 +5,7 @@ using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
 using MercuryLibrary.ImageComponents;
 using Windows.Foundation;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Systems;
 
@@ -58,7 +59,7 @@ public class BalloonSystem(IGameDataService gameDataService, IGraphicsService gr
     public void Show(MapEntity entity, Guid? balloonId)
     {
         var state = entity.State<BalloonState>();
-        state.Balloon = gameDataService.BalloonIcons.FirstOrDefault(x => x.Guid == balloonId);
+        state.Balloon = gameDataService.BalloonIcons.ById(balloonId);
         state.Frame = 0;
         state.Timer = 0;
         if (state.Balloon is null || _sheetPath is null)

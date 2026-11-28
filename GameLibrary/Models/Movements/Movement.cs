@@ -26,6 +26,9 @@ namespace GameLibrary.Models.Movements;
 [JsonDerivedType(typeof(WaitMovement), "wait_movement")]
 [JsonDerivedType(typeof(DetonateMovement), "detonate_movement")]
 [JsonDerivedType(typeof(ActivateArteMovement), "activate_arte_movement")]
+[JsonDerivedType(typeof(ActivateRandomArteMovement), "activate_random_arte_movement")]
+[JsonDerivedType(typeof(HitMovement), "hit_movement")]
+[JsonDerivedType(typeof(MoveTowardFighterMovement), "move_toward_fighter_movement")]
 [JsonDerivedType(typeof(PlaceRandomlyMovement), "place_randomly_movement")]
 [JsonDerivedType(typeof(AnimationMovement), "animation_movement")]
 public abstract partial class Movement : PropertyChangedUpdater

@@ -17,8 +17,9 @@ namespace GameEngine.Systems;
 /// Walks entities through their movement routes one step at a time. A move is a tile, waits are in milliseconds.
 /// A blocked step waits until the way is clear, or is skipped when the route skips what it can't do.
 /// Move toward and move away find their way with the navigation service and search again as they go.
-/// Detonate and Activate Arte only mean something to an arte projectile in a battle: the step is noted on the
-/// projectile's state for the battle runner (Detonate also ends the route), and on every other entity it's skipped.
+/// Detonate, Hit, Activate Arte and Activate Random Arte only mean something to an arte projectile in a battle: the step
+/// is noted on the projectile's state for the battle runner (Detonate also ends the route), and on every other entity
+/// it's skipped. Move Toward Fighter is projectile-only too: the battle picks the fighter and the projectile walks to them.
 /// Place Randomly puts the entity on a random open tile of the area it stands in, and Play Animation can hold the route
 /// until the animation ends.
 /// </summary>
@@ -241,8 +242,21 @@ public class MovementRouteSystem(
 
             // the arte goes off where the projectile is, and the projectile keeps going
             case ActivateArteMovement { ArteId: { } arteId } when entity.State<ProjectileState>() is { IsProjectile: true } projectile:
-                projectile.Activations.Enqueue(arteId);
+                projectile.Landings.Enqueue(arteId);
                 return StepResult.Done;
+
+            // one of the artes, drawn now, goes off where the projectile is
+            case ActivateRandomArteMovement { ArteIds.Count: > 0 } draw when entity.State<ProjectileState>() is { IsProjectile: true } projectile:
+                projectile.Landings.Enqueue(draw.ArteIds[_random.Next(draw.ArteIds.Count)]);
+                return StepResult.Done;
+
+            // the projectile's own arte lands where it is, and it keeps going
+            case HitMovement when entity.State<ProjectileState>() is { IsProjectile: true } projectile:
+                projectile.Landings.Enqueue(null);
+                return StepResult.Done;
+
+            case MoveTowardFighterMovement toward when entity.State<ProjectileState>() is { IsProjectile: true, Targets: { } targets } projectile:
+                return TowardFighter(entity, position, state, toward, projectile, targets);
 
             default:
                 return StepResult.Done;
@@ -274,6 +288,34 @@ public class MovementRouteSystem(
         }
 
         return state.WaitUpdates-- > 0 ? StepResult.Busy : StepResult.Done;
+    }
+
+    // the nearest fighter the battle lets it go for, picked when the step starts (and again if they fall on the way),
+    // followed until the projectile touches them. With nobody left to go for the projectile goes away
+    private StepResult TowardFighter(MapEntity entity, PositionModule position, RouteState state, MoveTowardFighterMovement toward, ProjectileState projectile, IProjectileTargets targets)
+    {
+        var chased = projectile.Chasing;
+        if (!state.StepStarted || chased is null || !targets.IsStanding(chased))
+        {
+            state.StepStarted = true;
+            chased = targets.Nearest(entity, toward);
+            projectile.Chasing = chased;
+            if (chased is null)
+            {
+                projectile.Fizzled = true;
+                return StepResult.End;
+            }
+
+            projectile.Touched.Add(chased);
+        }
+
+        var boxes = HitboxesOf(chased);
+        if (boxes.Length == 0 || chased.GetModule<PositionModule>() is not { } chasedPosition) return StepResult.Done;
+
+        // touching: its feet overlap one of their hitboxes
+        var walked = pathWalker.Follow(entity, position, state.Walk, new NextToGoal(boxes, HitboxSystem.Level(chasedPosition), 0));
+        if (walked is WalkResult.Done or WalkResult.Stuck) projectile.Chasing = null;
+        return walked == WalkResult.Stuck ? StepResult.Done : Result(walked);
     }
 
     #endregion

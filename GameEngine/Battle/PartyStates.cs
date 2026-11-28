@@ -2,6 +2,7 @@ using GameEngine.Models.Battle;
 using GameEngine.Services.GameState;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Battle;
 
@@ -23,7 +24,7 @@ public class PartyStates(IGameDataService gameDataService, IGameStateService gam
     public bool Add(Fighter holder, Guid stateId, Fighter? source = null)
     {
         if (stateId == states.IncapacitatedId || holder.Life <= 0) return false;
-        if (gameDataService.States.FirstOrDefault(x => x.Guid == stateId) is not { } state) return false;
+        if (gameDataService.States.ById(stateId) is not { } state) return false;
 
         var held = gameStateService.CarriedStates.GetValueOrDefault(holder.Guid) ?? [];
         if (states.Resists(holder, held.Select(x => x.State), stateId)) return false;
@@ -133,7 +134,7 @@ public class PartyStates(IGameDataService gameDataService, IGameStateService gam
     // against the holder's Defense for damage, spread by the arte's Variance, never taking the holder below 1 Life
     private void TickOn(Fighter holder, CarriedState each)
     {
-        if (holder.Life <= 0 || gameDataService.Artes.FirstOrDefault(x => x.Guid == each.State.TickArte) is not { HpDamage: not 0 } arte) return;
+        if (holder.Life <= 0 || gameDataService.Artes.ById(each.State.TickArte) is not { HpDamage: not 0 } arte) return;
 
         var heals = arte.HpDamage < 0;
         var value = Math.Abs(arte.HpDamage) * each.Power;

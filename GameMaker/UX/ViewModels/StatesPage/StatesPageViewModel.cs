@@ -3,7 +3,7 @@ using GameLibrary.Commands;
 using GameLibrary.Models.States;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
-using GameMaker.UX.ViewModels.EquipmentPage;
+using GameMaker.UX.ViewModels.Rows;
 
 namespace GameMaker.UX.ViewModels.StatesPage;
 
@@ -17,8 +17,8 @@ public class StatesPageViewModel(IGameDataService gameDataService, IJsonService 
 
     public ObservableCollection<StateChangeViewModel> ElementChanges { get; } = [];
 
-    // the other states this one keeps off its holder
-    public ObservableCollection<StateResistViewModel> StateResists { get; } = [];
+    // the other states this one keeps off its holder (never itself), made once and pointed at the picked state
+    public RecordRows<State, ToggleRow<State>> StateResists { get; } = new(gameDataService.States, x => new ToggleRow<State>(x, s => s.ResistStates), leaveOutTarget: true);
 
     public Guid? SelectedTickArte
     {
@@ -66,13 +66,13 @@ public class StatesPageViewModel(IGameDataService gameDataService, IJsonService 
     {
         AttributeChanges.Clear();
         ElementChanges.Clear();
-        StateResists.Clear();
+        StateResists.Bind(SelectedEntity);
 
         if (SelectedEntity is null) return;
 
         foreach (var attribute in GameDataService.Attributes) AttributeChanges.Add(new StateChangeViewModel(attribute, SelectedEntity, false));
         foreach (var element in GameDataService.Elements) ElementChanges.Add(new StateChangeViewModel(element, SelectedEntity, true));
-        foreach (var state in GameDataService.States.Where(x => x != SelectedEntity)) StateResists.Add(new StateResistViewModel(state, SelectedEntity.ResistStates));
+
     }
 
     #endregion

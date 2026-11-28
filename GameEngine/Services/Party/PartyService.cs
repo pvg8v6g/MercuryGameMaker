@@ -2,6 +2,7 @@ using GameEngine.Services.GameState;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Services.Party;
 
@@ -46,7 +47,7 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
     // the actor back to how it was made in the editor
     public Fighter? Reset(Guid id)
     {
-        if (gameDataService.Actors.FirstOrDefault(x => x.Guid == id) is not { } data || jsonService.Copy(data) is not { } copy) return null;
+        if (gameDataService.Actors.ById(id) is not { } data || jsonService.Copy(data) is not { } copy) return null;
 
         gameStateService.Actors[id] = copy;
         Learn(copy, 0, copy.Level);
@@ -92,7 +93,7 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
         var before = actor.Level;
         actor.Level = Math.Clamp(level, MinLevel, Math.Max(MinLevel, gameDataService.LevelCap));
         Learn(actor, before, actor.Level);
-        if (actor.StaticStats || gameDataService.Disciplines.FirstOrDefault(x => x.Guid == actor.DisciplineGuid) is not { } discipline) return;
+        if (actor.StaticStats || gameDataService.Disciplines.ById(actor.DisciplineGuid) is not { } discipline) return;
 
         if (Grown(discipline.LifeGrowthGuid, actor.Level) is { } life) actor.MaxLife = life;
         if (Grown(discipline.ManaGrowthGuid, actor.Level) is { } mana) actor.MaxMana = mana;
@@ -154,7 +155,7 @@ public class PartyService(IGameDataService gameDataService, IGameStateService ga
 
     private int? Grown(Guid growthId, int level)
     {
-        if (gameDataService.Growths.FirstOrDefault(x => x.Guid == growthId) is not { } growth) return null;
+        if (gameDataService.Growths.ById(growthId) is not { } growth) return null;
         return growth.GrowthValues.TryGetValue(level, out var value) ? value : null;
     }
 

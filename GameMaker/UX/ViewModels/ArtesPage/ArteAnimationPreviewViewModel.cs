@@ -10,6 +10,7 @@ using GameLibrary.Utilities.ComponentModels;
 using MercuryLibrary.ImageComponents;
 using MercuryLibrary.WinUI3Components;
 using Microsoft.UI.Xaml;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
@@ -131,7 +132,7 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
     // the animation for the way the user faces and where it goes, the same choice the battle makes
     private (Animation? Animation, ArteAnimationPlacement? Placement) CasterAnimation(Arte arte, Direction facing)
     {
-        var animation = gameDataService.Animations.FirstOrDefault(x => x.Guid == arte.CasterAnimation);
+        var animation = gameDataService.Animations.ById(arte.CasterAnimation);
         if (animation is null || !arte.DirectionRotate) return (animation, null);
         if (arte.DirectionAnimations == DirectionAnimations.MoveAndRotate) return (animation, arte.AnimationFor(facing));
 

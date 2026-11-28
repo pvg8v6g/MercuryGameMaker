@@ -7,6 +7,7 @@ using GameLibrary.Models.Fighter;
 using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Scenes;
 
@@ -45,7 +46,7 @@ public class BattleSpawner(IGameDataService gameDataService, IGameStateService g
 
         // the enemies: fixed ones first so a random one never lands on a boss's spot
         var enemies = troop.Enemies
-            .Select(x => (troopEnemy: x, fighter: gameDataService.Enemies.FirstOrDefault(e => e.Guid == x.EnemyGuid)))
+            .Select(x => (troopEnemy: x, fighter: gameDataService.Enemies.ById(x.EnemyGuid)))
             .Where(x => x.fighter is not null)
             .ToArray();
         var enemyTiles = new (int x, int y)[enemies.Length];

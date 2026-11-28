@@ -7,6 +7,7 @@ using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Props;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Location;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.Services.Maps;
 
@@ -43,7 +44,7 @@ public class PropFillService(IGameDataService gameDataService, ILocationService 
 
         foreach (var rule in fillSet.Rules)
         {
-            var pool = rule.Props.Where(guid => gameDataService.Props.Any(x => x.Guid == guid)).ToArray();
+            var pool = rule.Props.Where(guid => gameDataService.Props.ById(guid) is not null).ToArray();
             if (pool.Length == 0 || rule.Density <= 0) continue;
 
             var allowed = rule.Place switch

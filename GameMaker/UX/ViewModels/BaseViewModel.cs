@@ -63,12 +63,23 @@ public abstract class BaseViewModel<T>(IJsonService jsonService) : PropertyChang
 
     #region Actions
 
-    public AsyncRelayCommand LoadedCommand => new(LoadedAction);
+    public AsyncRelayCommand LoadedCommand => new(Shown);
 
     protected virtual Task LoadedAction()
     {
         return Task.CompletedTask;
     }
+
+    // pages are built once and kept (NavigationCacheMode), so showing one again re-reads every binding: whatever was
+    // changed on another page in the meantime shows here, as it did when the page was built anew for each visit
+    private async Task Shown()
+    {
+        await LoadedAction();
+        if (_shownBefore) OnPropertyChanged(string.Empty);
+        _shownBefore = true;
+    }
+
+    private bool _shownBefore;
 
     protected virtual void NewEntity(string? newEntityName = null)
     {
@@ -130,7 +141,7 @@ public abstract class BaseViewModel : PropertyChangedUpdater
 {
     #region Relays
 
-    public AsyncRelayCommand LoadedCommand => new(LoadedAction);
+    public AsyncRelayCommand LoadedCommand => new(Shown);
 
     #endregion
 
@@ -140,6 +151,16 @@ public abstract class BaseViewModel : PropertyChangedUpdater
     {
         return Task.CompletedTask;
     }
+
+    // see BaseViewModel<T>.Shown: a kept page re-reads its bindings when it's shown again
+    private async Task Shown()
+    {
+        await LoadedAction();
+        if (_shownBefore) OnPropertyChanged(string.Empty);
+        _shownBefore = true;
+    }
+
+    private bool _shownBefore;
 
     #endregion
 }

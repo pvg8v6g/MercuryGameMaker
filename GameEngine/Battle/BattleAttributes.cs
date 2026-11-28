@@ -1,6 +1,7 @@
 using GameEngine.Models.Battle;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Battle;
 
@@ -45,7 +46,7 @@ public class BattleAttributes(IGameDataService gameDataService, BattleStates sta
         var value = (double) stats.Attributes.GetValueOrDefault(attribute);
         foreach (var slot in stats.Equipment.Values)
         {
-            if (slot.Id is not { } id || gameDataService.Equipment.FirstOrDefault(x => x.Guid == id) is not { } equipment) continue;
+            if (slot.Id is not { } id || gameDataService.Equipment.ById(id) is not { } equipment) continue;
             value += equipment.AttributeStats.GetValueOrDefault(attribute);
         }
 
@@ -59,7 +60,7 @@ public class BattleAttributes(IGameDataService gameDataService, BattleStates sta
         var rate = (double) fighter.Stats.Elements.GetValueOrDefault(element, 100);
         foreach (var slot in fighter.Stats.Equipment.Values)
         {
-            if (slot.Id is not { } id || gameDataService.Equipment.FirstOrDefault(x => x.Guid == id) is not { } equipment) continue;
+            if (slot.Id is not { } id || gameDataService.Equipment.ById(id) is not { } equipment) continue;
             rate += equipment.ElementResist.GetValueOrDefault(element, 100) - 100;
         }
 

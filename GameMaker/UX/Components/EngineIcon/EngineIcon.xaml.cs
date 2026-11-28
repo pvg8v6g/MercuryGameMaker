@@ -27,6 +27,12 @@ public sealed partial class EngineIcon
 
     public CroppedImage CroppedImage { get; } = new();
 
+    private static IGraphicsService GraphicsService => App.Services!.GetRequiredService<IGraphicsService>();
+
+    // the icon the picture was last made for, so loading the control (a row scrolled back into view, a page shown
+    // again) doesn't look it up a second time
+    private GameIcon? _shownIcon;
+
     public EngineIcon()
     {
         InitializeComponent();
@@ -35,9 +41,23 @@ public sealed partial class EngineIcon
 
     private async Task UpdateCroppedImage()
     {
-        var graphicsService = App.Services!.GetRequiredService<IGraphicsService>();
-        var icon = await graphicsService.GetIcon(Icon ?? GameIcon.None);
-        CroppedImage.ImageSource = icon.ImageSource;
-        CroppedImage.Rect = icon.Rect;
+        var icon = Icon ?? GameIcon.None;
+        if (icon == _shownIcon) return;
+        _shownIcon = icon;
+
+        // cell 0 of every sheet is empty, so no icon needs no sheet at all
+        if (icon.IsNone)
+        {
+            CroppedImage.ImageSource = null;
+            CroppedImage.Rect = null;
+            return;
+        }
+
+        var image = await GraphicsService.GetIcon(icon);
+
+        // the icon changed again while this one was loading
+        if (icon != _shownIcon) return;
+        CroppedImage.ImageSource = image.ImageSource;
+        CroppedImage.Rect = image.Rect;
     }
 }

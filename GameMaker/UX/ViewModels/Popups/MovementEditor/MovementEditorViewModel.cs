@@ -6,6 +6,7 @@ using GameLibrary.Models.Artes;
 using GameLibrary.Models.Balloons;
 using GameLibrary.Models.Movements;
 using GameMaker.UX.Models.Choices;
+using GameMaker.UX.ViewModels.Rows;
 using MercuryLibrary.WinUI3Components;
 
 namespace GameMaker.UX.ViewModels.Popups.MovementEditor;
@@ -32,6 +33,10 @@ public class MovementEditorViewModel : PropertyChangedUpdater
         Animations = animations;
         _targets = TargetChoice.List(mapEntities);
         _balloons = NamedChoice.List("None", balloons.AsEnumerable().OrderBy(x => x.Id));
+
+        // only an Activate Random Arte step ticks artes, so only that step makes the rows
+        RandomArtes = new RecordRows<ActivateRandomArteMovement, ToggleRow<ActivateRandomArteMovement>>(artes, x => new ToggleRow<ActivateRandomArteMovement>(x, m => m.ArteIds));
+        if (movement is ActivateRandomArteMovement draw) RandomArtes.Bind(draw);
 
         // move toward and away only pick an entity while their target is an entity
         movement.PropertyChanged += (_, e) =>
@@ -86,6 +91,11 @@ public class MovementEditorViewModel : PropertyChangedUpdater
 
     public bool ShowsArte => Movement is ActivateArteMovement;
 
+    // Activate Random Arte: the artes it can draw, ticked
+    public bool ShowsRandomArtes => Movement is ActivateRandomArteMovement;
+
+    public RecordRows<ActivateRandomArteMovement, ToggleRow<ActivateRandomArteMovement>> RandomArtes { get; }
+
     public bool ShowsAnimation => Movement is AnimationMovement;
 
     public Animation? SelectedAnimation
@@ -102,13 +112,14 @@ public class MovementEditorViewModel : PropertyChangedUpdater
 
     public bool ShowsOtherEntity => Movement is MoveTowardMovement { TargetType: MovementTarget.Entity } or MoveAwayMovement { TargetType: MovementTarget.Entity };
 
-    public Arte? SelectedArte
+    // Activate Arte: the arte it activates, by Guid for the picker. Clearing the picker never empties the step
+    public Guid? SelectedArteId
     {
-        get => Movement is ActivateArteMovement arte ? Artes.FirstOrDefault(x => x.Guid == arte.ArteId) : null;
+        get => (Movement as ActivateArteMovement)?.ArteId;
         set
         {
-            if (value is null || value == SelectedArte || Movement is not ActivateArteMovement arte) return;
-            arte.ArteId = value.Guid;
+            if (value is null || Movement is not ActivateArteMovement arte || arte.ArteId == value) return;
+            arte.ArteId = value;
             OnPropertyChanged();
         }
     }
@@ -226,6 +237,13 @@ public class MovementEditorViewModel : PropertyChangedUpdater
             OnPropertyChanged();
         }
     }
+
+    #endregion
+
+    #region Methods
+
+    // the popup closed: the arte rows stop following the game's artes
+    public void Close() => RandomArtes.Release();
 
     #endregion
 

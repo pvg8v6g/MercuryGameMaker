@@ -12,6 +12,8 @@ public partial class MovementEditorTemplateSelector : DataTemplateSelector
 
     public DataTemplate? MoveAway { get; set; }
 
+    public DataTemplate? MoveTowardFighter { get; set; }
+
     public DataTemplate? Speed { get; set; }
 
     public DataTemplate? Opacity { get; set; }
@@ -41,13 +43,14 @@ public partial class MovementEditorTemplateSelector : DataTemplateSelector
             MoveMovement => Move,
             MoveTowardMovement => MoveToward,
             MoveAwayMovement => MoveAway,
+            MoveTowardFighterMovement => MoveTowardFighter,
             SpeedMovement => Speed,
             OpacityMovement => Opacity,
             WaitMovement => Wait,
             TurnMovement => Turn,
             BlendModeMovement => Blend,
             CharacterImageMovement => CharacterImage,
-            ActivateArteMovement => ActivateArte,
+            ActivateArteMovement or ActivateRandomArteMovement => ActivateArte,
             BalloonMovement => Balloon,
             AnimationMovement => Animation,
             TurnTowardEntityMovement or TurnAwayEntityMovement => TurnTarget,

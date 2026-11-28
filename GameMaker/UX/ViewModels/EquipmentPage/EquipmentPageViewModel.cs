@@ -3,6 +3,7 @@ using GameLibrary.Commands;
 using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameMaker.UX.ViewModels.Rows;
 
 namespace GameMaker.UX.ViewModels.EquipmentPage;
 
@@ -16,7 +17,8 @@ public class EquipmentPageViewModel(IGameDataService gameDataService, IJsonServi
 
     public ObservableCollection<AttributeStatViewModel> ElementResistanceStats { get; } = [];
 
-    public ObservableCollection<StateResistViewModel> StateResistanceStats { get; } = [];
+    // made once and pointed at the picked piece, see RecordRows
+    public RecordRows<Equipment, ToggleRow<Equipment>> StateResistanceStats { get; } = new(gameDataService.States, x => new ToggleRow<Equipment>(x, e => e.ResistStates));
 
     protected override ObservableCollection<Equipment> EntityCollection => gameDataService.Equipment;
 
@@ -60,7 +62,7 @@ public class EquipmentPageViewModel(IGameDataService gameDataService, IJsonServi
     {
         AttributeStats.Clear();
         ElementResistanceStats.Clear();
-        StateResistanceStats.Clear();
+        StateResistanceStats.Bind(SelectedEntity);
         DisciplineToggles.Clear();
         OnPropertyChanged(nameof(EquippableByText));
 
@@ -82,14 +84,9 @@ public class EquipmentPageViewModel(IGameDataService gameDataService, IJsonServi
             ElementResistanceStats.Add(new AttributeStatViewModel(element, SelectedEntity));
         }
 
-        foreach (var state in GameDataService.States)
-        {
-            StateResistanceStats.Add(new StateResistViewModel(state, SelectedEntity.ResistStates));
-        }
-
         OnPropertyChanged(nameof(AttributeStats));
         OnPropertyChanged(nameof(ElementResistanceStats));
-        OnPropertyChanged(nameof(StateResistanceStats));
+
     }
 
     #endregion

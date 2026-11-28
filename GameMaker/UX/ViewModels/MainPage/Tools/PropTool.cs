@@ -10,6 +10,7 @@ using GameMaker.UX.Models.MainPage;
 using GameMaker.UX.Utilities;
 using MercuryLibrary.WinUI3Components;
 using Microsoft.UI.Xaml.Media.Imaging;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.MainPage.Tools;
 
@@ -377,7 +378,7 @@ public partial class PropTool(
 
     private async Task<MapPropModel?> CreateModel(MapProp placed)
     {
-        if (gameDataService.Props.FirstOrDefault(x => x.Guid == placed.PropGuid) is not { } prop) return null;
+        if (gameDataService.Props.ById(placed.PropGuid) is not { } prop) return null;
         if (ImagePath(prop.ImageName) is not { } path) return null;
 
         var size = await Size(path);

@@ -2,6 +2,7 @@ using GameEngine.Services.Party;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities.Collections;
 
 namespace GameEngine.Pages.Handlers;
 
@@ -159,7 +160,7 @@ public class ActorEquipmentHandler(PartyService partyService, IGameDataService g
             return;
         }
 
-        if (gameDataService.Equipment.FirstOrDefault(x => x.Guid == id) is not { } equipment) return;
+        if (gameDataService.Equipment.ById(id) is not { } equipment) return;
         if (equipment.Disciplines.Count > 0 && (actor.DisciplineGuid is not { } discipline || !equipment.Disciplines.Contains(discipline))) return;
 
         var slots = actor.Equipment.Values.Where(x => x.Location == equipment.EquipmentLocation).ToArray();

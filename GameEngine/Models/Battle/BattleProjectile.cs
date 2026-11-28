@@ -33,6 +33,13 @@ public class BattleProjectile(MapEntity body, Arte arte, AttackerSnapshot attack
     // a contact projectile that touched nobody still goes off with the full arte at its Detonate step
     public bool DetonatesAtEnd => detonatesAtEnd;
 
+    // a contact projectile that touched someone and carried on with its next route: it no longer goes off on contact
+    public bool ContactSpent { get; set; }
+
+    // a projectile that never moves stands in for what fired it (the user, or the projectile it came from): what it
+    // lands reaches up from that body, as it would landing there. Null for one that moves
+    public MapEntity? StandsInFor { get; init; }
+
     // how many artes deep it was fired: 0 from a cast, 1 from an arte a projectile activated, and so on
     public int Depth => depth;
 
