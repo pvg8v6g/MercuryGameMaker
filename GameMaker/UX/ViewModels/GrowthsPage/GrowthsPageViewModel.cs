@@ -4,7 +4,7 @@ using GameLibrary.Models.Growths;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameLibrary.Utilities.Calculations;
-using GameMaker.UX.Models.GrowthsPage;
+using GameMaker.UX.ViewModels.Fields;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
@@ -12,6 +12,11 @@ using SkiaSharp;
 
 namespace GameMaker.UX.ViewModels.GrowthsPage;
 
+/// <summary>
+/// The Growths page: a card saying where the curve starts and ends and who uses it, over the shape (start, end, how
+/// early it grows) that Make the Curve turns into a value for every level, the chart, and those values to nudge one by
+/// one. The game's level cap and experience curve sit in their own card, since they're for the whole game.
+/// </summary>
 public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BaseViewModel<Growth>(jsonService)
 {
     #region Properties
@@ -20,23 +25,66 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
 
     protected override ObservableCollection<Growth> EntityCollection => gameDataService.Growths;
 
-    public string GrowthLower
+    // the value at level 1
+    public double Start
     {
         get;
         set => SetField(ref field, value);
-    } = "10";
+    } = 10;
 
-    public string GrowthUpper
+    // the value at the level cap
+    public double End
     {
         get;
         set => SetField(ref field, value);
-    } = "250";
+    } = 250;
 
-    public double Variance
+    // how early it grows: -1 is slow at first and fast near the cap, 0 is a straight line, 1 is fast at first
+    public double Curve
     {
         get;
         set => SetField(ref field, value);
     } = 0;
+
+    public IReadOnlyList<GrowthValueRow> Rows
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public IReadOnlyList<TemplateItem> Templates => field ??=
+    [
+        Template("Life", "Plenty to start with, and up to ten times that at the cap.", "\uE95E", 100, 1000, 0.2),
+        Template("Mana", "A small pool that grows steadily.", "\uE945", 20, 300, 0),
+        Template("Main Attribute", "What the discipline is best at: a strong start and a high top.", "\uE734", 12, 250, 0),
+        Template("Minor Attribute", "Something it's not built for: low all the way.", "\uE738", 5, 120, 0),
+        Template("Late Bloomer", "Weak early on, catching up fast near the cap.", "\uE74A", 5, 300, -0.8),
+        Template("Early Peak", "Strong early on, flattening out near the cap.", "\uE7C1", 20, 200, 0.8)
+    ];
+
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
     // the whole game's level cap (Settings\GameSettings.data), shown here because growths are made up to it
     public double LevelCap
@@ -50,6 +98,7 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
             OnPropertyChanged();
             OnPropertyChanged(nameof(ExperiencePreview));
             UpdateAxes();
+            RefreshInsights();
         }
     }
 
@@ -85,7 +134,7 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
         get
         {
             var cap = gameDataService.LevelCap;
-            return $"Level 2: {gameDataService.ExperienceForLevel(2):N0}   Level {cap / 2}: {gameDataService.ExperienceForLevel(cap / 2):N0}   Level {cap}: {gameDataService.ExperienceForLevel(cap):N0}";
+            return $"Reaching level 2 takes {gameDataService.ExperienceForLevel(2):N0} experience in all, level {cap / 2} takes {gameDataService.ExperienceForLevel(cap / 2):N0}, and level {cap} takes {gameDataService.ExperienceForLevel(cap):N0}.";
         }
     }
 
@@ -109,13 +158,13 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
         }
     ];
 
-    public ObservableCollection<GrowthDataEntry> GrowthDataList { get; } = [];
-
     #endregion
 
     #region Relays
 
     public RelayCommand RenderCommand => new(RenderAction);
+
+    public RelayCommand<string?> CurvePresetCommand => new(x => Curve = double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var curve) ? curve : 0);
 
     #endregion
 
@@ -128,14 +177,25 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
         OnPropertyChanged(nameof(ExperienceExponent));
         OnPropertyChanged(nameof(ExperiencePreview));
         UpdateAxes();
+        RefreshInsights();
         return Task.CompletedTask;
     }
 
     protected override async Task OnSelectedIndexChanged(int index)
     {
         await base.OnSelectedIndexChanged(index);
+
+        // the shape boxes start out as the picked curve's own ends, so making it again keeps them
+        if (SelectedEntity is { GrowthValues.Count: > 0 } growth)
+        {
+            Start = GrowthInsights.At(growth, 1);
+            End = GrowthInsights.At(growth, Math.Max(1, gameDataService.LevelCap));
+        }
+
         UpdateAxes();
+        UpdateRows();
         UpdateChart();
+        RefreshInsights();
     }
 
     private void RenderAction()
@@ -143,10 +203,11 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
         if (SelectedEntity is null) return;
 
         SelectedEntity.GrowthValues.Clear();
-        if (!double.TryParse(GrowthLower, out var lower)) lower = 10;
-        if (!double.TryParse(GrowthUpper, out var upper)) upper = 250;
+        var lower = double.IsNaN(Start) ? 10 : Start;
+        var upper = double.IsNaN(End) ? 250 : End;
 
-        var v = -Variance;
+        // a little randomness, so two growths made with the same shape aren't identical
+        var v = -Curve;
         var rate = Calculations.RandomBetween(v - 0.125, v + 0.125);
 
         var levelCap = gameDataService.LevelCap;
@@ -162,7 +223,9 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
             SelectedEntity.GrowthValues[x] = y;
         }
 
+        UpdateRows();
         UpdateChart();
+        RefreshInsights();
     }
 
     #endregion
@@ -197,9 +260,48 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
         OnPropertyChanged(nameof(YAxes));
     }
 
+    private TemplateItem Template(string name, string description, string glyph, double start, double end, double curve) =>
+        new(name, description, glyph, () =>
+        {
+            Start = start;
+            End = end;
+            Curve = curve;
+            RenderAction();
+            return Task.CompletedTask;
+        });
+
+    private void UpdateRows()
+    {
+        Rows = SelectedEntity is { } growth
+            ? growth.GrowthValues.Keys.Where(x => x >= 1).Order().Select(x => new GrowthValueRow(growth, x, OnValueEdited)).ToArray()
+            : [];
+    }
+
+    private void OnValueEdited()
+    {
+        UpdateChart();
+        RefreshInsights();
+    }
+
+    private void RefreshInsights()
+    {
+        if (SelectedEntity is not { } growth)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            UsedBy = string.Empty;
+            return;
+        }
+
+        Summary = GrowthInsights.Describe(growth, gameDataService);
+        Problems = GrowthInsights.Problems(growth, gameDataService);
+        HasProblems = Problems.Count > 0;
+        UsedBy = GrowthInsights.UsedBy(growth, gameDataService);
+    }
+
     private void UpdateChart()
     {
-        GrowthDataList.Clear();
         if (SelectedEntity is null || SelectedEntity.GrowthValues.Count == 0)
         {
             Series = [];
@@ -209,11 +311,6 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
 
         var orderedValues = SelectedEntity.GrowthValues.OrderBy(x => x.Key).ToList();
         var values = orderedValues.Select(x => x.Value).ToArray();
-
-        foreach (var entry in orderedValues.Where(entry => entry.Key != 0))
-        {
-            GrowthDataList.Add(new GrowthDataEntry(entry.Key, entry.Value));
-        }
 
         Series =
         [

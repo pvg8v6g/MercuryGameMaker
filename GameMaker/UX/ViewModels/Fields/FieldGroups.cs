@@ -1,7 +1,32 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using MercuryLibrary.WinUI3Components;
 
 namespace GameMaker.UX.ViewModels.Fields;
+
+/// <summary>
+/// The groups of one editor, as the effects editor (EffectsEditor) shows them: what the record has, and what it can add.
+/// </summary>
+public abstract class FieldGroups : PropertyChangedUpdater
+{
+    public ObservableCollection<FieldGroup> Shown { get; } = [];
+
+    public ObservableCollection<FieldGroup> Available { get; } = [];
+
+    // whether there's anything left to add, for the Add an Effect button
+    public bool HasAvailable
+    {
+        get;
+        protected set => SetField(ref field, value);
+    }
+
+    // the record has nothing but its fixed groups (a new one), for the template gallery
+    public bool IsBare
+    {
+        get;
+        protected set => SetField(ref field, value);
+    }
+}
 
 /// <summary>
 /// The groups of one editor, pointed at the record a page has picked. <see cref="Shown"/> is what the record has: its
@@ -9,7 +34,7 @@ namespace GameMaker.UX.ViewModels.Fields;
 /// what the Add Effect list offers. An effect that was just added shows even before any of its numbers are set (an
 /// empty Add States), for as long as the editor runs; a saved record shows the effects it actually uses.
 /// </summary>
-public sealed class FieldGroups<T> where T : class, INotifyPropertyChanged
+public sealed class FieldGroups<T> : FieldGroups where T : class, INotifyPropertyChanged
 {
     #region Fields
 
@@ -38,10 +63,6 @@ public sealed class FieldGroups<T> where T : class, INotifyPropertyChanged
     #endregion
 
     #region Properties
-
-    public ObservableCollection<FieldGroup> Shown { get; } = [];
-
-    public ObservableCollection<FieldGroup> Available { get; } = [];
 
     // anything about the record changed through these groups, or by itself (for summaries and warnings)
     public event Action? Changed;
@@ -126,6 +147,8 @@ public sealed class FieldGroups<T> where T : class, INotifyPropertyChanged
     {
         Shown.SyncTo([.. _all.Where(IsShown)]);
         Available.SyncTo([.. _all.Where(x => x.CanRemove && _target is not null && !IsShown(x))]);
+        HasAvailable = Available.Count > 0;
+        IsBare = _target is not null && Shown.All(x => !x.CanRemove);
     }
 
     #endregion

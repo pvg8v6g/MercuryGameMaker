@@ -7,19 +7,19 @@
       xmlns:attributesPage="using:GameMaker.UX.ViewModels.AttributesPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
-      xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
-      xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:fields="using:GameMaker.UX.Components.Fields"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance attributesPage:AttributesPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="10" Padding="5">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <!-- An attribute is a card saying what job the battle gives it, over the battle's jobs: the attribute names the battle
+       formulas read, and whether something fills each one -->
+  <Grid ColumnSpacing="16"
+        Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
-      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
+
     <engineListView:EngineListView ItemsSource="{x:Bind ViewModel.GameDataService.Attributes}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
                                    NewCommand="{x:Bind ViewModel.NewEntityCommand}"
@@ -28,20 +28,75 @@
                                    PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
                                    DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
-    <enginePanel:EnginePanel Grid.Column="1" Title="Attribute Details" Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <StackPanel Orientation="Horizontal" Spacing="40">
-        <TextBox Header="Name"
-                 Text="{x:Bind ViewModel.SelectedEntity.Name,
-                 Mode=TwoWay,
-                 FallbackValue='',
-                 UpdateSourceTrigger=PropertyChanged}"
-                 VerticalAlignment="Bottom" />
 
-        <StackPanel VerticalAlignment="Bottom">
-          <TextBlock HorizontalAlignment="Center">Icon</TextBlock>
-          <iconView:IconView Icon="{x:Bind ViewModel.SelectedEntity.Icon, Mode=TwoWay}" HorizontalAlignment="Center" />
-        </StackPanel>
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0">
+      <StackPanel Spacing="12"
+                  Padding="0,0,0,24">
+        <!-- nothing picked -->
+        <Border Style="{StaticResource FieldCardStyle}"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Pick an attribute on the left, or make a new one."
+                       FontSize="16" />
+            <TextBlock Text="Attributes are the numbers that decide a fight, like Power and Defense. Disciplines grow them as actors level up, enemies have their own, and equipment and states add to them."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+        </Border>
+
+        <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
+                           NamePlaceholder="Attribute name"
+                           Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                           Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                           HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                           UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}"
+                           Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}" />
+
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="What the Battle Reads"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="The battle finds these attributes by their exact names. Any other attribute can still be grown and changed, but no battle formula uses it."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Roles, Mode=OneWay}"
+                          IsTabStop="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="attributesPage:BattleRoleRow">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="140" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="{x:Bind Glyph}"
+                              FontSize="16"
+                              VerticalAlignment="Top"
+                              Margin="0,2,0,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{x:Bind Name}"
+                               FontWeight="SemiBold" />
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="{x:Bind Meaning}"
+                                 TextWrapping="Wrap" />
+                      <TextBlock Text="{x:Bind Status}"
+                                 Style="{StaticResource FieldCaptionStyle}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
       </StackPanel>
-    </enginePanel:EnginePanel>
+    </ScrollViewer>
   </Grid>
 </Page>

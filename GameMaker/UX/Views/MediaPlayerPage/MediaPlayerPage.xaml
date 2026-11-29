@@ -5,71 +5,199 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mediaPlayerPage="using:GameMaker.UX.ViewModels.MediaPlayerPage"
-      xmlns:media="using:GameLibrary.Models.Media"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance mediaPlayerPage:MediaPlayerPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="20"
-        Padding="10">
+  <!-- The kinds of sound on the left with what each is for, then the player and the picked kind's files -->
+  <Grid ColumnSpacing="16"
+        Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <TreeView Grid.Column="0"
-              SelectionMode="Single"
-              Background="{StaticResource MediumGreyBrush}"
-              ItemsSource="{x:Bind ViewModel.TreeRoot, Mode=OneWay}"
-              behaviors:TreeViewBehaviors.SelectedItem="{x:Bind ViewModel.SelectedFile, Mode=TwoWay}"
-              behaviors:TreeViewBehaviors.DoubleTapCommand="{x:Bind ViewModel.PlaySelectedCommand}">
-      <TreeView.ItemTemplate>
-        <DataTemplate x:DataType="media:MediaSelectionModel">
-          <TreeViewItem ItemsSource="{x:Bind Children}"
-                        Content="{x:Bind Name}" />
+    <ListView ItemsSource="{x:Bind ViewModel.Kinds, Mode=OneWay}"
+              SelectedIndex="{x:Bind ViewModel.KindIndex, Mode=TwoWay}"
+              SelectionMode="Single">
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="mediaPlayerPage:SoundKind">
+          <Grid ColumnSpacing="12"
+                Padding="0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="{x:Bind Glyph}"
+                      FontSize="20"
+                      VerticalAlignment="Top"
+                      Margin="0,2,0,0" />
+            <StackPanel Grid.Column="1"
+                        Spacing="2">
+              <TextBlock Text="{x:Bind Name}"
+                         FontSize="15"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="{x:Bind Description}"
+                         Style="{StaticResource FieldCaptionStyle}" />
+              <TextBlock Text="{x:Bind CountText}"
+                         Style="{StaticResource FieldCaptionStyle}"
+                         FontSize="12" />
+            </StackPanel>
+          </Grid>
         </DataTemplate>
-      </TreeView.ItemTemplate>
-    </TreeView>
+      </ListView.ItemTemplate>
+    </ListView>
 
-    <StackPanel Grid.Column="1"
-                Spacing="20"
-                VerticalAlignment="Top">
-      <StackPanel Orientation="Horizontal"
-                  Spacing="20">
-        <Button Command="{x:Bind ViewModel.PlayCommand}"
-                IsEnabled="{x:Bind ViewModel.ControlsEnabled, Mode=OneWay}"
-                ToolTipService.ToolTip="Play Sound">
-          <SymbolIcon Symbol="Play" />
-        </Button>
-        <Button Command="{x:Bind ViewModel.StopCommand}"
-                ToolTipService.ToolTip="Stop Sound">
-          <SymbolIcon Symbol="Stop" />
-        </Button>
-      </StackPanel>
+    <Grid Grid.Column="1"
+          RowSpacing="12"
+          Padding="0,0,14,0">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
 
-      <StackPanel>
-        <TextBlock Text="Volume" />
-        <Slider Width="500"
-                Minimum="0.0"
-                Maximum="1.0"
-                StepFrequency="0.1"
-                TickFrequency="0.1"
-                TickPlacement="Outside"
-                IsEnabled="{x:Bind ViewModel.ControlsEnabled, Mode=OneWay}"
-                Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" />
-      </StackPanel>
+      <!-- the player -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <Grid ColumnSpacing="24"
+              RowSpacing="14">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
 
-      <StackPanel>
-        <TextBlock Text="Pitch" />
-        <Slider Width="500"
-                Minimum="0.0"
-                Maximum="2.0"
-                StepFrequency="0.1"
-                TickFrequency="0.1"
-                TickPlacement="Outside"
-                IsEnabled="{x:Bind ViewModel.ControlsEnabled, Mode=OneWay}"
-                Value="{x:Bind ViewModel.Pitch, Mode=TwoWay}" />
-      </StackPanel>
-    </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="{x:Bind ViewModel.SelectedName, Mode=OneWay}"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{x:Bind ViewModel.SelectedNote, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="8"
+                      VerticalAlignment="Top">
+            <Button Command="{x:Bind ViewModel.PlayCommand}"
+                    IsEnabled="{x:Bind ViewModel.ControlsEnabled, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8">
+                <SymbolIcon Symbol="Play" />
+                <TextBlock Text="Play" />
+              </StackPanel>
+            </Button>
+            <Button Command="{x:Bind ViewModel.StopCommand}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="Stops everything that's playing.">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8">
+                <SymbolIcon Symbol="Stop" />
+                <TextBlock Text="Stop" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <StackPanel Grid.Row="1"
+                      Grid.ColumnSpan="2"
+                      Orientation="Horizontal"
+                      Spacing="32">
+            <StackPanel Width="300">
+              <Grid>
+                <TextBlock Text="Volume" />
+                <TextBlock Text="{x:Bind ViewModel.VolumeText, Mode=OneWay}"
+                           HorizontalAlignment="Right"
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </Grid>
+              <Slider Minimum="0.0"
+                      Maximum="1.0"
+                      StepFrequency="0.05"
+                      TickFrequency="0.25"
+                      TickPlacement="Outside"
+                      Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" />
+            </StackPanel>
+            <StackPanel Width="300">
+              <Grid>
+                <TextBlock Text="Pitch" />
+                <TextBlock Text="{x:Bind ViewModel.PitchText, Mode=OneWay}"
+                           HorizontalAlignment="Right"
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </Grid>
+              <Slider Minimum="0.5"
+                      Maximum="2.0"
+                      StepFrequency="0.05"
+                      TickFrequency="0.25"
+                      TickPlacement="Outside"
+                      Value="{x:Bind ViewModel.Pitch, Mode=TwoWay}" />
+            </StackPanel>
+            <Button Content="Reset"
+                    Command="{x:Bind ViewModel.ResetCommand}"
+                    VerticalAlignment="Center"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="Back to the normal volume and pitch." />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- the picked kind's files -->
+      <Border Grid.Row="1"
+              Style="{StaticResource FieldCardStyle}">
+        <Grid RowSpacing="10">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="280" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.Kind.Name, Mode=OneWay, FallbackValue=''}"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <TextBox Grid.Column="1"
+                     PlaceholderText="Search by name"
+                     Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+          </Grid>
+          <TextBlock Grid.Row="1"
+                     Text="{x:Bind ViewModel.FilesNote, Mode=OneWay}"
+                     Style="{StaticResource FieldCaptionStyle}" />
+          <ListView Grid.Row="2"
+                    ItemsSource="{x:Bind ViewModel.Files, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedFile, Mode=TwoWay}"
+                    SelectionMode="Single">
+            <ListView.ItemTemplate>
+              <DataTemplate x:DataType="mediaPlayerPage:SoundFile">
+                <Grid ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Command="{x:Bind PlayCommand}"
+                          Padding="6"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          behaviors:PointerCursorBehavior.CursorType="Hand"
+                          ToolTipService.ToolTip="Play">
+                    <SymbolIcon Symbol="Play" />
+                  </Button>
+                  <TextBlock Grid.Column="1"
+                             Text="{x:Bind Name}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListView.ItemTemplate>
+          </ListView>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </Page>

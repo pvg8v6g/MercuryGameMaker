@@ -7,6 +7,7 @@ using GameLibrary.Models;
 using GameLibrary.Models.Areas;
 using GameLibrary.Models.Artes;
 using GameLibrary.Models.Fighter;
+using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Location;
@@ -14,6 +15,7 @@ using GameLibrary.Services.Json;
 using GameLibrary.Utilities.Calculations;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
+using GameMaker.Services.Testing;
 using GameMaker.UX.Components.GridArea;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Popups.EntityEditor;
@@ -21,36 +23,19 @@ using GameMaker.UX.ViewModels.Popups.EntityEditor;
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
 /// <summary>
-/// A tab of the arte editor.
-/// </summary>
-public sealed record ArteSectionItem(string Name, string Glyph);
-
-/// <summary>
-/// A template in the Start From list, with the command that applies it to the picked arte.
-/// </summary>
-public sealed class ArteTemplateItem(ArteTemplate template, Func<ArteTemplate, Task> apply)
-{
-    public string Name => template.Name;
-
-    public string Description => template.Description;
-
-    public string Glyph => template.Glyph;
-
-    public AsyncRelayCommand ApplyCommand => new(() => apply(template));
-}
-
-/// <summary>
 /// The Artes page. An arte is shown as a card saying what it does in plain words (with anything that would stop it
 /// working), then four tabs: Effects (Casting and the effects the arte is built from, added and removed like blocks),
 /// Area &amp; Look (hitboxes and animations), Projectiles and AI. The Effects and AI tabs are built from
-/// <see cref="ArteFields"/>; a new arte, or one that does nothing yet, offers templates to start from.
+/// <see cref="ArteFields"/>; a new arte, or one that does nothing yet, offers templates to start from. Test in Battle
+/// plays it in the engine against a troop of dummies (see GameEngine.Services.Start.ArteTest).
 /// </summary>
 public class ArtesPageViewModel(
     IGameDataService gameDataService,
     IJsonService jsonService,
     IGraphicsService graphicsService,
     ILocationService locationService,
-    INavigationService navigationService)
+    INavigationService navigationService,
+    ITestLaunchService testLaunchService)
     : BaseViewModel<Arte>(jsonService)
 {
     #region Constants
@@ -73,7 +58,7 @@ public class ArtesPageViewModel(
 
     public FieldGroups<Arte> Ai { get; } = ArteFields.Ai();
 
-    public ArteSectionItem[] Sections { get; } =
+    public SectionItem[] Sections { get; } =
     [
         new("Effects", ""),
         new("Area & Look", ""),
@@ -105,7 +90,7 @@ public class ArtesPageViewModel(
 
     public bool ShowsAi => SectionIndex == AiTab;
 
-    public ArteTemplateItem[] Templates => field ??= [.. ArteTemplates.All.Select(x => new ArteTemplateItem(x, ApplyTemplate))];
+    public TemplateItem[] Templates => field ??= [.. ArteTemplates.All.Select(x => new TemplateItem(x.Name, x.Description, x.Glyph, () => ApplyTemplate(x)))];
 
     #endregion
 
@@ -138,12 +123,6 @@ public class ArtesPageViewModel(
 
     // an arte that does nothing yet (a new one) shows the templates in its Effects tab, not just behind a button
     public bool ShowsTemplateGallery
-    {
-        get;
-        private set => SetField(ref field, value);
-    }
-
-    public bool HasEffectsToAdd
     {
         get;
         private set => SetField(ref field, value);
@@ -321,6 +300,50 @@ public class ArtesPageViewModel(
 
     #endregion
 
+    #region Test in battle
+
+    // the troops a test can be fought against: ones with enemies and a battle map
+    public IReadOnlyList<Troop> TestTroops
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    // whose enemies stand in as the dummies, kept from arte to arte
+    public Troop? TestTroop
+    {
+        get;
+        set
+        {
+            SetField(ref field, value);
+            RefreshTest();
+        }
+    }
+
+    // who uses it in the test, and at what level
+    public string TestNote
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // shared with the map editor's Test button
+    public bool TestFullScreen
+    {
+        get => locationService.Configuration?.TestFullScreen ?? false;
+        set
+        {
+            if (locationService.Configuration is not { } configuration || configuration.TestFullScreen == value) return;
+            configuration.TestFullScreen = value;
+            locationService.SaveConfiguration();
+            OnPropertyChanged();
+        }
+    }
+
+    public AsyncRelayCommand TestCommand => field ??= new AsyncRelayCommand(Test);
+
+    #endregion
+
     #region Actions
 
     protected override Task OnSelectedIndexChanged(int index)
@@ -341,6 +364,7 @@ public class ArtesPageViewModel(
         _ = RefreshPreviewImage();
         RefreshInsights();
         RefreshUsedBy();
+        RefreshTest();
         return Task.CompletedTask;
     }
 
@@ -349,7 +373,16 @@ public class ArtesPageViewModel(
     {
         RefreshInsights();
         RefreshUsedBy();
+        RefreshTestTroops();
+        OnPropertyChanged(nameof(TestFullScreen));
         return Task.CompletedTask;
+    }
+
+    private async Task Test()
+    {
+        if (SelectedEntity is not { } arte || TestTroop is not { } troop || Tester(arte) is not { } tester || !testLaunchService.CanLaunch) return;
+
+        await testLaunchService.LaunchArteTest(arte.Guid, troop.Guid, tester.actor.Guid, !TestFullScreen);
     }
 
     private void OnArtePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -477,10 +510,45 @@ public class ArtesPageViewModel(
 
     #region Private methods
 
+    // troops come and go on the Troops page; the picked one stays picked while it can still be fought
+    private void RefreshTestTroops()
+    {
+        TestTroops = gameDataService.Troops
+            .Where(x => x.Enemies.Count > 0 && gameDataService.GameMaps.Any(map => map.Guid == x.BattleMapId && !map.FolderOnly))
+            .ToArray();
+        if (TestTroop is null || !TestTroops.Contains(TestTroop)) TestTroop = TestTroops.FirstOrDefault();
+        else RefreshTest();
+    }
+
+    private void RefreshTest()
+    {
+        var tester = SelectedEntity is { } arte ? Tester(arte) : null;
+        TestNote = !testLaunchService.CanLaunch ? "The game engine isn't next to the editor, so nothing can be tested. Build the engine first."
+            : SelectedEntity is null ? string.Empty
+            : TestTroops.Count == 0 ? "There's no troop to test against yet. Make one with enemies and a battle map on the Troops page."
+            : tester is not { } who ? "There are no actors to test it with. Make one on the Actors page."
+            : $"{who.actor.Name} uses it at level {who.level}{(who.knows ? "" : ", although no actor learns it yet")}. It's on key 1 and Mana never runs out. " +
+              "Everyone else stands still, and nobody falls: a fighter whose Life runs out is back to full. F9 ends the battle.";
+    }
+
+    // the first actor that learns it, at the level it learns it (or its own, if higher); an arte no actor learns is
+    // tried by the game start's leader
+    private (Fighter actor, int level, bool knows)? Tester(Arte arte)
+    {
+        foreach (var actor in gameDataService.Actors)
+        {
+            var levels = actor.LevelArtes.Where(x => x.ArteGuid == arte.Guid).Select(x => x.Level).ToArray();
+            if (levels.Length > 0) return (actor, Math.Max(actor.Level, levels.Min()), true);
+            if (actor.Artes.Contains(arte.Guid)) return (actor, actor.Level, true);
+        }
+
+        var leader = gameDataService.GameStart.Party.Select(x => gameDataService.Actors.FirstOrDefault(actor => actor.Guid == x)).OfType<Fighter>().FirstOrDefault()
+                     ?? gameDataService.Actors.FirstOrDefault();
+        return leader is null ? null : (leader, leader.Level, false);
+    }
+
     private void RefreshInsights()
     {
-        HasEffectsToAdd = Effects.Available.Count > 0;
-
         if (SelectedEntity is not { } arte)
         {
             Summary = string.Empty;
@@ -493,7 +561,7 @@ public class ArtesPageViewModel(
         Summary = ArteInsights.Describe(arte, gameDataService);
         Problems = ArteInsights.Problems(arte, gameDataService);
         HasProblems = Problems.Count > 0;
-        ShowsTemplateGallery = Effects.Shown.Count <= 1 && arte.Projectiles.Count == 0 && !arte.Hitboxes.Any();
+        ShowsTemplateGallery = Effects.IsBare && arte.Projectiles.Count == 0 && arte.Hitboxes.Count == 0;
     }
 
     // who uses it only changes on other pages (and in other artes' projectiles), so it's read when the arte is picked

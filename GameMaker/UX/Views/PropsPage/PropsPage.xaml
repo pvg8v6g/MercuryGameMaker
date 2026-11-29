@@ -6,21 +6,23 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:propsPage="using:GameMaker.UX.ViewModels.PropsPage"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
-      xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
       xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
+      xmlns:fields="using:GameMaker.UX.Components.Fields"
       xmlns:hitboxPreview="using:GameMaker.UX.Components.HitboxPreview"
       xmlns:imageChooser="using:GameMaker.UX.Components.ImageChooser"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance propsPage:PropsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="10"
-        RowSpacing="10"
+  <!-- A prop is a card saying how it sits on a map and where it's placed, over its picture, its footprint (what blocks
+       movement) and how characters are drawn against it -->
+  <Grid ColumnSpacing="16"
         Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
+
     <engineListView:EngineListView Grid.Column="0"
                                    ItemsSource="{x:Bind ViewModel.GameDataService.Props}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
@@ -30,68 +32,145 @@
                                    PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
                                    DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
-    <enginePanel:EnginePanel Grid.Column="1"
-                             Title="Prop"
-                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <StackPanel Orientation="Horizontal"
-                  Spacing="40">
-        <StackPanel Spacing="15"
-                    MinWidth="260">
-          <TextBox Header="Name"
-                   Text="{x:Bind ViewModel.SelectedEntity.Name, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
 
-          <StackPanel Spacing="5">
-            <TextBlock Text="Prop Graphic" />
-            <imageChooser:ImageChooser FolderPath="{x:Bind ViewModel.PropsFolderPath, Mode=OneWay}"
-                                       FileName="{x:Bind ViewModel.ImageName, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
-                                       ShowGrid="False"
-                                       ChooserWidth="148"
-                                       ChooserHeight="148"
-                                       ToolTipService.ToolTip="The picture placed on the map, from the game's Graphics\Props folder." />
-            <TextBlock Text="{x:Bind ViewModel.ImageSizeText, Mode=OneWay}"
-                       Opacity="0.7" />
+    <!-- nothing picked -->
+    <StackPanel Grid.Column="1"
+                Spacing="8"
+                MaxWidth="520"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+      <FontIcon Glyph="&#xE8F7;"
+                FontSize="40"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      <TextBlock Text="Pick a prop on the left, or make a new one."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 HorizontalAlignment="Center"
+                 FontSize="16" />
+      <TextBlock Text="Props are the trees, rocks, ruins and rugs you place on maps. Set each one up once here, and every copy on every map uses it."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 TextAlignment="Center" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0"
+                  Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <StackPanel Spacing="12"
+                  Padding="0,0,0,24">
+        <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
+                           ShowsIcon="False"
+                           NamePlaceholder="Prop name"
+                           Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                           Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                           HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                           UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}"
+                           Templates="{x:Bind ViewModel.Templates}"
+                           TemplatesNote="Sets the footprint, how it's drawn and how deep it's buried. Pick its picture first, because the footprint is sized to it." />
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- the picture -->
+          <Border Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Picture"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="What's drawn on the map, from the game's Graphics\Props folder."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal"
+                          Spacing="12">
+                <imageChooser:ImageChooser FolderPath="{x:Bind ViewModel.PropsFolderPath, Mode=OneWay}"
+                                           FileName="{x:Bind ViewModel.ImageName, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                                           ShowGrid="False"
+                                           ChooserWidth="148"
+                                           ChooserHeight="148" />
+                <TextBlock Text="{x:Bind ViewModel.ImageSizeText, Mode=OneWay}"
+                           Style="{StaticResource FieldCaptionStyle}"
+                           VerticalAlignment="Bottom" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal"
+                          Spacing="16">
+                <NumberBox Header="Buried (px)"
+                           Width="140"
+                           Minimum="0"
+                           SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind ViewModel.BuryDepth, Mode=TwoWay}" />
+                <NumberBox Header="Fades In Over (px)"
+                           Width="170"
+                           Minimum="0"
+                           SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind ViewModel.BuryFeather, Mode=TwoWay}" />
+              </StackPanel>
+              <TextBlock Text="How much of the bottom is in the ground (roots, a rock's base), and how far above the ground line it fades in so it blends into the grass."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+          </Border>
+
+          <!-- what blocks movement -->
+          <Border Grid.Column="1"
+                  Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Footprint"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="The part characters bump into: a tree's trunk, not its leaves. Click the picture to draw boxes over it."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+              <hitboxPreview:HitboxPreview Hitboxes="{x:Bind ViewModel.Footprint, Mode=OneWay}"
+                                           CharacterImage="{x:Bind ViewModel.PropImage, Mode=OneWay}"
+                                           PreviewsHitboxes="{x:Bind ViewModel.PreviewFootprint, Mode=OneWay}"
+                                           PreviewScale="{x:Bind ViewModel.PreviewScale, Mode=OneWay}"
+                                           PreviewOffsetX="{x:Bind ViewModel.PreviewOffsetX, Mode=OneWay}"
+                                           PreviewOffsetY="{x:Bind ViewModel.PreviewOffsetY, Mode=OneWay}"
+                                           HorizontalAlignment="Left" />
+              <Button Command="{x:Bind ViewModel.AddBaseFootprintCommand}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Adds a box across the bottom middle of the picture, about where a trunk or a rock's base is.">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8">
+                  <FontIcon Glyph="&#xE710;"
+                            FontSize="14" />
+                  <TextBlock Text="Add a Box at the Base" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- in front of or behind characters -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="In Front or Behind"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="Characters are drawn in front of a prop once their feet are below the bottom of its picture, and behind it while they're above."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <CheckBox IsChecked="{x:Bind ViewModel.SelectedEntity.Flat, Mode=TwoWay, FallbackValue=False}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand">
+              <StackPanel>
+                <TextBlock Text="Flat" />
+                <TextBlock Text="Rugs, puddles, floor stones: always drawn under everyone."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+            </CheckBox>
+            <engineTextBox:EngineTextBox Header="Move the Line (px)"
+                                         InputType="Integer"
+                                         Width="200"
+                                         HorizontalAlignment="Left"
+                                         Text="{x:Bind ViewModel.SelectedEntity.SortOffset, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                         Tooltip="Negative moves the line up (for long roots or a wide base), positive moves it down." />
           </StackPanel>
-
-          <engineTextBox:EngineTextBox Header="Sort Offset Y (px)"
-                                       InputType="Integer"
-                                       Text="{x:Bind ViewModel.SelectedEntity.SortOffset, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
-                                       Tooltip="Characters are drawn in front of the prop once their feet are below the bottom of its picture. Negative moves that line up (for long roots or a wide base), positive moves it down." />
-
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <NumberBox Header="Bury (px)"
-                       Width="120"
-                       Minimum="0"
-                       SpinButtonPlacementMode="Inline"
-                       Value="{x:Bind ViewModel.BuryDepth, Mode=TwoWay}"
-                       ToolTipService.ToolTip="How much of the bottom of the picture is in the ground (roots, the base of a rock). 0 shows all of it." />
-            <NumberBox Header="Feather (px)"
-                       Width="120"
-                       Minimum="0"
-                       SpinButtonPlacementMode="Inline"
-                       Value="{x:Bind ViewModel.BuryFeather, Mode=TwoWay}"
-                       ToolTipService.ToolTip="How far above the ground line the picture fades in, so it blends into the grass" />
-          </StackPanel>
-
-          <CheckBox Content="Flat (always under characters)"
-                    IsChecked="{x:Bind ViewModel.SelectedEntity.Flat, Mode=TwoWay, FallbackValue=False}"
-                    ToolTipService.ToolTip="Rugs, puddles, floor stones: drawn under everyone and never sorted." />
-        </StackPanel>
-
-        <StackPanel Spacing="5">
-          <TextBlock Text="Footprint (what blocks movement)" />
-          <hitboxPreview:HitboxPreview Hitboxes="{x:Bind ViewModel.Footprint, Mode=OneWay}"
-                                       CharacterImage="{x:Bind ViewModel.PropImage, Mode=OneWay}"
-                                       PreviewsHitboxes="{x:Bind ViewModel.PreviewFootprint, Mode=OneWay}"
-                                       PreviewScale="{x:Bind ViewModel.PreviewScale, Mode=OneWay}"
-                                       PreviewOffsetX="{x:Bind ViewModel.PreviewOffsetX, Mode=OneWay}"
-                                       PreviewOffsetY="{x:Bind ViewModel.PreviewOffsetY, Mode=OneWay}"
-                                       ToolTipService.ToolTip="Click to draw the footprint over the picture" />
-          <Button Content="Add base footprint"
-                  Command="{x:Bind ViewModel.AddBaseFootprintCommand}"
-                  ToolTipService.ToolTip="Adds a box across the bottom middle of the picture (a trunk or a rock's base) to start from"
-                  behaviors:PointerCursorBehavior.CursorType="Hand" />
-        </StackPanel>
+        </Border>
       </StackPanel>
-    </enginePanel:EnginePanel>
+    </ScrollViewer>
   </Grid>
 </Page>

@@ -2,16 +2,19 @@
 using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameMaker.UX.ViewModels.ItemsPage;
 
 namespace GameMaker.UX.ViewModels.IngredientsPage;
 
 /// <summary>
-/// The Ingredients page: the basics every item has (name, icon, cost, sort, description). More options get added when the
-/// cooking system is designed.
+/// The Ingredients page: a card saying what it is, over its price and menu category (see BasicItemPageViewModel). More
+/// options get added when the cooking system is designed.
 /// </summary>
-public class IngredientsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BaseViewModel<Ingredient>(jsonService)
+public class IngredientsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BasicItemPageViewModel<Ingredient>(gameDataService, jsonService)
 {
-    public IGameDataService GameDataService => gameDataService;
-
     protected override ObservableCollection<Ingredient> EntityCollection => gameDataService.Ingredients;
+
+    protected override string Kind => "An ingredient for cooking";
+
+    protected override (string title, string glyph) Basics => ("Ingredient", "");
 }

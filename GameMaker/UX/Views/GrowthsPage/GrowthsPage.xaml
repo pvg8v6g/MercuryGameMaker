@@ -7,21 +7,21 @@
       xmlns:growthsPage="using:GameMaker.UX.ViewModels.GrowthsPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
-      xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
+      xmlns:fields="using:GameMaker.UX.Components.Fields"
       xmlns:lvc="using:LiveChartsCore.SkiaSharpView.WinUI"
-      xmlns:growthsPage1="using:GameMaker.UX.Models.GrowthsPage"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance growthsPage:GrowthsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="10" Padding="5">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <!-- A growth is a card saying where its curve goes and who uses it, over the shape that makes the curve, the chart, and
+       the value at every level. The level cap and experience curve are for the whole game, so they sit in their own
+       card that shows whatever is picked -->
+  <Grid ColumnSpacing="16"
+        Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
-      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
+
     <engineListView:EngineListView ItemsSource="{x:Bind ViewModel.GameDataService.Growths}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
                                    NewCommand="{x:Bind ViewModel.NewEntityCommand}"
@@ -30,83 +30,204 @@
                                    PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
                                    DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
-    <enginePanel:EnginePanel Grid.Column="1"
-                             Title="Growth Details"
-                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <Grid RowSpacing="20">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Spacing="20">
-          <TextBox Header="Name"
-                   Text="{x:Bind ViewModel.SelectedEntity.Name,Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
-                   Width="200" />
-        </StackPanel>
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0">
+      <StackPanel Spacing="12"
+                  Padding="0,0,0,24">
+        <!-- nothing picked -->
+        <Border Style="{StaticResource FieldCardStyle}"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Pick a growth on the left, or make a new one."
+                       FontSize="16" />
+            <TextBlock Text="A growth is a curve that gives a stat a value at every level, from level 1 to the level cap. Disciplines pick one growth for each stat their actors have."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+        </Border>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="20" VerticalAlignment="Bottom">
-          <TextBox Header="Lower"
-                   Text="{x:Bind ViewModel.GrowthLower, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                   Width="80" />
-          <TextBox Header="Upper"
-                   Text="{x:Bind ViewModel.GrowthUpper, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                   Width="80" />
-          <Slider Header="Variance"
-                  Value="{x:Bind ViewModel.Variance, Mode=TwoWay}"
-                  Minimum="-1" Maximum="1" StepFrequency="0.1"
-                  Width="150" />
-          <Button Content="Render"
-                  Command="{x:Bind ViewModel.RenderCommand}"
-                  VerticalAlignment="Bottom" />
-          <NumberBox Header="Level Cap (whole game)"
-                     Value="{x:Bind ViewModel.LevelCap, Mode=TwoWay}"
-                     Minimum="1" Maximum="999"
-                     SpinButtonPlacementMode="Inline"
-                     Margin="40,0,0,0" />
-          <NumberBox Header="EXP Base"
-                     Value="{x:Bind ViewModel.ExperienceBase, Mode=TwoWay}"
-                     Minimum="1" Maximum="100000"
-                     SpinButtonPlacementMode="Inline"
-                     Margin="20,0,0,0" />
-          <NumberBox Header="EXP Exponent"
-                     Value="{x:Bind ViewModel.ExperienceExponent, Mode=TwoWay}"
-                     Minimum="1" Maximum="5" SmallChange="0.1"
-                     SpinButtonPlacementMode="Inline" />
-          <TextBlock Text="{x:Bind ViewModel.ExperiencePreview, Mode=OneWay}"
-                     VerticalAlignment="Bottom" Opacity="0.7" />
-        </StackPanel>
+        <StackPanel Spacing="12"
+                    Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+          <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
+                             NamePlaceholder="Growth name"
+                             Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                             Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                             HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                             UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}"
+                             Templates="{x:Bind ViewModel.Templates}"
+                             TemplatesNote="Sets the shape below and makes the curve. Change the numbers and make it again whenever you like." />
 
-        <lvc:CartesianChart Grid.Row="2"
-                            Series="{Binding Series, Mode=OneWay}"
-                            XAxes="{Binding XAxes, Mode=OneWay}"
-                            YAxes="{Binding YAxes, Mode=OneWay}"
-                            Height="400" />
-      </Grid>
-    </enginePanel:EnginePanel>
-    <enginePanel:EnginePanel Grid.Column="2"
-                             Title="Growth Data"
-                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <ItemsControl ItemsSource="{x:Bind ViewModel.GrowthDataList, Mode=OneWay}"
-                    Margin="0,20,0,0">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <VariableSizedWrapGrid Orientation="Vertical" MaximumRowsOrColumns="50" ItemWidth="150" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="growthsPage1:GrowthDataEntry">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="{x:Bind Level}" FontSize="12" />
-              <TextBlock Text=" => " FontSize="12" />
-              <TextBlock Text="{x:Bind Value}" Foreground="{StaticResource MediumPinkColor}" FontSize="12" />
-              <TextBlock Text=";" FontSize="12" />
+          <!-- the shape -->
+          <Border Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Shape"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="Where the curve starts and ends, and when it grows the most. Make the Curve works out every level in between, with a little randomness so no two growths are identical."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal"
+                          Spacing="24">
+                <NumberBox Header="At Level 1"
+                           Value="{x:Bind ViewModel.Start, Mode=TwoWay}"
+                           Minimum="0"
+                           Maximum="100000"
+                           SmallChange="5"
+                           SpinButtonPlacementMode="Inline"
+                           Width="160" />
+                <NumberBox Header="At the Level Cap"
+                           Value="{x:Bind ViewModel.End, Mode=TwoWay}"
+                           Minimum="0"
+                           Maximum="100000"
+                           SmallChange="10"
+                           SpinButtonPlacementMode="Inline"
+                           Width="160" />
+              </StackPanel>
+
+              <StackPanel Spacing="6"
+                          MaxWidth="560"
+                          HorizontalAlignment="Left">
+                <TextBlock Text="When It Grows" />
+                <Grid ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Late"
+                             VerticalAlignment="Center"
+                             Style="{StaticResource FieldCaptionStyle}" />
+                  <Slider Grid.Column="1"
+                          Value="{x:Bind ViewModel.Curve, Mode=TwoWay}"
+                          Minimum="-1"
+                          Maximum="1"
+                          StepFrequency="0.1"
+                          TickFrequency="0.5"
+                          TickPlacement="Outside"
+                          Width="360" />
+                  <TextBlock Grid.Column="2"
+                             Text="Early"
+                             VerticalAlignment="Center"
+                             Style="{StaticResource FieldCaptionStyle}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8">
+                  <Button Content="Grows Late"
+                          Command="{x:Bind ViewModel.CurvePresetCommand}"
+                          CommandParameter="-0.8"
+                          behaviors:PointerCursorBehavior.CursorType="Hand" />
+                  <Button Content="Steady"
+                          Command="{x:Bind ViewModel.CurvePresetCommand}"
+                          CommandParameter="0"
+                          behaviors:PointerCursorBehavior.CursorType="Hand" />
+                  <Button Content="Grows Early"
+                          Command="{x:Bind ViewModel.CurvePresetCommand}"
+                          CommandParameter="0.8"
+                          behaviors:PointerCursorBehavior.CursorType="Hand" />
+                </StackPanel>
+              </StackPanel>
+
+              <Button Command="{x:Bind ViewModel.RenderCommand}"
+                      Style="{StaticResource AccentButtonStyle}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Replaces every level's value with the curve above.">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8">
+                  <FontIcon Glyph="&#xE9D2;"
+                            FontSize="16" />
+                  <TextBlock Text="Make the Curve" />
+                </StackPanel>
+              </Button>
             </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </enginePanel:EnginePanel>
+          </Border>
+
+          <!-- the curve -->
+          <Border Style="{StaticResource FieldCardStyle}">
+            <lvc:CartesianChart Series="{Binding Series, Mode=OneWay}"
+                                XAxes="{Binding XAxes, Mode=OneWay}"
+                                YAxes="{Binding YAxes, Mode=OneWay}"
+                                Height="340" />
+          </Border>
+
+          <!-- every level, to nudge one by one -->
+          <Border Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Every Level"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="The value at each level. Change any of them by hand: making the curve again replaces them all."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+              <ItemsRepeater ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}">
+                <ItemsRepeater.Layout>
+                  <UniformGridLayout MinItemWidth="230"
+                                     MinColumnSpacing="16"
+                                     MinRowSpacing="6"
+                                     ItemsStretch="Fill" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="growthsPage:GrowthValueRow">
+                    <Grid ColumnSpacing="10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{x:Bind LevelText}"
+                                 VerticalAlignment="Center"
+                                 Style="{StaticResource FieldCaptionStyle}" />
+                      <NumberBox Grid.Column="1"
+                                 Value="{x:Bind Value, Mode=TwoWay}"
+                                 Minimum="0"
+                                 Maximum="100000"
+                                 SpinButtonPlacementMode="Inline" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- the whole game's levels -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Levels for the Whole Game"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="The highest level anyone can reach, and how much experience each level takes. The experience to reach a level is the base times (the level minus 1) to the power of the steepness."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="24">
+              <NumberBox Header="Level Cap"
+                         Value="{x:Bind ViewModel.LevelCap, Mode=TwoWay}"
+                         Minimum="1"
+                         Maximum="999"
+                         SpinButtonPlacementMode="Inline"
+                         Width="160" />
+              <NumberBox Header="Experience Base"
+                         Value="{x:Bind ViewModel.ExperienceBase, Mode=TwoWay}"
+                         Minimum="1"
+                         Maximum="100000"
+                         SpinButtonPlacementMode="Inline"
+                         Width="180" />
+              <NumberBox Header="Steepness"
+                         Value="{x:Bind ViewModel.ExperienceExponent, Mode=TwoWay}"
+                         Minimum="1"
+                         Maximum="5"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         Width="160" />
+            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.ExperiencePreview, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </Page>

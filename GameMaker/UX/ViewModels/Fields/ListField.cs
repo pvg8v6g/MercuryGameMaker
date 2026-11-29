@@ -23,15 +23,19 @@ public abstract class ListField(string label, string? tooltip) : EditorField(lab
 
     protected void RefreshPicked(IEnumerable<RecordRow> rows)
     {
-        var names = rows.Where(IsTicked).Select(x => x.Name).ToArray();
-        Picked = names.Length == 0 ? "Nothing ticked yet." : string.Join(", ", names);
+        var names = rows.Select(Picks).OfType<string>().ToArray();
+        Picked = names.Length == 0 ? NothingPicked : string.Join(", ", names);
     }
 
-    private static bool IsTicked(RecordRow row) => row switch
+    protected virtual string NothingPicked => "Nothing ticked yet.";
+
+    // how a row reads in the "what's set" line, null when it isn't
+    private static string? Picks(RecordRow row) => row switch
     {
-        ToggleRow toggle => toggle.IsChecked,
-        ChanceRow chance => chance.IsChecked,
-        _ => false
+        ToggleRow { IsChecked: true } => row.Name,
+        ChanceRow { IsChecked: true } => row.Name,
+        AmountRow { HasValue: true } amount => amount.Shown,
+        _ => null
     };
 }
 
@@ -45,6 +49,19 @@ public abstract class ToggleListField(string label, string? tooltip) : ListField
 /// template binds to.
 /// </summary>
 public abstract class ChanceListField(string label, string? tooltip) : ListField(label, tooltip);
+
+/// <summary>
+/// A list of number boxes, one per record (a state's attribute changes, an element's rates). What the amount list
+/// template binds to; <see cref="HasPercent"/> shows the second, percent, column.
+/// </summary>
+public abstract class AmountListField(string label, string? tooltip) : ListField(label, tooltip)
+{
+    public abstract bool HasPercent { get; }
+
+    public abstract string AmountHeader { get; }
+
+    protected override string NothingPicked => "Nothing changed yet.";
+}
 
 /// <summary>
 /// Follows the rows of a <see cref="RecordRows{TTarget,TRow}"/>: points them at the picked record and reports every
@@ -93,7 +110,7 @@ internal sealed class RowFollower<T, TRow>(RecordRows<T, TRow> rows, Func<T, boo
 
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not ("IsChecked" or "Chance")) return;
+        if (e.PropertyName is not ("IsChecked" or "Chance" or "Amount" or "Percent")) return;
 
         refreshPicked();
         edited();
@@ -128,6 +145,30 @@ public sealed class ChanceListField<T> : ChanceListField, ITargetedField<T> wher
     }
 
     public override object Rows => _follower.Rows;
+
+    internal override bool IsShown => _follower.IsShown;
+
+    public void Bind(T? target) => _follower.Bind(target);
+
+    internal override void Refresh() => _follower.Refresh();
+}
+
+public sealed class AmountListField<T> : AmountListField, ITargetedField<T> where T : class
+{
+    private readonly RowFollower<T, AmountRow<T>> _follower;
+
+    public AmountListField(string label, string? tooltip, RecordRows<T, AmountRow<T>> rows, string amountHeader, bool hasPercent, Func<T, bool>? when) : base(label, tooltip)
+    {
+        _follower = new RowFollower<T, AmountRow<T>>(rows, when, OnEdited, () => RefreshPicked(rows));
+        AmountHeader = amountHeader;
+        HasPercent = hasPercent;
+    }
+
+    public override object Rows => _follower.Rows;
+
+    public override bool HasPercent { get; }
+
+    public override string AmountHeader { get; }
 
     internal override bool IsShown => _follower.IsShown;
 

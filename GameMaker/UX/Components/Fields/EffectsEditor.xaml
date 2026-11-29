@@ -1,0 +1,69 @@
+<UserControl x:Class="GameMaker.UX.Components.Fields.EffectsEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="using:GameLibrary.Behaviors">
+  <!-- a record's groups as cards, an Add an Effect button for the effects it doesn't have, and, for a record that has
+       nothing yet, the templates to start from -->
+  <StackPanel Spacing="12">
+    <Border Style="{StaticResource FieldCardStyle}"
+            Visibility="{x:Bind ShowsTemplates, Mode=OneWay}">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Start from a template"
+                     FontSize="17"
+                     FontWeight="SemiBold" />
+          <TextBlock Text="Pick the kind closest to what you want, then change the numbers. Or add effects one at a time below."
+                     Style="{StaticResource FieldCaptionStyle}" />
+        </StackPanel>
+        <ItemsRepeater ItemsSource="{x:Bind Templates, Mode=OneWay}"
+                       ItemTemplate="{StaticResource TemplateItemTemplate}">
+          <ItemsRepeater.Layout>
+            <UniformGridLayout MinItemWidth="260"
+                               MinColumnSpacing="8"
+                               MinRowSpacing="8"
+                               ItemsStretch="Fill" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+      </StackPanel>
+    </Border>
+
+    <!-- a plain stack, not a virtualizing one: each card's height depends on its width (its fields wrap into columns),
+         and a virtualizing stack in a scroller re-measures them in a loop until layout gives up (a layout cycle) -->
+    <ItemsControl ItemsSource="{x:Bind Groups.Shown, Mode=OneWay}"
+                  ItemTemplate="{StaticResource FieldGroupCardTemplate}"
+                  IsTabStop="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="12" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+
+    <Button HorizontalAlignment="Left"
+            Padding="16,10"
+            Visibility="{x:Bind Groups.HasAvailable, Mode=OneWay, FallbackValue=Collapsed}"
+            Style="{ThemeResource AccentButtonStyle}"
+            behaviors:PointerCursorBehavior.CursorType="Hand">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="8">
+        <FontIcon Glyph="&#xE710;"
+                  FontSize="16" />
+        <TextBlock Text="Add an Effect" />
+      </StackPanel>
+      <Button.Flyout>
+        <Flyout Placement="TopEdgeAlignedLeft"
+                behaviors:FlyoutBehavior.HidesOnButtonTap="True">
+          <ScrollViewer MaxHeight="560"
+                        Width="420">
+            <ItemsRepeater ItemsSource="{x:Bind Groups.Available, Mode=OneWay}"
+                           ItemTemplate="{StaticResource FieldGroupAddTemplate}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="2" />
+              </ItemsRepeater.Layout>
+            </ItemsRepeater>
+          </ScrollViewer>
+        </Flyout>
+      </Button.Flyout>
+    </Button>
+  </StackPanel>
+</UserControl>

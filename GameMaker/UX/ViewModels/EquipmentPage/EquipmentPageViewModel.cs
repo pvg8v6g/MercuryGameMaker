@@ -1,41 +1,50 @@
 ﻿using System.Collections.ObjectModel;
-using GameLibrary.Commands;
 using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
-using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.ViewModels.Fields;
+using GameMaker.UX.ViewModels.ItemsPage;
 
 namespace GameMaker.UX.ViewModels.EquipmentPage;
 
+/// <summary>
+/// The Equipment page. A piece is shown as a card saying what it does while it's worn in plain words (with anything
+/// that would stop it working, and who drops or starts with it), over its Equipment group and what it adds, added and
+/// removed like blocks. The groups are built from <see cref="EquipmentFields"/>.
+/// </summary>
 public class EquipmentPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BaseViewModel<Equipment>(jsonService)
 {
     #region Properties
 
     public IGameDataService GameDataService => gameDataService;
 
-    public ObservableCollection<AttributeStatViewModel> AttributeStats { get; } = [];
+    public FieldGroups<Equipment> Effects { get; } = EquipmentFields.Effects(gameDataService);
 
-    public ObservableCollection<AttributeStatViewModel> ElementResistanceStats { get; } = [];
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
-    // made once and pointed at the picked piece, see RecordRows
-    public RecordRows<Equipment, ToggleRow<Equipment>> StateResistanceStats { get; } = new(gameDataService.States, x => new ToggleRow<Equipment>(x, e => e.ResistStates));
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
     protected override ObservableCollection<Equipment> EntityCollection => gameDataService.Equipment;
-
-    // All first, then a tick box per discipline
-    public ObservableCollection<DisciplineToggleViewModel> DisciplineToggles { get; } = [];
-
-    // the ticked disciplines in a line, for the dropdown button
-    public string EquippableByText
-    {
-        get
-        {
-            if (SelectedEntity is null || SelectedEntity.Disciplines.Count == 0) return "All";
-
-            var names = gameDataService.Disciplines.Where(x => SelectedEntity.Disciplines.Contains(x.Guid)).OrderBy(x => x.Id).Select(x => x.Name);
-            return string.Join(", ", names);
-        }
-    }
 
     #endregion
 
@@ -43,51 +52,55 @@ public class EquipmentPageViewModel(IGameDataService gameDataService, IJsonServi
 
     protected override Task OnSelectedIndexChanged(int index)
     {
-        RefreshStats();
+        if (!_watchingGroups)
+        {
+            Effects.Changed += RefreshInsights;
+            _watchingGroups = true;
+        }
+
+        Effects.Bind(SelectedEntity);
+        RefreshInsights();
+        RefreshUsedBy();
         return Task.CompletedTask;
     }
 
-    // a tick changed: every box and the button text follow, since All and the disciplines affect each other
-    private void DisciplinesChanged()
+    // other pages may have started or stopped dropping or equipping it since it was last shown
+    protected override Task LoadedAction()
     {
-        foreach (var toggle in DisciplineToggles) toggle.Refresh();
-        OnPropertyChanged(nameof(EquippableByText));
+        RefreshInsights();
+        RefreshUsedBy();
+        return Task.CompletedTask;
     }
 
     #endregion
 
     #region Private methods
 
-    private void RefreshStats()
+    private void RefreshInsights()
     {
-        AttributeStats.Clear();
-        ElementResistanceStats.Clear();
-        StateResistanceStats.Bind(SelectedEntity);
-        DisciplineToggles.Clear();
-        OnPropertyChanged(nameof(EquippableByText));
-
-        if (SelectedEntity is null) return;
-
-        DisciplineToggles.Add(new DisciplineToggleViewModel(null, SelectedEntity, DisciplinesChanged));
-        foreach (var discipline in gameDataService.Disciplines.OrderBy(x => x.Id))
+        if (SelectedEntity is not { } equipment)
         {
-            DisciplineToggles.Add(new DisciplineToggleViewModel(discipline, SelectedEntity, DisciplinesChanged));
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            return;
         }
 
-        foreach (var attribute in GameDataService.Attributes)
-        {
-            AttributeStats.Add(new AttributeStatViewModel(attribute, SelectedEntity));
-        }
-
-        foreach (var element in GameDataService.Elements)
-        {
-            ElementResistanceStats.Add(new AttributeStatViewModel(element, SelectedEntity));
-        }
-
-        OnPropertyChanged(nameof(AttributeStats));
-        OnPropertyChanged(nameof(ElementResistanceStats));
-
+        Summary = EquipmentInsights.Describe(equipment, gameDataService);
+        Problems = EquipmentInsights.Problems(equipment, gameDataService);
+        HasProblems = Problems.Count > 0;
     }
+
+    private void RefreshUsedBy()
+    {
+        UsedBy = SelectedEntity is { } equipment ? ItemInsights.UsedBy(equipment, gameDataService) : string.Empty;
+    }
+
+    #endregion
+
+    #region Fields
+
+    private bool _watchingGroups;
 
     #endregion
 }

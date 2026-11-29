@@ -4,18 +4,27 @@ using GameLibrary.Models.GameData;
 using GameLibrary.Models.Media;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Media;
+using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.TermsPage;
 
 /// <summary>
 /// The words and icons the game uses for Life, Mana and money, the banners and sound effects that end a battle, and
 /// what a lost battle leads to (Settings\GameSettings.data), so a game can call them HP and MP, Magic, Gold and so on.
+/// Each card says in plain words what the player will see: the names as the menus show them, and what happens, step by
+/// step, when a battle is won or lost.
 /// </summary>
 public class TermsPageViewModel(IGameDataService gameDataService, IMediaService mediaService, IAudioService audioService) : BaseViewModel
 {
     #region Constants
 
     private const string None = "(None)";
+
+    #endregion
+
+    #region Fields
+
+    private GameSettings? _watched;
 
     #endregion
 
@@ -44,6 +53,7 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
 
             Settings.VictorySfx = Choose(Settings.VictorySfx, value);
             RefreshVictorySfx();
+            RefreshStories();
         }
     }
 
@@ -82,6 +92,7 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
 
             Settings.DefeatSfx = Choose(Settings.DefeatSfx, value);
             RefreshDefeatSfx();
+            RefreshStories();
         }
     }
 
@@ -121,8 +132,51 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
 
             Settings.Defeat = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsGameOver));
+            OnPropertyChanged(nameof(IsRetry));
+            RefreshStories();
         }
     }
+
+    // the two defeat choices as radio buttons
+    public bool IsGameOver
+    {
+        get => Defeat == DefeatOutcome.GameOver;
+        set
+        {
+            if (value) Defeat = DefeatOutcome.GameOver;
+        }
+    }
+
+    public bool IsRetry
+    {
+        get => Defeat == DefeatOutcome.Retry;
+        set
+        {
+            if (value) Defeat = DefeatOutcome.Retry;
+        }
+    }
+
+    // the names the way the menus show them
+    public string NamesPreview
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // what happens, step by step, when a battle is won
+    public string VictoryStory
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // and when it's lost
+    public string DefeatStory
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
     #endregion
 
@@ -142,8 +196,20 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
     protected override Task LoadedAction()
     {
         SfxFiles = [None, .. mediaService.GetMediaFiles(Cache.Sfx)];
+
+        // a newly loaded game brings new settings
+        if (!ReferenceEquals(_watched, Settings))
+        {
+            if (_watched is not null) _watched.PropertyChanged -= OnSettingsChanged;
+            _watched = Settings;
+            _watched.PropertyChanged += OnSettingsChanged;
+        }
+
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(Defeat));
+        OnPropertyChanged(nameof(IsGameOver));
+        OnPropertyChanged(nameof(IsRetry));
+        RefreshStories();
         RefreshVictorySfx();
         RefreshDefeatSfx();
         return Task.CompletedTask;
@@ -152,6 +218,26 @@ public class TermsPageViewModel(IGameDataService gameDataService, IMediaService 
     #endregion
 
     #region Private Methods
+
+    private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshStories();
+
+    private void RefreshStories()
+    {
+        NamesPreview = $"In the menus: 120 / 120 {Settings.LifeName}, 30 / 30 {Settings.ManaName}, and 500 {Settings.MoneyName}.";
+
+        var victoryBanner = gameDataService.Animations.ById(Settings.VictoryAnimation)?.Name;
+        var victorySound = Settings.VictorySfx?.Name is { Length: > 0 } won ? $" while {won} plays, and closes when it ends" : "";
+        VictoryStory = "When the last enemy falls, the party has a moment to pick up what dropped. " +
+                       (victoryBanner is null ? "Then " : $"Then {victoryBanner} plays in the middle of the screen, and once it's done ") +
+                       $"the victory screen opens{victorySound}.";
+
+        var defeatBanner = gameDataService.Animations.ById(Settings.DefeatAnimation)?.Name;
+        var defeatSound = Settings.DefeatSfx?.Name is { Length: > 0 } lost ? $" with {lost}" : "";
+        var after = Settings.Defeat == DefeatOutcome.Retry ? "the same battle starts again from the beginning" : "the game is over, back to the title or the last save";
+        DefeatStory = "When the whole party falls, " +
+                      (defeatBanner is null ? "" : $"{defeatBanner} plays in the middle of the screen, then ") +
+                      $"the Game Over screen opens{defeatSound}. Once it's closed, {after}. A battle whose troop says losing doesn't end the game skips all of this, and the story carries on.";
+    }
 
     private static string NameOf(AudioFile? file) => file?.Name is { Length: > 0 } name ? name : None;
 

@@ -21,10 +21,13 @@ public static class ArteInsights
     /// </summary>
     public static string Describe(Arte arte, IGameDataService data)
     {
-        if (arte.EffectScope == EffectScope.Passive) return "A passive arte: it's never cast.";
+        var ticks = TickedBy(arte, data);
+        if (arte.EffectScope == EffectScope.Passive && ticks.Length == 0) return "A passive arte: it's never cast.";
 
-        var who = Who(arte.EffectScope);
+        // a state's tick lands on its holder alone, with the numbers of whoever applied the state
+        var who = ticks.Length > 0 ? "whoever holds " + string.Join(" or ", ticks.Select(x => x.Name)) : Who(arte.EffectScope);
         var parts = new List<string>();
+        if (ticks.Length > 0) parts.Add("A state's tick, using the numbers of whoever applied the state.");
 
         var lead = arte.HpDamage switch
         {
@@ -87,9 +90,17 @@ public static class ArteInsights
         var problems = new List<string>();
         if (arte.EffectScope == EffectScope.Passive) return problems;
 
+        // a state's tick lands on the holder alone: it needs no hitboxes and its targets don't matter
+        var isTick = TickedBy(arte, data).Length > 0;
+
         var hitboxes = arte.Hitboxes.Count + arte.HitboxesLeft.Count + arte.HitboxesRight.Count + arte.HitboxesUp.Count;
         var needsHitboxes = arte.EffectScope is not (EffectScope.Self or EffectScope.Party);
-        if (needsHitboxes && hitboxes == 0 && arte.Projectiles.Count == 0)
+        var activated = data.Artes.Any(x => x.Projectiles.Any(p => ArteRoutes.Activated(ArteRoutes.Of(p).SelectMany(r => r.Route)).Contains(arte.Guid)));
+        if (arte.ArteUse == ItemUse.None && !isTick && !activated)
+        {
+            problems.Add("It can't be used and nothing activates it yet. If it's a state's tick, pick it as that state's Tick Arte on the States page (it then lands on the holder only).");
+        }
+        else if (needsHitboxes && !isTick && hitboxes == 0 && arte.Projectiles.Count == 0)
         {
             problems.Add("It has no hitboxes and no projectiles, so it can't reach anyone. Draw where it lands on the Area & Look tab, or add a projectile.");
         }
@@ -141,6 +152,7 @@ public static class ArteInsights
     public static string UsedBy(Arte arte, IGameDataService data)
     {
         var users = new List<string>();
+        users.AddRange(TickedBy(arte, data).Select(x => $"{x.Name} (state, ticks it)"));
         foreach (var fighter in data.Actors.Concat(data.Enemies))
         {
             var level = fighter.LevelArtes.Where(x => x.ArteGuid == arte.Guid).Select(x => (int?) x.Level).Min();
@@ -158,6 +170,9 @@ public static class ArteInsights
     }
 
     #endregion
+
+    // the states that activate it every tick
+    private static GameLibrary.Models.States.State[] TickedBy(Arte arte, IGameDataService data) => [.. data.States.Where(x => x.TickArte == arte.Guid)];
 
     #region Words
 

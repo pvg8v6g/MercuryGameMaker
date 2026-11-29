@@ -44,6 +44,9 @@ public partial class TroopsPageViewModel(
 
     private bool _refreshingMusic;
 
+    // the troop the card follows, so a rule or map change shows in its summary straight away
+    private Troop? _watchedTroop;
+
     #endregion
 
     #region Properties
@@ -166,6 +169,25 @@ public partial class TroopsPageViewModel(
     }
 
     public bool HasSpawnWarning => SpawnWarning.Length > 0;
+
+    // the troop card: what it is in plain words, and everything that would stop the battle (the spawn warnings too)
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
 
     #endregion
 
@@ -332,6 +354,7 @@ public partial class TroopsPageViewModel(
         ];
 
         RefreshMusic();
+        RefreshWarning();
         return Task.CompletedTask;
     }
 
@@ -343,8 +366,14 @@ public partial class TroopsPageViewModel(
         await RefreshBackground();
         RefreshSpawnPoints();
         await RefreshTroopEnemies();
+
+        if (_watchedTroop is not null) _watchedTroop.PropertyChanged -= OnTroopChanged;
+        _watchedTroop = SelectedEntity;
+        if (_watchedTroop is not null) _watchedTroop.PropertyChanged += OnTroopChanged;
         RefreshWarning();
     }
+
+    private void OnTroopChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshWarning();
 
     private void AddEnemyAction(Fighter enemy)
     {
@@ -488,6 +517,18 @@ public partial class TroopsPageViewModel(
     {
         OnPropertyChanged(nameof(SpawnWarning));
         OnPropertyChanged(nameof(HasSpawnWarning));
+
+        if (SelectedEntity is not { } troop)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            return;
+        }
+
+        Summary = TroopInsights.Describe(troop, gameDataService);
+        Problems = TroopInsights.Problems(troop, gameDataService, SpawnWarning);
+        HasProblems = Problems.Count > 0;
     }
 
     // syncs the combo box to the selected troop without writing back to the troop

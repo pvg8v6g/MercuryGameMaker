@@ -2,16 +2,19 @@
 using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
+using GameMaker.UX.ViewModels.ItemsPage;
 
 namespace GameMaker.UX.ViewModels.MaterialsPage;
 
 /// <summary>
-/// The Materials page: the basics every item has (name, icon, cost, sort, description). More options get added when the
-/// crafting system is designed.
+/// The Materials page: a card saying what it is, over its price and menu category (see BasicItemPageViewModel). More
+/// options get added when the crafting system is designed.
 /// </summary>
-public class MaterialsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BaseViewModel<Material>(jsonService)
+public class MaterialsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BasicItemPageViewModel<Material>(gameDataService, jsonService)
 {
-    public IGameDataService GameDataService => gameDataService;
-
     protected override ObservableCollection<Material> EntityCollection => gameDataService.Materials;
+
+    protected override string Kind => "A crafting material or a valuable to sell";
+
+    protected override (string title, string glyph) Basics => ("Material", "");
 }

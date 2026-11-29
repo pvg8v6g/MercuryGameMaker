@@ -11,10 +11,16 @@ using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.UX.Models.ActorsPage;
+using GameMaker.UX.ViewModels.Fields;
 using MercuryLibrary.Extensions;
 
 namespace GameMaker.UX.ViewModels.ActorsPage;
 
+/// <summary>
+/// The Actors page. An actor is shown as a card saying who it is when it joins in plain words (with anything that would
+/// stop it working), over four tabs: Stats (built from <see cref="ActorFields"/>), Look (its pictures and hitboxes),
+/// Equipment and Artes.
+/// </summary>
 public partial class ActorsPageViewModel(
     IGameDataService gameDataService,
     IJsonService jsonService,
@@ -31,7 +37,58 @@ public partial class ActorsPageViewModel(
 
     public int HitboxViewGrid => 144;
 
-    public ObservableCollection<ActorElementModel> ElementResistanceStats { get; } = [];
+    // the Stats tab: see ActorFields
+    public FieldGroups<Fighter> Effects { get; } = ActorFields.Effects(gameDataService);
+
+    public SectionItem[] Sections { get; } =
+    [
+        new("Stats", ""),
+        new("Look", ""),
+        new("Equipment", ""),
+        new("Artes", "")
+    ];
+
+    public int SectionIndex
+    {
+        get;
+        set
+        {
+            // switching tabs passes through "nothing picked" (-1), which is ignored so a tab always shows
+            if (value < 0) return;
+
+            SetField(ref field, value);
+            OnPropertyChanged(nameof(ShowsStats));
+            OnPropertyChanged(nameof(ShowsLook));
+            OnPropertyChanged(nameof(ShowsEquipment));
+            OnPropertyChanged(nameof(ShowsArtes));
+        }
+    }
+
+    public bool ShowsStats => SectionIndex == 0;
+
+    public bool ShowsLook => SectionIndex == 1;
+
+    public bool ShowsEquipment => SectionIndex == 2;
+
+    public bool ShowsArtes => SectionIndex == 3;
+
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
 
     public ObservableCollection<EquipmentSlotModel> FighterEquipmentSlots { get; } = [];
 
@@ -120,6 +177,8 @@ public partial class ActorsPageViewModel(
 
     private Rect? _spriteBox;
 
+    private bool _watchingGroups;
+
     private double SpriteWidth => _spriteBox?.Width * HitboxPreviewScale ?? 0.0;
 
     private double SpriteHeight => _spriteBox?.Height * HitboxPreviewScale ?? 0.0;
@@ -145,12 +204,14 @@ public partial class ActorsPageViewModel(
         var levelArte = new LevelArte { Level = Math.Max(1, SelectedEntity.Level) };
         SelectedEntity.LevelArtes.Add(levelArte);
         LevelArtes.Add(Row(levelArte));
+        RefreshInsights();
     }
 
     private void RemoveLevelArte(ActorArteModel row)
     {
         SelectedEntity?.LevelArtes.Remove(row.LevelArte);
         LevelArtes.Remove(row);
+        RefreshInsights();
     }
 
     private async Task RefreshSprite()
@@ -170,7 +231,14 @@ public partial class ActorsPageViewModel(
 
     protected override async Task OnSelectedIndexChanged(int selectedIndex)
     {
-        RefreshStats();
+        if (!_watchingGroups)
+        {
+            Effects.Changed += RefreshInsights;
+            _watchingGroups = true;
+        }
+
+        Effects.Bind(SelectedEntity);
+        RefreshInsights();
         RefreshEquipment();
         RefreshLevelArtes();
         SelectedDirection = Direction.None;
@@ -193,9 +261,17 @@ public partial class ActorsPageViewModel(
             SelectedEntity.CharacterDirection);
     }
 
+    // equipment or artes picked on other pages, or renamed, show again
+    protected override Task LoadedAction()
+    {
+        RefreshInsights();
+        return Task.CompletedTask;
+    }
+
     private void OnHitboxesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         RefreshHitboxes();
+        RefreshInsights();
     }
 
     #endregion
@@ -215,15 +291,19 @@ public partial class ActorsPageViewModel(
         AnchorImage = image.ImageSource is null ? null : image;
     }
 
-    private void RefreshStats()
+    private void RefreshInsights()
     {
-        ElementResistanceStats.Clear();
-
-        if (SelectedEntity is null) return;
-        foreach (var element in GameDataService.Elements)
+        if (SelectedEntity is not { } actor)
         {
-            ElementResistanceStats.Add(new ActorElementModel(element, SelectedEntity));
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            return;
         }
+
+        Summary = ActorInsights.Describe(actor, gameDataService);
+        Problems = ActorInsights.Problems(actor, gameDataService);
+        HasProblems = Problems.Count > 0;
     }
 
     private void RefreshEquipment()

@@ -141,6 +141,19 @@ public sealed class FieldGroup<T>(string key, string title, string description, 
         return Add(new ChanceListField<T>(label, tooltip, rows, when));
     }
 
+    public FieldGroup<T> Picker(string label, string? tooltip, object items, Func<T, Guid?> get, Action<T, Guid?> set, bool showIcons = false, Func<T, bool>? when = null)
+    {
+        return Add(new PickerField<T>(label, tooltip, items, showIcons, get, set, when));
+    }
+
+    /// <summary>
+    /// A number box per record; with <paramref name="hasPercent"/> a second box per record, in percent.
+    /// </summary>
+    public FieldGroup<T> Amounts(string label, string? tooltip, RecordRows<T, AmountRow<T>> rows, string amountHeader, bool hasPercent = false, Func<T, bool>? when = null)
+    {
+        return Add(new AmountListField<T>(label, tooltip, rows, amountHeader, hasPercent, when));
+    }
+
     private FieldGroup<T> Add(EditorField field)
     {
         _all.Add(field);

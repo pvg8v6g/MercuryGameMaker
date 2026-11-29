@@ -7,19 +7,19 @@
       xmlns:balloonIconsPage="using:GameMaker.UX.ViewModels.BalloonIconsPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
-      xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
+      xmlns:fields="using:GameMaker.UX.Components.Fields"
       xmlns:balloonIconView="using:GameMaker.UX.Components.BalloonIconView"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance balloonIconsPage:BalloonIconsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="10" Padding="5">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <!-- A balloon is a card that plays it and says how long it stays up, over its timing -->
+  <Grid ColumnSpacing="16"
+        Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
-      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
+
     <engineListView:EngineListView ItemsSource="{x:Bind ViewModel.GameDataService.BalloonIcons}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
                                    NewCommand="{x:Bind ViewModel.NewEntityCommand}"
@@ -28,53 +28,77 @@
                                    PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
                                    DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
-    <enginePanel:EnginePanel Grid.Column="1"
-                             Title="Balloon Details"
-                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <StackPanel Orientation="Vertical" Spacing="30">
-        <StackPanel Orientation="Horizontal" Spacing="40">
-          <TextBox Header="Name"
-                   Width="220"
-                   Text="{x:Bind ViewModel.SelectedEntity.Name, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
-                   VerticalAlignment="Bottom" />
 
+    <!-- nothing picked -->
+    <StackPanel Grid.Column="1"
+                Spacing="8"
+                MaxWidth="520"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+      <FontIcon Glyph="&#xE8BD;"
+                FontSize="40"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      <TextBlock Text="Pick a balloon on the left, or make a new one."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 HorizontalAlignment="Center"
+                 FontSize="16" />
+      <TextBlock Text="Balloons pop up over a character's head for a moment: a heart, a &quot;!&quot; when a guard spots the player, a &quot;...&quot; in a conversation. Show one from a page command, a movement route or a patrol."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 TextAlignment="Center" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0"
+                  Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <StackPanel Spacing="12"
+                  Padding="0,0,0,24">
+        <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
+                           ShowsIcon="False"
+                           NamePlaceholder="Balloon name"
+                           Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                           Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                           HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}">
           <!-- the picker lists the first frame of every row, the preview plays the picked row -->
-          <StackPanel VerticalAlignment="Bottom" Spacing="5">
-            <TextBlock HorizontalAlignment="Center">Icon</TextBlock>
+          <StackPanel Orientation="Horizontal"
+                      Spacing="14">
             <balloonIconView:BalloonIconView Row="{x:Bind ViewModel.SelectedEntity.Row, Mode=TwoWay, FallbackValue=0}"
                                              FrameTime="{x:Bind ViewModel.SelectedEntity.FrameTime, Mode=OneWay, FallbackValue=100}"
-                                             HoldTime="{x:Bind ViewModel.SelectedEntity.HoldTime, Mode=OneWay, FallbackValue=400}"
-                                             HorizontalAlignment="Center"
-                                             ToolTipService.ToolTip="Click to pick the balloon's row on the balloon sheet. It plays here the way it plays in the game." />
+                                             HoldTime="{x:Bind ViewModel.SelectedEntity.HoldTime, Mode=OneWay, FallbackValue=400}" />
+            <TextBlock Text="It plays here the way it plays in the game. Click it to pick its row on the balloon sheet."
+                       Style="{StaticResource FieldCaptionStyle}"
+                       VerticalAlignment="Center"
+                       MaxWidth="320" />
           </StackPanel>
-        </StackPanel>
+        </fields:RecordCard>
 
-        <StackPanel Orientation="Horizontal" Spacing="20">
-          <NumberBox Header="Frame Time (ms)"
-                     Width="160"
-                     Minimum="1"
-                     SmallChange="10"
-                     SpinButtonPlacementMode="Inline"
-                     Value="{x:Bind ViewModel.SelectedEntity.FrameTime, Mode=TwoWay, FallbackValue=100}"
-                     ToolTipService.ToolTip="How long each frame of the row is shown" />
-          <NumberBox Header="Hold Last Frame (ms)"
-                     Width="180"
-                     Minimum="0"
-                     SmallChange="50"
-                     SpinButtonPlacementMode="Inline"
-                     Value="{x:Bind ViewModel.SelectedEntity.HoldTime, Mode=TwoWay, FallbackValue=400}"
-                     ToolTipService.ToolTip="How long the last frame stays up before the balloon goes away" />
-        </StackPanel>
-
-        <TextBlock MaxWidth="420"
-                   TextWrapping="Wrap"
-                   Opacity="0.8"
-                   Visibility="{x:Bind ViewModel.SheetMissing, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-          <Run Text="No balloon sheet yet. It goes here, one balloon per row with its frames left to right, every cell 48 by 48:" />
-          <LineBreak />
-          <Run Text="{x:Bind ViewModel.SheetPath}" />
-        </TextBlock>
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Timing"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="How fast it plays through its row, and how long the last frame stays up before it goes away."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="24">
+              <NumberBox Header="Each Frame (ms)"
+                         Width="180"
+                         Minimum="1"
+                         SmallChange="10"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedEntity.FrameTime, Mode=TwoWay, FallbackValue=100}" />
+              <NumberBox Header="Last Frame Stays (ms)"
+                         Width="200"
+                         Minimum="0"
+                         SmallChange="50"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedEntity.HoldTime, Mode=TwoWay, FallbackValue=400}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
-    </enginePanel:EnginePanel>
+    </ScrollViewer>
   </Grid>
 </Page>

@@ -96,6 +96,19 @@ public static class ArteTemplates
             Around(x);
         }, [ArteFields.AddStates]),
 
+        new("Damage Over Time Tick", "What a poison or burn state does every tick. Pick it as the state's Tick Arte: it lands on the holder only, with the numbers of whoever applied the state.", "", x =>
+        {
+            Tick(x);
+            x.HpDamage = 0.2;
+        }, [ArteFields.Damage]),
+
+        new("Healing Over Time Tick", "What a regeneration state does every tick. Pick it as the state's Tick Arte: it heals the holder only, with the numbers of whoever applied the state.", "", x =>
+        {
+            Tick(x);
+            x.HpDamage = -0.2;
+            x.EffectScope = EffectScope.Allies;
+        }, [ArteFields.Damage]),
+
         new("Blank", "Nothing at all: build it from scratch.", "", x => Enemies(x, cost: 0, cast: 60, cooldown: 0), [])
     ];
 
@@ -134,6 +147,14 @@ public static class ArteTemplates
         arte.Cost = cost;
         arte.CastTime = cast;
         arte.Cooldown = cooldown;
+    }
+
+    // a state's tick: never cast, free and instant (a tick costs nothing anyway), no hitboxes since it lands on the holder
+    private static void Tick(Arte arte)
+    {
+        Enemies(arte, cost: 0, cast: 0, cooldown: 0);
+        arte.ArteUse = ItemUse.None;
+        arte.Variance = 10;
     }
 
     private static void Damage(Arte arte, double power)

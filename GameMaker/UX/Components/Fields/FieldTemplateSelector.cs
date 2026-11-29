@@ -19,6 +19,10 @@ public partial class FieldTemplateSelector : DataTemplateSelector
 
     public DataTemplate? ChanceList { get; set; }
 
+    public DataTemplate? AmountList { get; set; }
+
+    public DataTemplate? Picker { get; set; }
+
     protected override DataTemplate? SelectTemplateCore(object item) => item switch
     {
         NumberField => Number,
@@ -26,6 +30,8 @@ public partial class FieldTemplateSelector : DataTemplateSelector
         ChoiceField => Choice,
         ToggleListField => ToggleList,
         ChanceListField => ChanceList,
+        AmountListField => AmountList,
+        PickerField => Picker,
         _ => null
     };
 

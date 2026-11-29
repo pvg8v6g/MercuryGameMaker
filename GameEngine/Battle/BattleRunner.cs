@@ -10,6 +10,7 @@ using GameEngine.Scenes;
 using GameEngine.Services.GameState;
 using GameEngine.Services.Input;
 using GameEngine.Services.Party;
+using GameEngine.Services.Start;
 using GameEngine.Systems;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
@@ -29,6 +30,8 @@ namespace GameEngine.Battle;
 /// everyone: casting (a cast locks the caster in place and can't be cancelled), then either detonating at the user (the
 /// arte's hitboxes laid out from the user's feet tile, turned the way they face) or firing the arte's projectiles, every
 /// hit worked out by the hit calculator, Life, Threat, falling, and victory or defeat.
+/// In an arte test (the Artes page's Test in Battle) the leader has the tested arte on its first key and never runs out of
+/// Mana, everyone else stands still, and nobody falls: a fighter whose Life runs out is back to full instead.
 /// A projectile starts on the user's feet tile facing the way they face and walks its page's movement routes in order.
 /// Its arte lands where it detonates, owned by the user with the numbers they had when it was fired, and it's removed.
 /// </summary>
@@ -57,7 +60,8 @@ public class BattleRunner(
     VictoryScreen victoryScreen,
     GameOverScreen gameOverScreen,
     GameOverSequence gameOverSequence,
-    MapAudio mapAudio) : IBattleActions, IProjectileTargets
+    MapAudio mapAudio,
+    IStartService startService) : IBattleActions, IProjectileTargets
 {
     #region Constants
 
@@ -181,6 +185,12 @@ public class BattleRunner(
         UpdateSlides();
         if (battle.ItemCooldown > 0) battle.ItemCooldown--;
         foreach (var fighter in battle.Fighters) Tick(fighter);
+
+        // an arte test's leader can use the arte as often as its cooldown lets it
+        if (startService.ArteTest is not null)
+        {
+            foreach (var leader in battle.Fighters.Where(x => x.IsLeader)) leader.Stats.Mana = leader.Stats.MaxMana;
+        }
 
         // a party that's running away doesn't fight: nobody on its side decides anything until the key is let go
         var fleeing = _fleeProgress > 0;
@@ -642,7 +652,8 @@ public class BattleRunner(
         foreach (var fighter in battle.Fighters)
         {
             fighter.Slots = SlotsFor(fighter);
-            fighter.Controller = fighter.IsLeader ? playerController : aiController;
+            // an arte test's other fighters are dummies: no controller, so they never move or fight back
+            fighter.Controller = fighter.IsLeader ? playerController : startService.ArteTest is null ? aiController : null;
         }
 
         _ = MeasureProjectiles(battle.Fighters.SelectMany(x => x.Slots).OfType<Arte>());
@@ -774,6 +785,9 @@ public class BattleRunner(
         var known = new List<Guid>();
         if (fighter.Stats.Equipment.GetValueOrDefault("Weapon")?.Id is { } weaponId &&
             gameDataService.Equipment.ById(weaponId)?.Arte is { } weaponArte) known.Add(weaponArte);
+
+        // an arte test puts the tested arte on the leader's first key
+        if (fighter.IsLeader && startService.ArteTest is { } test) known.Insert(0, test.ArteId);
 
         known.AddRange(fighter.Stats.Artes);
         known.AddRange(fighter.Stats.ConditionalArtes.Where(x => Learned(fighter, x)).Select(x => x.ArteGuid).OfType<Guid>());
@@ -1337,6 +1351,13 @@ public class BattleRunner(
     // Every projectile it fired disappears with it (a boss's meteor storm can't kill the party during the victory screen)
     private void Fall(BattleFighter fighter)
     {
+        // nobody falls in an arte test: a dummy that would is back to full, so the arte can be tried again and again
+        if (startService.ArteTest is not null)
+        {
+            fighter.Stats.Life = fighter.Stats.MaxLife;
+            return;
+        }
+
         fighter.IsDown = true;
         fighter.Casting = null;
         fighter.Threat = 0;

@@ -11,11 +11,13 @@ using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using MercuryLibrary.Extensions;
 using GameLibrary.Utilities.ComponentModels;
+using GameMaker.UX.ViewModels.Fields;
 
 namespace GameMaker.UX.ViewModels.PropsPage;
 
 /// <summary>
-/// The props catalogue: each prop's picture, its footprint (what blocks movement) and how it sorts with the characters.
+/// The props catalogue: each prop's picture, its footprint (what blocks movement) and how it sorts with the characters,
+/// under a card saying in plain words how it sits on a map, what would look or play wrong, and where it's placed.
 /// </summary>
 public class PropsPageViewModel(
     IGameDataService gameDataService,
@@ -112,6 +114,39 @@ public class PropsPageViewModel(
 
     protected override ObservableCollection<Prop> EntityCollection => gameDataService.Props;
 
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // common kinds of prop, with a footprint sized to the picture
+    public IReadOnlyList<TemplateItem> Templates => field ??=
+    [
+        Template("Tree", "Characters walk behind its leaves and bump into its trunk.", "", flat: false, width: 0.3, height: 0.08, bury: 4),
+        Template("Rock or Bush", "Blocks most of its base. Characters walk behind its top.", "", flat: false, width: 0.75, height: 0.3, bury: 2),
+        Template("Building or Wall", "Blocks its whole bottom, so nobody walks into it.", "", flat: false, width: 1.0, height: 0.45, bury: 0),
+        Template("Flat Decoration", "A rug, a puddle, floor stones: drawn under everyone and walked over.", "", flat: true, width: 0, height: 0, bury: 0)
+    ];
+
     // the image chooser lists every picture in Graphics\Props
     public string PropsFolderPath => Path.Combine(locationService.GraphicsDirectory!, "Props");
 
@@ -120,6 +155,8 @@ public class PropsPageViewModel(
     #region Fields
 
     private Size? _imageSize;
+
+    private Prop? _watched;
 
     #endregion
 
@@ -134,6 +171,10 @@ public class PropsPageViewModel(
 
     protected override async Task OnSelectedIndexChanged(int index)
     {
+        if (_watched is not null) _watched.PropertyChanged -= OnPropChanged;
+        _watched = SelectedEntity;
+        if (_watched is not null) _watched.PropertyChanged += OnPropChanged;
+
         OnPropertyChanged(nameof(ImageName));
         OnPropertyChanged(nameof(BuryDepth));
         OnPropertyChanged(nameof(BuryFeather));
@@ -141,17 +182,30 @@ public class PropsPageViewModel(
         await RefreshImage();
     }
 
+    // maps may have placed or removed it since this page was last shown
+    protected override Task LoadedAction()
+    {
+        RefreshInsights();
+        return Task.CompletedTask;
+    }
+
     private void OnFootprintChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         RefreshPreview();
+        RefreshInsights();
     }
 
-    private void AddBaseFootprint()
+    private void OnPropChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshInsights();
+
+    private void AddBaseFootprint() => AddBaseFootprint(0.3, 0.08);
+
+    // a box across the bottom middle of the picture, this share of its width and height
+    private void AddBaseFootprint(double widthShare, double heightShare)
     {
         if (SelectedEntity is null || _imageSize is not { } size) return;
 
-        var width = Math.Max(8, (int) (size.Width * 0.3));
-        var height = Math.Max(6, (int) (size.Height * 0.08));
+        var width = Math.Max(8, (int) (size.Width * widthShare));
+        var height = Math.Max(6, (int) (size.Height * heightShare));
         SelectedEntity.Footprint.Add(new Area
         {
             OffsetX = (int) ((size.Width - width) / 2),
@@ -164,6 +218,65 @@ public class PropsPageViewModel(
     #endregion
 
     #region Private Methods
+
+    private TemplateItem Template(string name, string description, string glyph, bool flat, double width, double height, int bury) =>
+        new(name, description, glyph, () =>
+        {
+            if (SelectedEntity is not { } prop) return Task.CompletedTask;
+
+            prop.Flat = flat;
+            prop.SortOffset = 0;
+            prop.Footprint.Clear();
+            if (!flat) AddBaseFootprint(width, height);
+            BuryDepth = bury;
+            return Task.CompletedTask;
+        });
+
+    private void RefreshInsights()
+    {
+        if (SelectedEntity is not { } prop)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            UsedBy = string.Empty;
+            return;
+        }
+
+        var parts = new List<string>();
+        if (_imageSize is { } size) parts.Add($"A {size.Width:0} by {size.Height:0} pixel picture.");
+        if (prop.Flat) parts.Add("Flat: it's drawn under every character and walked over.");
+        else
+        {
+            parts.Add(prop.Footprint.Count == 0
+                ? "Nothing on it blocks movement."
+                : $"Characters bump into its footprint ({prop.Footprint.Count} {(prop.Footprint.Count == 1 ? "box" : "boxes")}).");
+            parts.Add(prop.SortOffset switch
+            {
+                0 => "They walk in front of it once their feet are below the bottom of its picture.",
+                < 0 => $"They walk in front of it once their feet are below a line {-prop.SortOffset} px above the bottom of its picture.",
+                _ => $"They walk in front of it once their feet are below a line {prop.SortOffset} px under the bottom of its picture."
+            });
+        }
+
+        if (prop.BuryDepth > 0) parts.Add($"Its bottom {prop.BuryDepth} px are in the ground.");
+        Summary = string.Join(" ", parts);
+
+        var problems = new List<string>();
+        var image = prop.ImageName.IsNullOrEmpty() ? null : Path.Combine(PropsFolderPath, prop.ImageName!);
+        if (image is null) problems.Add("It has no picture, so nothing shows where it's placed. Pick one under Picture.");
+        else if (!File.Exists(image)) problems.Add($"Its picture {prop.ImageName} isn't in the Props folder any more. Pick another under Picture.");
+        if (!prop.Flat && prop.Footprint.Count == 0 && image is not null) problems.Add("Characters walk straight through it. Draw a footprint, or tick Flat if it lies on the ground.");
+        if (string.IsNullOrWhiteSpace(prop.Name)) problems.Add("It has no name, so it can't be told apart in the map editor's prop list. Name it above.");
+        Problems = problems;
+        HasProblems = problems.Count > 0;
+
+        var placed = gameDataService.GameMaps.Select(x => (x.Name, count: x.Props.Count(p => p.PropGuid == prop.Guid))).Where(x => x.count > 0).ToArray();
+        var total = placed.Sum(x => x.count);
+        UsedBy = placed.Length == 0
+            ? "It isn't placed on any map yet."
+            : $"Placed {total} {(total == 1 ? "time" : "times")}: {string.Join(", ", placed.Select(x => $"{x.Name} ({x.count})"))}.";
+    }
 
     private async Task RefreshImage()
     {
@@ -184,6 +297,7 @@ public class PropsPageViewModel(
         }
 
         RefreshPreview();
+        RefreshInsights();
     }
 
     // fits the picture and every footprint box into the preview square

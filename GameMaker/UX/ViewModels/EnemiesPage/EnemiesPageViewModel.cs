@@ -15,7 +15,7 @@ using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Models.ActorsPage;
 using GameMaker.UX.Models.EnemiesPage;
-using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
 using MercuryLibrary.Extensions;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
@@ -23,6 +23,11 @@ using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.EnemiesPage;
 
+/// <summary>
+/// The Enemies page. An enemy is shown as a card saying what it is in plain words (with anything that would stop it
+/// working in a battle, and the troops it's in), over four tabs: Stats (built from <see cref="EnemyFields"/>), Look
+/// (its pictures and hitboxes), Artes and Drops.
+/// </summary>
 public partial class EnemiesPageViewModel(
     IGameDataService gameDataService,
     IJsonService jsonService,
@@ -40,12 +45,64 @@ public partial class EnemiesPageViewModel(
 
     public int HitboxViewGrid => 144;
 
-    public ObservableCollection<EnemyAttributeViewModel> AttributeStats { get; } = [];
+    // the Stats tab: see EnemyFields
+    public FieldGroups<Fighter> Effects { get; } = EnemyFields.Effects(gameDataService);
 
-    public ObservableCollection<ActorElementModel> ElementResistanceStats { get; } = [];
+    public SectionItem[] Sections { get; } =
+    [
+        new("Stats", ""),
+        new("Look", ""),
+        new("Artes", ""),
+        new("Drops", "")
+    ];
 
-    // the states this enemy starts every battle with (a boss's resist state, say)
-    public RecordRows<Fighter, ToggleRow<Fighter>> StartStates { get; } = new(gameDataService.States, x => new ToggleRow<Fighter>(x, f => f.States));
+    public int SectionIndex
+    {
+        get;
+        set
+        {
+            // switching tabs passes through "nothing picked" (-1), which is ignored so a tab always shows
+            if (value < 0) return;
+
+            SetField(ref field, value);
+            OnPropertyChanged(nameof(ShowsStats));
+            OnPropertyChanged(nameof(ShowsLook));
+            OnPropertyChanged(nameof(ShowsArtes));
+            OnPropertyChanged(nameof(ShowsDrops));
+        }
+    }
+
+    public bool ShowsStats => SectionIndex == 0;
+
+    public bool ShowsLook => SectionIndex == 1;
+
+    public bool ShowsArtes => SectionIndex == 2;
+
+    public bool ShowsDrops => SectionIndex == 3;
+
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
     public Item[] AllItems =>
     [
@@ -161,6 +218,8 @@ public partial class EnemiesPageViewModel(
 
     private Rect? _spriteBox;
 
+    private bool _watchingGroups;
+
     private double SpriteWidth => _spriteBox?.Width * HitboxPreviewScale ?? 0.0;
 
     private double SpriteHeight => _spriteBox?.Height * HitboxPreviewScale ?? 0.0;
@@ -181,16 +240,33 @@ public partial class EnemiesPageViewModel(
 
     protected override async Task OnSelectedIndexChanged(int selectedIndex)
     {
-        RefreshStats();
+        if (!_watchingGroups)
+        {
+            Effects.Changed += RefreshInsights;
+            _watchingGroups = true;
+        }
+
+        Effects.Bind(SelectedEntity);
         RefreshArtes();
+        RefreshInsights();
+        RefreshUsedBy();
         SelectedDirection = Direction.None;
         await RefreshAnchor();
         await RefreshCharacter();
     }
 
+    // troops on another page may have started or stopped using this enemy since it was last shown
+    protected override Task LoadedAction()
+    {
+        RefreshInsights();
+        RefreshUsedBy();
+        return Task.CompletedTask;
+    }
+
     private void OnHitboxesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         RefreshHitboxes();
+        RefreshInsights();
     }
 
     private async Task NewArteAction()
@@ -258,6 +334,7 @@ public partial class EnemiesPageViewModel(
 
     private void RefreshArtes()
     {
+        RefreshInsights();
         SelectedEnemyArteIndex = -1;
         EnemyArtes.Clear();
         if (SelectedEntity is null) return;
@@ -307,24 +384,25 @@ public partial class EnemiesPageViewModel(
             SelectedEntity.CharacterDirection);
     }
 
-    private void RefreshStats()
+    private void RefreshInsights()
     {
-        AttributeStats.Clear();
-        ElementResistanceStats.Clear();
-        StartStates.Bind(SelectedEntity);
-
-        if (SelectedEntity is null) return;
-
-
-        foreach (var attribute in GameDataService.Attributes)
+        if (SelectedEntity is not { } enemy)
         {
-            AttributeStats.Add(new EnemyAttributeViewModel(attribute, SelectedEntity));
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            return;
         }
 
-        foreach (var element in GameDataService.Elements)
-        {
-            ElementResistanceStats.Add(new ActorElementModel(element, SelectedEntity));
-        }
+        Summary = EnemyInsights.Describe(enemy, gameDataService);
+        Problems = EnemyInsights.Problems(enemy, gameDataService);
+        HasProblems = Problems.Count > 0;
+    }
+
+    // the troops it's in only change on the Troops page, so they're read when the enemy is picked or the page is shown
+    private void RefreshUsedBy()
+    {
+        UsedBy = SelectedEntity is { } enemy ? EnemyInsights.UsedBy(enemy, gameDataService) : string.Empty;
     }
 
     private void LinkHitboxes(Direction direction)

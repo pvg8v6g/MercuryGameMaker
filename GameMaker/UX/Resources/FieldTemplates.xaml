@@ -6,6 +6,7 @@
                     xmlns:rows="using:GameMaker.UX.ViewModels.Rows"
                     xmlns:engineIcon="using:GameMaker.UX.Components.EngineIcon"
                     xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
+                    xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
                     xmlns:behaviors="using:GameLibrary.Behaviors">
 
   <!-- Editors built from field descriptions (GameMaker.UX.ViewModels.Fields): one template per kind of field, the
@@ -89,6 +90,40 @@
                                  Tooltip="The percent chance of the state going on."
                                  Visibility="{x:Bind IsChecked, Mode=OneWay}"
                                  VerticalAlignment="Center" />
+    </Grid>
+  </DataTemplate>
+
+  <DataTemplate x:Key="FieldAmountRowTemplate"
+                x:DataType="rows:AmountRow">
+    <Grid ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="32" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <engineIcon:EngineIcon Grid.Column="0"
+                             Icon="{x:Bind Icon, Mode=OneWay}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1"
+                 Text="{x:Bind Name, Mode=OneWay}"
+                 VerticalAlignment="Center"
+                 TextWrapping="NoWrap"
+                 TextTrimming="CharacterEllipsis" />
+      <engineTextBox:EngineTextBox Grid.Column="2"
+                                   InputType="Integer"
+                                   BoxMinWidth="72"
+                                   Text="{x:Bind Amount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                   VerticalAlignment="Center" />
+      <engineTextBox:EngineTextBox Grid.Column="3"
+                                   InputType="Integer"
+                                   BoxMinWidth="72"
+                                   PlaceholderText="%"
+                                   Visibility="{x:Bind HasPercent}"
+                                   Text="{x:Bind Percent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                   Tooltip="A percent change, after the flat one: -20 is 20% less. 0 is no change."
+                                   VerticalAlignment="Center" />
     </Grid>
   </DataTemplate>
 
@@ -180,12 +215,52 @@
     </StackPanel>
   </DataTemplate>
 
+  <DataTemplate x:Key="PickerFieldTemplate"
+                x:DataType="fields:PickerField">
+    <enginePicker:EnginePicker Header="{x:Bind Label}"
+                               IsClearable="True"
+                               PlaceholderText="None"
+                               ShowIcons="{x:Bind ShowIcons}"
+                               ItemsSource="{x:Bind Items}"
+                               SelectedValue="{x:Bind Value, Mode=TwoWay}"
+                               HorizontalAlignment="Stretch"
+                               VerticalAlignment="Top"
+                               ToolTipService.ToolTip="{x:Bind Tooltip}" />
+  </DataTemplate>
+
+  <DataTemplate x:Key="AmountListFieldTemplate"
+                x:DataType="fields:AmountListField">
+    <StackPanel Spacing="6">
+      <TextBlock Text="{x:Bind Label}"
+                 FontWeight="SemiBold"
+                 ToolTipService.ToolTip="{x:Bind Tooltip}" />
+      <TextBlock Text="{x:Bind AmountHeader}"
+                 Style="{StaticResource FieldCaptionStyle}" />
+      <TextBlock Text="{x:Bind Picked, Mode=OneWay}"
+                 Style="{StaticResource FieldCaptionStyle}" />
+      <ScrollViewer MaxHeight="320"
+                    Padding="0,4,12,0">
+        <ItemsRepeater ItemsSource="{x:Bind Rows}"
+                       ItemTemplate="{StaticResource FieldAmountRowTemplate}">
+          <ItemsRepeater.Layout>
+            <UniformGridLayout MinItemWidth="320"
+                               MinColumnSpacing="24"
+                               MinRowSpacing="8"
+                               ItemsStretch="Fill" />
+          </ItemsRepeater.Layout>
+        </ItemsRepeater>
+      </ScrollViewer>
+    </StackPanel>
+  </DataTemplate>
+
   <fieldControls:FieldTemplateSelector x:Key="FieldTemplateSelector"
                                        Number="{StaticResource NumberFieldTemplate}"
                                        Toggle="{StaticResource ToggleFieldTemplate}"
                                        Choice="{StaticResource ChoiceFieldTemplate}"
                                        ToggleList="{StaticResource ToggleListFieldTemplate}"
-                                       ChanceList="{StaticResource ChanceListFieldTemplate}" />
+                                       ChanceList="{StaticResource ChanceListFieldTemplate}"
+                                       AmountList="{StaticResource AmountListFieldTemplate}"
+                                       Picker="{StaticResource PickerFieldTemplate}" />
 
   <!-- a group of fields: its icon, title and line, a remove button for an effect, the fields in a grid and the lists
        under them -->
@@ -236,12 +311,16 @@
                                            MaxColumns="4" />
           </ItemsRepeater.Layout>
         </ItemsRepeater>
-        <ItemsRepeater ItemsSource="{x:Bind Lists}"
-                       ItemTemplate="{StaticResource FieldTemplateSelector}">
-          <ItemsRepeater.Layout>
-            <StackLayout Spacing="16" />
-          </ItemsRepeater.Layout>
-        </ItemsRepeater>
+        <!-- a plain stack for the same reason as the effects editor's: the lists' heights depend on their width -->
+        <ItemsControl ItemsSource="{x:Bind Lists}"
+                      ItemTemplateSelector="{StaticResource FieldTemplateSelector}"
+                      IsTabStop="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="16" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
       </StackPanel>
     </Border>
   </DataTemplate>
@@ -275,5 +354,69 @@
         </StackPanel>
       </Grid>
     </Button>
+  </DataTemplate>
+
+  <!-- a template to start a record from (TemplateItem) -->
+  <DataTemplate x:Key="TemplateItemTemplate"
+                x:DataType="fields:TemplateItem">
+    <Button Command="{x:Bind ApplyCommand}"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
+            VerticalContentAlignment="Top"
+            Padding="14,12"
+            behaviors:PointerCursorBehavior.CursorType="Hand">
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <FontIcon Grid.Column="0"
+                  Glyph="{x:Bind Glyph}"
+                  FontSize="20"
+                  VerticalAlignment="Top"
+                  Margin="0,2,0,0" />
+        <StackPanel Grid.Column="1"
+                    Spacing="2">
+          <TextBlock Text="{x:Bind Name}"
+                     FontWeight="SemiBold" />
+          <TextBlock Text="{x:Bind Description}"
+                     Style="{StaticResource FieldCaptionStyle}" />
+        </StackPanel>
+      </Grid>
+    </Button>
+  </DataTemplate>
+
+  <!-- a tab of a record editor (SectionItem), for a horizontal ListView of tabs -->
+  <DataTemplate x:Key="SectionTemplate"
+                x:DataType="fields:SectionItem">
+    <StackPanel Orientation="Horizontal"
+                Spacing="8"
+                Padding="6,2">
+      <FontIcon Glyph="{x:Bind Glyph}"
+                FontSize="16" />
+      <TextBlock Text="{x:Bind Name}"
+                 FontSize="15"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- a line of a record card's problems -->
+  <DataTemplate x:Key="ProblemTemplate"
+                x:DataType="x:String">
+    <Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <FontIcon Glyph="&#xE7BA;"
+                FontSize="14"
+                Foreground="{StaticResource LightYellowBrush}"
+                VerticalAlignment="Top"
+                Margin="0,2,0,0" />
+      <TextBlock Grid.Column="1"
+                 Text="{x:Bind}"
+                 TextWrapping="Wrap" />
+    </Grid>
   </DataTemplate>
 </ResourceDictionary>

@@ -127,7 +127,8 @@ public partial class State : BaseModel
     public List<Guid> ResistStates { get; init; } = [];
 
     // the arte activated on the holder every TickInterval frames, owned by whoever applied the state (so it uses their
-    // Power). It costs nothing and has no cast or cooldown. Give it the Self scope
+    // Power and numbers; the holder only defends). It costs nothing and has no cast or cooldown. It lands on the holder
+    // alone: the arte's scope and hitboxes aren't used for a tick
     public Guid? TickArte
     {
         get;

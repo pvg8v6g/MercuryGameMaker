@@ -72,6 +72,9 @@ public class AnimationsPageViewModel(
     // effects picked since they last played, whose length is read from the effect when it plays
     private readonly HashSet<AnimationEffekseer> _measureLength = [];
 
+    // the animation the card at the top describes, watched so the card follows every edit
+    private Animation? _described;
+
     #endregion
 
     #region Properties
@@ -79,6 +82,30 @@ public class AnimationsPageViewModel(
     public IGameDataService GameDataService => gameDataService;
 
     protected override ObservableCollection<Animation> EntityCollection => gameDataService.Animations;
+
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
 
     public FileSelection[] AnimationImageFiles
     {
@@ -417,6 +444,7 @@ public class AnimationsPageViewModel(
         UpdateAnchor();
         RefreshBackdropFiles();
         await LoadBackdrop();
+        RefreshInsights();
     }
 
     protected override async Task OnSelectedIndexChanged(int index)
@@ -427,16 +455,61 @@ public class AnimationsPageViewModel(
         RefreshFrameTint();
         RefreshFrameDistortions();
         RefreshFrameSound();
+        Describe(SelectedEntity);
         await RebuildSprites();
     }
 
     #endregion
+
+    // watches what the card describes: a cell, tint, sound or effect added or taken away, a new name
+    private void Describe(Animation? animation)
+    {
+        if (_described is not null)
+        {
+            _described.PropertyChanged -= OnDescribedChanged;
+            foreach (var parts in Parts(_described)) parts.CollectionChanged -= OnDescribedChanged;
+        }
+
+        _described = animation;
+        if (_described is not null)
+        {
+            _described.PropertyChanged += OnDescribedChanged;
+            foreach (var parts in Parts(_described)) parts.CollectionChanged += OnDescribedChanged;
+        }
+
+        RefreshInsights();
+    }
+
+    private static System.Collections.Specialized.INotifyCollectionChanged[] Parts(Animation animation) =>
+        [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Effekseers, animation.Sounds];
+
+    private void OnDescribedChanged(object? sender, EventArgs e) => RefreshInsights();
+
+    private void RefreshInsights()
+    {
+        if (SelectedEntity is not { } animation)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            UsedBy = string.Empty;
+            return;
+        }
+
+        Summary = AnimationInsights.Describe(animation);
+        Problems = AnimationInsights.Problems(animation, AnimationImageFiles.Select(x => x.FileName).ToArray(), EffekseerFiles, SfxFiles);
+        HasProblems = Problems.Count > 0;
+        UsedBy = AnimationInsights.UsedBy(animation, gameDataService);
+    }
 
     private void RefreshFrameSound()
     {
         OnPropertyChanged(nameof(PlaysSound));
         OnPropertyChanged(nameof(FrameSound));
         OnPropertyChanged(nameof(FrameSoundName));
+
+        // a frame's sound file may have just been picked
+        RefreshInsights();
     }
 
     private void RefreshFrameTint()

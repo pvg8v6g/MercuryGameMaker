@@ -5,15 +5,56 @@ using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameMaker.UX.Components.GridArea;
-using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.ViewModels.Fields;
 
 namespace GameMaker.UX.ViewModels.ItemsPage;
 
+/// <summary>
+/// The Items page (consumables). An item is shown as a card saying what it does in plain words (with anything that
+/// would stop it working, and who drops it), over its Item group and the effects it's built from, added and removed
+/// like blocks, then where it lands and what plays. The groups are built from <see cref="ItemFields"/>; a new item
+/// offers templates to start from.
+/// </summary>
 public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BaseViewModel<Consumable>(jsonService)
 {
     #region Properties
 
     public IGameDataService GameDataService => gameDataService;
+
+    public FieldGroups<Consumable> Effects { get; } = ItemFields.Effects(gameDataService);
+
+    public TemplateItem[] Templates => field ??= [.. ItemTemplates.All.Select(x => new TemplateItem(x.Name, x.Description, x.Glyph, () => ApplyTemplate(x)))];
+
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    // a new item, or one that does nothing yet, shows the templates in its effects
+    public bool ShowsTemplateGallery
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
 
     private int HitboxViewGrid => 144;
 
@@ -41,13 +82,6 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
         private set => SetField(ref field, value);
     }
 
-    public ObservableCollection<ConsumableAttributeViewModel> AttributeChanges { get; } = [];
-
-    // made once and pointed at the picked consumable, see RecordRows
-    public RecordRows<Consumable, ChanceRow<Consumable>> AddStates { get; } = new(gameDataService.States, x => new ChanceRow<Consumable>(x, c => c.AddStates, c => c.StateChances));
-
-    public RecordRows<Consumable, ToggleRow<Consumable>> RemoveStates { get; } = new(gameDataService.States, x => new ToggleRow<Consumable>(x, c => c.RemoveStates));
-
     protected override ObservableCollection<Consumable> EntityCollection => gameDataService.Consumables;
 
     #endregion
@@ -56,7 +90,37 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
 
     protected override Task OnSelectedIndexChanged(int index)
     {
-        RefreshStats();
+        if (!_watchingGroups)
+        {
+            Effects.Changed += RefreshInsights;
+            _watchingGroups = true;
+        }
+
+        Effects.Bind(SelectedEntity);
+        LinkHitboxes();
+        RefreshInsights();
+        RefreshUsedBy();
+        return Task.CompletedTask;
+    }
+
+    // other pages may have started or stopped dropping this item since it was last shown
+    protected override Task LoadedAction()
+    {
+        RefreshInsights();
+        RefreshUsedBy();
+        return Task.CompletedTask;
+    }
+
+    // sets the picked item up as the template's kind. Its name, icon, description and animations stay
+    private Task ApplyTemplate(ItemTemplate template)
+    {
+        if (SelectedEntity is not { } item) return Task.CompletedTask;
+
+        Effects.ResetAll(item);
+        ItemTemplates.ClearBasics(item);
+        template.Apply(item, gameDataService.States);
+        foreach (var key in template.Opens) Effects.Open(item, key);
+        Effects.Refresh();
         LinkHitboxes();
         return Task.CompletedTask;
     }
@@ -64,29 +128,34 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
     private void OnHitboxesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         RefreshHitboxes();
+        RefreshInsights();
     }
 
     #endregion
 
     #region Private methods
 
-    private void RefreshStats()
+    private void RefreshInsights()
     {
-        AttributeChanges.Clear();
-        AddStates.Bind(SelectedEntity);
-        RemoveStates.Bind(SelectedEntity);
-
-        if (SelectedEntity is null) return;
-
-        AttributeChanges.Add(new ConsumableAttributeViewModel(gameDataService.GameSettings.LifeName, gameDataService.GameSettings.LifeIcon, gameDataService.LifeAttributeGuid, SelectedEntity));
-        AttributeChanges.Add(new ConsumableAttributeViewModel(gameDataService.GameSettings.ManaName, gameDataService.GameSettings.ManaIcon, gameDataService.ManaAttributeGuid, SelectedEntity));
-
-        foreach (var attribute in gameDataService.Attributes)
+        if (SelectedEntity is not { } item)
         {
-            AttributeChanges.Add(new ConsumableAttributeViewModel(attribute.Name, attribute.Icon, attribute.Guid, SelectedEntity));
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            ShowsTemplateGallery = false;
+            return;
         }
 
-        OnPropertyChanged(nameof(AttributeChanges));
+        Summary = ItemInsights.Describe(item, gameDataService);
+        Problems = ItemInsights.Problems(item, gameDataService);
+        HasProblems = Problems.Count > 0;
+        ShowsTemplateGallery = Effects.IsBare && item.Hitboxes.Count == 0;
+    }
+
+    // who drops it only changes on other pages, so it's read when the item is picked or the page is shown
+    private void RefreshUsedBy()
+    {
+        UsedBy = SelectedEntity is { } item ? ItemInsights.UsedBy(item, gameDataService) : string.Empty;
     }
 
 
@@ -190,6 +259,7 @@ public class ItemsPageViewModel(IGameDataService gameDataService, IJsonService j
     #region Fields
 
     private ObservableCollection<Area>? _trackedHitboxes;
+    private bool _watchingGroups;
 
     #endregion
 }

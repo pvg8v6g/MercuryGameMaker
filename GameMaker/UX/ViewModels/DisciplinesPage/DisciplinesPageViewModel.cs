@@ -14,6 +14,10 @@ using SkiaSharp;
 
 namespace GameMaker.UX.ViewModels.DisciplinesPage;
 
+/// <summary>
+/// The Disciplines page. A discipline is shown as a card saying how its stats grow in plain words (with the stats that
+/// don't, and who uses it), over the growth it gives each stat, with a small chart of each.
+/// </summary>
 public class DisciplinesPageViewModel(IGameDataService gameDataService, IJsonService jsonService)
     : BaseViewModel<Discipline>(jsonService)
 {
@@ -28,6 +32,30 @@ public class DisciplinesPageViewModel(IGameDataService gameDataService, IJsonSer
 
     public ObservableCollection<AttributeGrowthSetting> AttributeSettings { get; } = [];
 
+    public string Summary
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
+    public IReadOnlyList<string> Problems
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool HasProblems
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    public string UsedBy
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
     #endregion
 
     #region Overrides
@@ -36,6 +64,7 @@ public class DisciplinesPageViewModel(IGameDataService gameDataService, IJsonSer
     {
         await base.OnSelectedIndexChanged(index);
         UpdateAttributeGrowths();
+        RefreshInsights();
     }
 
     #endregion
@@ -52,6 +81,8 @@ public class DisciplinesPageViewModel(IGameDataService gameDataService, IJsonSer
         {
             UpdateAttributeGrowths();
         }
+
+        RefreshInsights();
     }
 
     #endregion
@@ -200,6 +231,24 @@ public class DisciplinesPageViewModel(IGameDataService gameDataService, IJsonSer
         }
 
         UpdateSettingChart(setting);
+        RefreshInsights();
+    }
+
+    private void RefreshInsights()
+    {
+        if (SelectedEntity is not { } discipline)
+        {
+            Summary = string.Empty;
+            Problems = [];
+            HasProblems = false;
+            UsedBy = string.Empty;
+            return;
+        }
+
+        Summary = DisciplineInsights.Describe(discipline, GameDataService);
+        Problems = DisciplineInsights.Problems(discipline, GameDataService);
+        HasProblems = Problems.Count > 0;
+        UsedBy = DisciplineInsights.UsedBy(discipline, GameDataService);
     }
 
     #endregion

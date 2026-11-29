@@ -7,19 +7,19 @@
       xmlns:elementsPage="using:GameMaker.UX.ViewModels.ElementsPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
-      xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
-      xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:fields="using:GameMaker.UX.Components.Fields"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance elementsPage:ElementsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
-  <Grid ColumnSpacing="10" Padding="5">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <!-- An element is a card saying which artes deal it and who is weak to it, over every actor's and enemy's rate for
+       it, edited here instead of fighter by fighter -->
+  <Grid ColumnSpacing="16"
+        Padding="5">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
-      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
+
     <engineListView:EngineListView ItemsSource="{x:Bind ViewModel.GameDataService.Elements}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
                                    NewCommand="{x:Bind ViewModel.NewEntityCommand}"
@@ -28,29 +28,92 @@
                                    PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
                                    DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
-    <enginePanel:EnginePanel Grid.Column="1"
-                             Title="Element Details"
-                             Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
-      <StackPanel Orientation="Vertical" Spacing="40">
-        <StackPanel Orientation="Horizontal" Spacing="40">
-          <TextBox Header="Name"
-                   Text="{x:Bind ViewModel.SelectedEntity.Name,
-                 Mode=TwoWay,
-                 FallbackValue='',
-                 UpdateSourceTrigger=PropertyChanged}"
-                   VerticalAlignment="Bottom" />
 
-          <StackPanel VerticalAlignment="Bottom">
-            <TextBlock HorizontalAlignment="Center">Icon</TextBlock>
-            <iconView:IconView Icon="{x:Bind ViewModel.SelectedEntity.Icon, Mode=TwoWay}" HorizontalAlignment="Center" />
+    <!-- nothing picked -->
+    <StackPanel Grid.Column="1"
+                Spacing="8"
+                MaxWidth="520"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+      <FontIcon Glyph="&#xE945;"
+                FontSize="40"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      <TextBlock Text="Pick an element on the left, or make a new one."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 HorizontalAlignment="Center"
+                 FontSize="16" />
+      <TextBlock Text="Elements are kinds of damage, like Fire or Ice. An arte can deal several, and every fighter has a rate for each one that makes it weak to it, resist it, or even be healed by it."
+                 Style="{StaticResource FieldCaptionStyle}"
+                 TextAlignment="Center" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0"
+                  Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <StackPanel Spacing="12"
+                  Padding="0,0,0,24">
+        <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
+                           NamePlaceholder="Element name"
+                           Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                           Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                           HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                           UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}">
+          <TextBlock Text="A kind of damage an arte can deal. Each fighter takes it at its own rate, set below."
+                     Style="{StaticResource FieldCaptionStyle}" />
+        </fields:RecordCard>
+
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Rates"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="How much of it each fighter takes. 100% is normal damage, more makes it weak to it, less resists it, 0% is immune, and below 0% heals it instead. Equipment and states change these rates during play."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Rates, Mode=OneWay}">
+              <ItemsRepeater.Layout>
+                <UniformGridLayout MinItemWidth="340"
+                                   MinColumnSpacing="16"
+                                   MinRowSpacing="8"
+                                   ItemsStretch="Fill" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="elementsPage:ElementRateRow">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="90" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{x:Bind Name}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{x:Bind Kind}"
+                                 Style="{StaticResource FieldCaptionStyle}"
+                                 FontSize="12" />
+                    </StackPanel>
+                    <NumberBox Grid.Column="1"
+                               Width="130"
+                               Value="{x:Bind Rate, Mode=TwoWay}"
+                               SmallChange="10"
+                               LargeChange="50"
+                               Minimum="-500"
+                               Maximum="1000"
+                               SpinButtonPlacementMode="Inline" />
+                    <TextBlock Grid.Column="2"
+                               VerticalAlignment="Center"
+                               Text="{x:Bind Meaning, Mode=OneWay}"
+                               Style="{StaticResource FieldCaptionStyle}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
           </StackPanel>
-        </StackPanel>
-
-        <CheckBox IsChecked="{x:Bind ViewModel.SelectedEntity.IsMagicBased, Mode=TwoWay, FallbackValue=False}"
-                  behaviors:PointerCursorBehavior.CursorType="Hand">
-          Is Magic Based?
-        </CheckBox>
+        </Border>
       </StackPanel>
-    </enginePanel:EnginePanel>
+    </ScrollViewer>
   </Grid>
 </Page>
