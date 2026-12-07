@@ -1,0 +1,67 @@
+<UserControl x:Class="GameEngine.UX.Views.TalkMenu.TalkMenuView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:interface="using:GameEngine.Interface"
+             mc:Ignorable="d"
+             IsHitTestVisible="False">
+
+  <!-- the talk menu: the party in a panel on the left, the picked one outlined in gold, a marker on anyone with something new -->
+  <Grid Visibility="{x:Bind Menu.IsOpen, Mode=OneWay, FallbackValue=Collapsed}" Background="#80000000">
+    <Border Style="{StaticResource InterfacePanelStyle}"
+            Width="320"
+            Padding="16,18"
+            Margin="48,0,0,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Talk"
+                   FontSize="26"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource InterfaceHighlightEdgeBrush}"
+                   HorizontalAlignment="Center" />
+
+        <ItemsControl ItemsSource="{x:Bind Menu.Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="interface:TalkMenuRow">
+              <Border Padding="14,8"
+                      CornerRadius="4"
+                      BorderThickness="2"
+                      Background="{x:Bind Fill, Mode=OneWay}"
+                      BorderBrush="{x:Bind Edge, Mode=OneWay}">
+                <Grid ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{x:Bind Name}"
+                             Style="{StaticResource InterfaceNameStyle}"
+                             FontSize="18"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="New"
+                             Style="{StaticResource InterfaceSmallTextStyle}"
+                             FontSize="14"
+                             FontWeight="SemiBold"
+                             Foreground="{StaticResource InterfaceHighlightEdgeBrush}"
+                             VerticalAlignment="Center"
+                             Visibility="{x:Bind HasNew}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="Enter to talk   ·   Escape to go back"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

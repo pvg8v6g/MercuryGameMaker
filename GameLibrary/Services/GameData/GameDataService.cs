@@ -100,6 +100,10 @@ public partial class GameDataService : PropertyChangedUpdater, IGameDataService
 
     public GameStart GameStart { get; set; } = new();
 
+    public Models.Relationships.RelationshipSettings Relationships { get; set; } = new();
+
+    public Models.Skits.SkitSettings Skits { get; set; } = new();
+
     public GameSettings GameSettings
     {
         get;
@@ -138,6 +142,11 @@ public partial class GameDataService : PropertyChangedUpdater, IGameDataService
     public ObservableCollection<Prop> Props { get; } = [];
 
     public ObservableCollection<FillSet> FillSets { get; } = [];
+
+    // entities saved to make again on any map (a door, a chest), on top of the built-in ones
+    public ObservableCollection<Models.Entity> CommonEntities { get; } = [];
+
+    public ObservableCollection<Models.Conversations.Conversation> Conversations { get; } = [];
 
     public ObservableCollection<Attribute> Attributes { get; } = [];
 

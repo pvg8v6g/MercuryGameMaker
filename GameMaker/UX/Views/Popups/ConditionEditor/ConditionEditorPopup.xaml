@@ -40,8 +40,83 @@
       <StackPanel x:Name="VariablePanel" x:Load="{x:Bind ViewModel.IsVariable}" Spacing="10">
         <TextBox Header="Variable Name"
                  Text="{x:Bind ViewModel.AsVariable.VariableName, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
-        <TextBox Header="Equals Value"
+        <ComboBox Header="Comparison" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                  SelectedItem="{x:Bind ViewModel.AsVariable.Comparison, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Numbers are compared as numbers (5 is less than 12), anything else as text, ignoring capitals." />
+        <TextBox Header="Value"
                  Text="{x:Bind ViewModel.AsVariable.Value, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+
+      <!-- Influence -->
+      <StackPanel x:Name="InfluencePanel" x:Load="{x:Bind ViewModel.IsInfluence}" Spacing="10">
+        <TextBlock Text="No character has influence yet. Give one influence on the Relationships page (Settings)."
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                   Visibility="{x:Bind ViewModel.HasNoInfluenceActors}" />
+        <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                  SelectedValue="{x:Bind ViewModel.InfluenceActorId, Mode=TwoWay, FallbackValue={x:Null}}"
+                  SelectedValuePath="Guid">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="fighter:Fighter">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ComboBox Header="Comparison" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                  SelectedItem="{x:Bind ViewModel.AsInfluence.Comparison, Mode=TwoWay}" />
+        <engineTextBox:EngineTextBox Header="Value" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsInfluence.Value, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+
+      <!-- Influence Tier -->
+      <StackPanel x:Name="TierPanel" x:Load="{x:Bind ViewModel.IsTier}" Spacing="10">
+        <TextBlock Text="No character has influence yet. Give one influence on the Relationships page (Settings)."
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                   Visibility="{x:Bind ViewModel.HasNoInfluenceActors}" />
+        <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                  SelectedValue="{x:Bind ViewModel.InfluenceActorId, Mode=TwoWay, FallbackValue={x:Null}}"
+                  SelectedValuePath="Guid">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="fighter:Fighter">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ComboBox Header="Comparison" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                  SelectedItem="{x:Bind ViewModel.AsTier.Comparison, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Greater Than Or Equals means at that tier or above." />
+        <ComboBox Header="Tier" PlaceholderText="Pick a character first" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.TierNames, Mode=OneWay}"
+                  SelectedIndex="{x:Bind ViewModel.TierIndex, Mode=TwoWay}" />
+      </StackPanel>
+
+      <!-- Conversation Seen -->
+      <StackPanel x:Name="SeenPanel" x:Load="{x:Bind ViewModel.IsSeen}" Spacing="10">
+        <ComboBox Header="Conversation" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.Conversations}"
+                  SelectedValuePath="Key"
+                  SelectedValue="{x:Bind ViewModel.AsSeen.Key, Mode=TwoWay, FallbackValue={x:Null}}" />
+        <CheckBox Content="Seen (untick for &quot;not seen yet&quot;)"
+                  IsChecked="{x:Bind ViewModel.AsSeen.Seen, Mode=TwoWay, FallbackValue=True}"
+                  ToolTipService.ToolTip="A conversation counts as seen once it has played to its end." />
+      </StackPanel>
+
+      <!-- Location Tag -->
+      <StackPanel x:Name="LocationPanel" x:Load="{x:Bind ViewModel.IsLocation}" Spacing="10">
+        <TextBox Header="Tag"
+                 PlaceholderText="camp"
+                 Text="{x:Bind ViewModel.AsLocation.Tag, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
+        <CheckBox Content="Is here (untick for &quot;not here&quot;)"
+                  IsChecked="{x:Bind ViewModel.AsLocation.Is, Mode=TwoWay, FallbackValue=True}" />
+        <TextBlock Text="A tag is here when the map has it (Map Settings), an area the player stands in has it, or a Location Tag action turned it on."
+                   TextWrapping="Wrap"
+                   Opacity="0.7" />
       </StackPanel>
 
       <!-- Item -->

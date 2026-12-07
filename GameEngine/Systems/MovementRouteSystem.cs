@@ -92,7 +92,7 @@ public class MovementRouteSystem(
 
             var movement = route.Route[state.Index];
             var target = Target(entity, movement);
-            var result = target?.GetModule<PositionModule>() is { } targetPosition ? Run(target, targetPosition, state, movement) : StepResult.Done;
+            var result = target?.GetModule<PositionModule>() is { } targetPosition ? Run(target, targetPosition, state, movement, entity) : StepResult.Done;
 
             if (result == StepResult.Busy) return;
             if (result == StepResult.End)
@@ -113,7 +113,8 @@ public class MovementRouteSystem(
 
     #region Steps
 
-    private StepResult Run(MapEntity entity, PositionModule position, RouteState state, Movement movement)
+    // entity is who the step moves, owner is the entity whose route it is
+    private StepResult Run(MapEntity entity, PositionModule position, RouteState state, Movement movement, MapEntity owner)
     {
         switch (movement)
         {
@@ -139,11 +140,19 @@ public class MovementRouteSystem(
                 return Result(pathWalker.Walk(entity, position, state.Walk, Opposite(position.Direction), backward.Steps * StepPixels, true));
 
             // someone that can't be got to keeps being tried, running away is done once it can't get any farther
+            case MoveTowardMovement { TargetType: MovementTarget.ThisEntity }:
+                return LineUp(entity, position, state, owner);
+
+            case MoveTowardMovement { TargetType: MovementTarget.Location } spot:
+                var origin = spot.FromSelf && owner.GetModule<PositionModule>() is { } ownerPosition ? new Point(ownerPosition.X, ownerPosition.Y) : new Point(0, 0);
+                var scale = gameDataService.ScaleFactor;
+                return ToSpot(entity, position, state, new Point(origin.X + (spot.TargetX * scale), origin.Y + (spot.TargetY * scale)));
+
             case MoveTowardMovement toward:
                 return TowardGoal(entity, toward) is { } towardGoal ? Result(pathWalker.Follow(entity, position, state.Walk, towardGoal)) : StepResult.Done;
 
             case MoveAwayMovement away:
-                if (AwayGoal(away) is not { } awayGoal) return StepResult.Done;
+                if (AwayGoal(away, owner) is not { } awayGoal) return StepResult.Done;
                 var fled = pathWalker.Follow(entity, position, state.Walk, awayGoal);
                 return fled == WalkResult.Stuck ? StepResult.Done : Result(fled);
 
@@ -199,9 +208,17 @@ public class MovementRouteSystem(
                 if (entity.GetModule<MovementModule>() is { } steppingModule) steppingModule.AutoStepping = !stepping.Disabled;
                 return StepResult.Done;
 
+            // the fade holds the route until it's done, so a transfer after it doesn't cut it short
             case OpacityMovement opacity:
-                FadeTo(entity, opacity.Opacity, opacity.TranslateTime);
-                return StepResult.Done;
+                var appearance = entity.State<AppearanceState>();
+                if (!state.StepStarted)
+                {
+                    state.StepStarted = true;
+                    FadeTo(entity, opacity.Opacity, opacity.TranslateTime);
+                    if (opacity.TranslateTime <= 0) appearance.Opacity = appearance.TargetOpacity;
+                }
+
+                return appearance.Opacity == appearance.TargetOpacity ? StepResult.Done : StepResult.Busy;
 
             case BlendModeMovement blend:
                 entity.State<AppearanceState>().BlendMode = blend.BlendMode;
@@ -322,10 +339,89 @@ public class MovementRouteSystem(
 
     #region Goals
 
-    // next to the player or an entity (by its id on the map), or feet on a tile of the map
+    // a spot in map pixels: the top left of its feet (its first hitbox, the tile under its picture when it has none)
+    // lands exactly there. A path gets it within a nav cell, then it walks the last few pixels straight, across
+    // first and then up or down. The spot is in scaled map pixels
+    private StepResult ToSpot(MapEntity entity, PositionModule position, RouteState state, Point spot)
+    {
+        var walk = state.Walk;
+        if (!state.StepStarted)
+        {
+            state.StepStarted = true;
+            state.UpDownFirst = false;
+            state.OrderSwaps = 0;
+        }
+
+        // a leg under way (a path cell or a straight walk) finishes first; a blocked one tries the other order
+        if (walk.Started)
+        {
+            var leg = pathWalker.Walk(entity, position, walk, walk.Way, 0);
+            if (leg == WalkResult.Blocked) return SwapOrder(state);
+            if (leg != WalkResult.Done) return Result(leg);
+        }
+
+        var boxes = HitboxesOf(entity);
+        var feet = boxes is [var first, ..] ? new Point(first.X, first.Y) : FeetTile(entity, position);
+        var dx = spot.X - feet.X;
+        var dy = spot.Y - feet.Y;
+        if (Math.Abs(dx) < 0.5 && Math.Abs(dy) < 0.5) return StepResult.Done;
+
+        var near = navigationService.CellPixels;
+        if ((Math.Abs(dx) > near || Math.Abs(dy) > near) && boxes is [var box, ..])
+        {
+            var goal = new CenterGoal(box.X + (box.Width / 2.0) + dx, box.Y + (box.Height / 2.0) + dy, near);
+            var followed = pathWalker.Follow(entity, position, walk, goal);
+            if (followed != WalkResult.Stuck) return followed == WalkResult.Done ? StepResult.Busy : Result(followed);
+
+            // the path search can't get it closer (a gap only just its width): it walks straight there instead
+            walk.Reset();
+        }
+
+        var across = state.UpDownFirst ? Math.Abs(dy) < 0.5 : Math.Abs(dx) >= 0.5;
+        var way = across ? (dx > 0 ? Direction.Right : Direction.Left) : (dy > 0 ? Direction.Down : Direction.Up);
+        var straight = pathWalker.Walk(entity, position, walk, way, Math.Abs(across ? dx : dy));
+        return straight == WalkResult.Blocked ? SwapOrder(state) : StepResult.Busy;
+    }
+
+    // Move Toward This Entity: the walker's feet go just outside the owner's first hitbox on the side it came from (the
+    // way it faced when the step started), lined up with it, and it faces the owner. A step forward then takes it in,
+    // whichever way the door or stairs are entered
+    private StepResult LineUp(MapEntity entity, PositionModule position, RouteState state, MapEntity owner)
+    {
+        if (owner == entity || HitboxesOf(entity) is not [var feet, ..] || HitboxesOf(owner) is not [var box, ..]) return StepResult.Done;
+
+        if (!state.StepStarted) state.Way = (Direction) (Math.Max(0, (int) position.Direction) % 4);
+
+        var way = state.Way;
+        var middleX = box.X + ((box.Width - feet.Width) / 2.0);
+        var middleY = box.Y + ((box.Height - feet.Height) / 2.0);
+        var spot = way switch
+        {
+            Direction.Down => new Point(middleX, box.Y - feet.Height),
+            Direction.Left => new Point(box.X + box.Width, middleY),
+            Direction.Right => new Point(box.X - feet.Width, middleY),
+            _ => new Point(middleX, box.Y + box.Height)
+        };
+
+        var result = ToSpot(entity, position, state, spot);
+        if (result == StepResult.Done) position.Direction = (Direction) (((int) position.Direction / 4 * 4) + (int) way);
+        return result;
+    }
+
+    // blocked walking the last pixels: try them the other way round (up/down first or across first), and only after a
+    // few swaps that both fail is the step blocked
+    private static StepResult SwapOrder(RouteState state)
+    {
+        state.Walk.Reset();
+        if (++state.OrderSwaps > 4) return StepResult.Blocked;
+
+        state.UpDownFirst = !state.UpDownFirst;
+        return StepResult.Busy;
+    }
+
+    // next to the player or an entity (by its id on the map)
     private NavGoal? TowardGoal(MapEntity walker, MoveTowardMovement toward)
     {
-        if (toward.TargetType == MovementTarget.Location) return new SpotGoal(toward.TargetX * Tile, toward.TargetY * Tile, Tile, Tile);
         if (Other(toward.TargetType == MovementTarget.Player, toward.TargetEntityId) is not { } other || other == walker) return null;
 
         var boxes = HitboxesOf(other);
@@ -333,12 +429,13 @@ public class MovementRouteSystem(
         return new NextToGoal(boxes, HitboxSystem.Level(position), navigationService.CellPixels);
     }
 
-    // a distance in tiles from the player, an entity or the middle of a tile
-    private NavGoal? AwayGoal(MoveAwayMovement away)
+    // a distance in tiles from the player, an entity, the route's own entity or a pixel of the map
+    private NavGoal? AwayGoal(MoveAwayMovement away, MapEntity owner)
     {
         var distance = Math.Max(1, away.Distance) * Tile;
-        if (away.TargetType == MovementTarget.Location) return new AwayGoal((away.TargetX + 0.5) * Tile, (away.TargetY + 0.5) * Tile, distance);
-        if (Other(away.TargetType == MovementTarget.Player, away.TargetEntityId) is not { } other) return null;
+        if (away.TargetType == MovementTarget.Location) return new AwayGoal(away.TargetX * gameDataService.ScaleFactor, away.TargetY * gameDataService.ScaleFactor, distance);
+        var other = away.TargetType == MovementTarget.ThisEntity ? owner : Other(away.TargetType == MovementTarget.Player, away.TargetEntityId);
+        if (other is null) return null;
 
         var boxes = HitboxesOf(other);
         if (boxes.Length == 0) return null;

@@ -1,0 +1,80 @@
+<UserControl x:Class="GameEngine.UX.Views.TalkCheck.TalkCheckView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:interface="using:GameEngine.Interface"
+             mc:Ignorable="d"
+             IsHitTestVisible="False">
+
+  <!-- Talk Check (test play only): one character's talks with their state and why, the one that plays next outlined in gold -->
+  <Grid Visibility="{x:Bind Check.IsOpen, Mode=OneWay, FallbackValue=Collapsed}" Background="#B0000000">
+    <Border Style="{StaticResource InterfacePanelStyle}"
+            Width="1000"
+            Padding="20,18"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Talk Check"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   FontSize="14"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{x:Bind Check.ActorText, Mode=OneWay}"
+                   FontSize="24"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource InterfaceHighlightEdgeBrush}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{x:Bind Check.StatusText, Mode=OneWay}"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   FontSize="14"
+                   TextWrapping="Wrap"
+                   HorizontalAlignment="Center" />
+
+        <ItemsControl ItemsSource="{x:Bind Check.Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="interface:TalkCheckRow">
+              <Border Padding="12,6"
+                      CornerRadius="4"
+                      BorderThickness="2"
+                      BorderBrush="{x:Bind Edge}">
+                <StackPanel Spacing="2">
+                  <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind Title}"
+                               Style="{StaticResource InterfaceNameStyle}"
+                               FontSize="16"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1"
+                               Text="{x:Bind State}"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{x:Bind StateBrush}" />
+                  </Grid>
+                  <TextBlock Text="{x:Bind Reason}"
+                             Style="{StaticResource InterfaceSmallTextStyle}"
+                             FontSize="14"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="{x:Bind Check.ScrollText, Mode=OneWay}"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="Left and Right to change character   ·   Escape or F2 to close"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

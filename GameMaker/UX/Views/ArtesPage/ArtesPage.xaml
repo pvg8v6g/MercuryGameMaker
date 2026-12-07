@@ -247,22 +247,31 @@
                 <StackPanel Spacing="2">
                   <TextBlock Text="Animations"
                              Style="{StaticResource ArteHeaderStyle}" />
-                  <TextBlock Text="What plays on the user when it's used, and on each fighter it lands on."
+                  <TextBlock Text="What plays on the user while it casts, on the user when it goes off, and on each fighter it lands on."
                              Style="{StaticResource FieldCaptionStyle}" />
                 </StackPanel>
                 <Grid ColumnSpacing="10">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <enginePicker:EnginePicker Grid.Column="0"
-                                             Header="On the User"
+                                             Header="While Casting"
+                                             IsClearable="True"
+                                             PlaceholderText="Its element's, or the generic one"
+                                             ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                             SelectedValue="{x:Bind ViewModel.SelectedEntity.CastAnimation, Mode=TwoWay, FallbackValue={x:Null}}"
+                                             HorizontalAlignment="Stretch"
+                                             ToolTipService.ToolTip="Loops on the user for as long as the cast lasts. Empty plays its first element's cast animation (Elements page), or the generic one (Terms page) if none has one. Only an arte with a cast time is cast." />
+                  <enginePicker:EnginePicker Grid.Column="1"
+                                             Header="When It Goes Off"
                                              IsClearable="True"
                                              PlaceholderText="None"
                                              ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
                                              SelectedValue="{x:Bind ViewModel.SelectedEntity.CasterAnimation, Mode=TwoWay, FallbackValue={x:Null}}"
                                              HorizontalAlignment="Stretch" />
-                  <enginePicker:EnginePicker Grid.Column="1"
+                  <enginePicker:EnginePicker Grid.Column="2"
                                              Header="On Each Target"
                                              IsClearable="True"
                                              PlaceholderText="None"

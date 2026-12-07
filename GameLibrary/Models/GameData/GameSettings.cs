@@ -71,6 +71,15 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value);
     }
 
+    // the animation (Animations page) every fighter plays over and over while it casts an arte, stopping when the cast
+    // ends or is broken: the generic one, for an arte with no element that has its own (an element's CastAnimation) and
+    // no cast animation of its own (Arte.CastAnimation). None plays nothing
+    public Guid? CastAnimation
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     // the animation (Animations page) played in the middle of the screen once a won battle's pickup time is over, a banner
     // such as VICTORY. The victory screen opens the moment it finishes. None plays nothing
     public Guid? VictoryAnimation
@@ -101,6 +110,36 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value);
     }
 
+    // how the screen goes when a battle starts, unless the troop has its own
+    public BattleTransition BattleTransition
+    {
+        get;
+        set => SetField(ref field, value);
+    } = BattleTransition.Shatter;
+
+    // how many updates the battle transition takes (60 is a second)
+    public int BattleTransitionLength
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 10, 300));
+    } = 60;
+
+    // each transition's sounds (and pause on its second beat), at most one entry a transition. One with no entry is silent
+    public List<BattleTransitionSounds> TransitionSounds
+    {
+        get;
+        set => SetField(ref field, value ?? []);
+    } = [];
+
+    public BattleTransitionSounds? SoundsOf(BattleTransition transition) => TransitionSounds.FirstOrDefault(x => x.Transition == transition);
+
+    // the transition turns red when the party is caught from behind
+    public bool AmbushTint
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     // the icons shown for Life and Mana, which aren't attributes with icons of their own (set on the Terms page)
     public GameIcon LifeIcon
     {
@@ -121,6 +160,20 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value ?? GameIcon.None);
     } = GameIcon.None;
 
+    // the game's name on the title screen; empty uses the game folder's name
+    public string GameTitle
+    {
+        get;
+        set => SetField(ref field, value ?? string.Empty);
+    } = string.Empty;
+
+    // how many save slots the player has, at least 1
+    public int SaveSlots
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 1, 99));
+    } = 3;
+
     // what the game calls Life, Mana and money, so a game can say HP, MP or Magic, and Gold or Crowns
     public string LifeName
     {
@@ -139,6 +192,50 @@ public partial class GameSettings : PropertyChangedUpdater
         get;
         set => SetField(ref field, string.IsNullOrWhiteSpace(value) ? "Money" : value);
     } = "Money";
+
+    // dialogue: the letters typed a second, 0 shows every box at once
+    public int TextSpeed
+    {
+        get;
+        set => SetField(ref field, Math.Max(0, value));
+    } = 45;
+
+    // dialogue: the colour of ==highlighted== words and of the speaker's name
+    public string HighlightColor
+    {
+        get;
+        set => SetField(ref field, string.IsNullOrWhiteSpace(value) ? "#F2D58A" : value);
+    } = "#F2D58A";
+
+    // dialogue: the colours {color:name} can use, by name, so a game keeps one palette
+    public Dictionary<string, string> TextColors
+    {
+        get;
+        set => SetField(ref field, value ?? []);
+    } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["gold"] = "#F2D58A",
+        ["red"] = "#E0605A",
+        ["green"] = "#7CCB7A",
+        ["blue"] = "#6FA8E8",
+        ["purple"] = "#B48AE0",
+        ["orange"] = "#E89A50",
+        ["grey"] = "#9A9488",
+        ["white"] = "#FFFFFF"
+    };
+
+    // dialogue: the sounds (files in Media\SFX) for moving the cursor in a question and for picking, none for silent
+    public AudioFile? CursorSfx
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public AudioFile? ConfirmSfx
+    {
+        get;
+        set => SetField(ref field, value);
+    }
 
     #endregion
 }

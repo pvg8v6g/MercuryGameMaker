@@ -7,10 +7,14 @@ using GameEngine.Pages;
 using GameEngine.Pages.Handlers;
 using GameEngine.Scenes;
 using GameEngine.Services.Conditions;
+using GameEngine.Services.Dialogue;
 using GameEngine.Services.GameState;
+using GameEngine.Services.Influence;
 using GameEngine.Services.Input;
 using GameEngine.Services.Party;
+using GameEngine.Services.Save;
 using GameEngine.Services.Start;
+using GameEngine.Services.Talk;
 using GameEngine.Services.Window;
 using GameEngine.Systems;
 using GameEngine.UX.ViewModels.MainGame;
@@ -69,6 +73,12 @@ public partial class App
         services.AddSingleton<PartyService>();
         services.AddSingleton<NavigationService>();
         services.AddSingleton<PathWalker>();
+        services.AddSingleton<GameDialogueValues>();
+        services.AddSingleton<LocationTagService>();
+        services.AddSingleton<ConversationService>();
+        services.AddSingleton<TalkBoardService>();
+        services.AddSingleton<TalkBalloons>();
+        services.AddSingleton<SkitService>();
 
         #endregion
 
@@ -98,8 +108,18 @@ public partial class App
         #region Register Action Handlers
 
         // each page action is run by the handler for its type, an action with none is skipped
+        services.AddSingleton<IActionHandler, DialogueHandler>();
+        services.AddSingleton<IActionHandler, PlayConversationHandler>();
+        services.AddSingleton<IActionHandler, TalkHandler>();
+        services.AddSingleton<IActionHandler, LocationTagHandler>();
+        services.AddSingleton<IActionHandler, RefreshTalkBoardHandler>();
+        services.AddSingleton<IActionHandler, RandomLineHandler>();
+        services.AddSingleton<IActionHandler, SaveHandler>();
+        services.AddSingleton<IActionHandler, ChangeInfluenceHandler>();
+        services.AddSingleton<IActionHandler, SetInfluenceHandler>();
         services.AddSingleton<IActionHandler, FlowHandler>();
         services.AddSingleton<IActionHandler, BranchHandler>();
+        services.AddSingleton<IActionHandler, SwitchHandler>();
         services.AddSingleton<IActionHandler, WaitHandler>();
         services.AddSingleton<IActionHandler, ExitProcessingHandler>();
         services.AddSingleton<IActionHandler, EntityEraseHandler>();
@@ -146,13 +166,33 @@ public partial class App
         services.AddSingleton<BattleSpawner>();
         services.AddSingleton<MapAudio>();
         services.AddSingleton<MapWeather>();
+        services.AddSingleton<MapShadow>();
         services.AddSingleton<DebugOverlay>();
         services.AddSingleton<MapScene>();
 
-        // the screen layers over the game, bottom first: the battle HUD, then (later) the menus
+        // the screen layers over the game, bottom first: the battle HUD, the dialogue window, then (later) the menus
         services.AddSingleton<BattleHud>();
         services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<BattleHud>());
         services.AddSingleton<InterfaceImages>();
+        services.AddSingleton<SkitStage>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<SkitStage>());
+        services.AddSingleton<DialogueWindow>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<DialogueWindow>());
+        services.AddSingleton<DialogueBubbles>();
+        services.AddSingleton<SaveService>();
+        services.AddSingleton<InfluenceService>();
+        services.AddSingleton<InfluenceNotes>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<InfluenceNotes>());
+        services.AddSingleton<SkitPrompt>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<SkitPrompt>());
+        services.AddSingleton<SaveSlotScreen>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<SaveSlotScreen>());
+        services.AddSingleton<TalkMenu>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<TalkMenu>());
+        services.AddSingleton<TalkCheck>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<TalkCheck>());
+        services.AddSingleton<TitleScreen>();
+        services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<DialogueBubbles>());
         services.AddSingleton<VictoryScreen>();
         services.AddSingleton<ScreenLayer>(provider => provider.GetRequiredService<VictoryScreen>());
         services.AddSingleton<GameOverScreen>();
@@ -211,6 +251,14 @@ public partial class App
         {
             _window = Services!.GetRequiredService<MainWindow>();
             await Services!.GetRequiredService<IWindowService>().BuildGameEngine(_window);
+
+            // clicking away from the game: a key held then never sends its release, so it would stay held (the player
+            // walking on by itself) until pressed again. Everything counts as let go instead
+            var input = Services!.GetRequiredService<IInputService>();
+            _window.Activated += (_, e) =>
+            {
+                if (e.WindowActivationState == WindowActivationState.Deactivated) input.ReleaseAll();
+            };
             _window.Activate();
         }
         catch (Exception exception)

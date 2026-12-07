@@ -47,5 +47,17 @@ public enum BranchConditionType
     PartyHasItem = 13,
 
     [Display(Name = "Party Has Money")]
-    PartyHasMoney = 14
+    PartyHasMoney = 14,
+
+    [Display(Name = "Conversation Seen")]
+    ConversationSeen = 15,
+
+    [Display(Name = "Influence")]
+    Influence = 16,
+
+    [Display(Name = "Influence Tier")]
+    InfluenceTier = 17,
+
+    [Display(Name = "Location")]
+    Location = 18
 }

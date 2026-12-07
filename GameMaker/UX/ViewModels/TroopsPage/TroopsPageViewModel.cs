@@ -11,6 +11,7 @@ using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using GameLibrary.Services.Media;
+using GameLibrary.Utilities;
 using GameMaker.UX.Components.EngineListView;
 using GameMaker.UX.Models.TroopsPage;
 using MercuryLibrary.Extensions;
@@ -127,6 +128,26 @@ public partial class TroopsPageViewModel(
         {
             if (SelectedEntity is null || SelectedEntity.PartySpawn == value) return;
             SelectedEntity.PartySpawn = value;
+            OnPropertyChanged();
+        }
+    }
+
+    // the transitions a troop can pick, the first is the game's own (Settings > Terms)
+    public string[] TransitionChoices
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
+    // the troop's own transition, 0 uses the game's
+    public int TransitionIndex
+    {
+        get => SelectedEntity?.Transition is { } transition ? (int) transition + 1 : 0;
+        set
+        {
+            if (SelectedEntity is null || value < 0 || value == TransitionIndex) return;
+
+            SelectedEntity.Transition = value == 0 ? null : (BattleTransition) (value - 1);
             OnPropertyChanged();
         }
     }
@@ -353,6 +374,14 @@ public partial class TroopsPageViewModel(
                 .Select(x => new EngineListNewOption { Text = x.Name, Command = AddEnemyCommand, CommandParameter = x })
         ];
 
+        // the game's transition can change on the Terms page
+        TransitionChoices =
+        [
+            $"Game's ({gameDataService.GameSettings.BattleTransition.GetDisplayName()})",
+            .. Enum.GetValues<BattleTransition>().Select(x => x.GetDisplayName())
+        ];
+        OnPropertyChanged(nameof(TransitionIndex));
+
         RefreshMusic();
         RefreshWarning();
         return Task.CompletedTask;
@@ -362,6 +391,7 @@ public partial class TroopsPageViewModel(
     {
         RefreshMusic();
         OnPropertyChanged(nameof(PartySpawn));
+        OnPropertyChanged(nameof(TransitionIndex));
         OnPropertyChanged(nameof(SelectedBattleMap));
         await RefreshBackground();
         RefreshSpawnPoints();

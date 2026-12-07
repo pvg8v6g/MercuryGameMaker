@@ -527,7 +527,7 @@ public class ArtesPageViewModel(
             : SelectedEntity is null ? string.Empty
             : TestTroops.Count == 0 ? "There's no troop to test against yet. Make one with enemies and a battle map on the Troops page."
             : tester is not { } who ? "There are no actors to test it with. Make one on the Actors page."
-            : $"{who.actor.Name} uses it at level {who.level}{(who.knows ? "" : ", although no actor learns it yet")}. It's on key 1 and Mana never runs out. " +
+            : $"{who.actor.Name} uses it at level {who.level}{(who.knows ? "" : ", although no actor learns it yet")}. It's on key 1. Mana doesn't count, so it works even if it costs more than they have, and every cooldown is a quarter of a second. " +
               "Everyone else stands still, and nobody falls: a fighter whose Life runs out is back to full. F9 ends the battle.";
     }
 

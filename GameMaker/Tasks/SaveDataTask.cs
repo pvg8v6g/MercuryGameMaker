@@ -3,6 +3,7 @@ using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using GameLibrary.Tasks;
+using GameMaker.Services.Dialogue;
 
 namespace GameMaker.Tasks;
 
@@ -13,7 +14,11 @@ namespace GameMaker.Tasks;
 /// 3. each file is written next to the old one and swapped in, so a file is always either the old or the new one
 /// 4. only once every file is written are files of deleted data removed
 /// </summary>
-public class SaveDataTask(ILocationService locationService, IGameDataService gameDataService, IJsonService jsonService) : EngineTask
+public class SaveDataTask(
+    ILocationService locationService,
+    IGameDataService gameDataService,
+    IJsonService jsonService,
+    IDialogueRenameService dialogueRenameService) : EngineTask
 {
     #region Constants
 
@@ -41,12 +46,15 @@ public class SaveDataTask(ILocationService locationService, IGameDataService gam
         "FillSets",
         Path.Combine("Settings", "BalloonIcons"),
         Path.Combine("Items", "Ingredients"),
-        Path.Combine("Items", "Materials")
+        Path.Combine("Items", "Materials"),
+        "CommonEntities",
+        "Conversations"
     ];
 
     // settings saved as single files rather than a folder of data
     private static readonly string GameStartFile = Path.Combine("Settings", "GameStart.data");
     private static readonly string GameSettingsFile = Path.Combine("Settings", "GameSettings.data");
+    private static readonly string RelationshipsFile = Path.Combine("Settings", "Relationships.data");
 
     #endregion
 
@@ -59,6 +67,9 @@ public class SaveDataTask(ILocationService locationService, IGameDataService gam
     {
         var gameDirectory = locationService.GameDirectory!;
         var files = BuildFiles(gameDirectory);
+
+        // the names as saved: a later rename is offered to the dialogue before the next save
+        dialogueRenameService.Remember();
 
         // a file for every write, one for the backup, one for the clean up
         MaxWork = files.Count + 2;
@@ -105,8 +116,11 @@ public class SaveDataTask(ILocationService locationService, IGameDataService gam
             Add(files, gameDirectory, DataFolders[15], gameDataService.BalloonIcons);
             Add(files, gameDirectory, DataFolders[16], gameDataService.Ingredients);
             Add(files, gameDirectory, DataFolders[17], gameDataService.Materials);
+            Add(files, gameDirectory, DataFolders[18], gameDataService.CommonEntities);
+            Add(files, gameDirectory, DataFolders[19], gameDataService.Conversations);
             files[Path.Combine(gameDirectory, GameStartFile)] = jsonService.Serialize(gameDataService.GameStart);
             files[Path.Combine(gameDirectory, GameSettingsFile)] = jsonService.Serialize(gameDataService.GameSettings);
+            files[Path.Combine(gameDirectory, RelationshipsFile)] = jsonService.Serialize(gameDataService.Relationships);
         }
         catch (Exception exception)
         {
@@ -152,7 +166,7 @@ public class SaveDataTask(ILocationService locationService, IGameDataService gam
             foreach (var file in Directory.GetFiles(source, $"*{DataExtension}")) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
         }
 
-        foreach (var settingsFile in new[] { GameStartFile, GameSettingsFile })
+        foreach (var settingsFile in new[] { GameStartFile, GameSettingsFile, RelationshipsFile })
         {
             var source = Path.Combine(gameDirectory, settingsFile);
             if (!File.Exists(source)) continue;

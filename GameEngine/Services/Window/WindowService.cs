@@ -71,12 +71,23 @@ public partial class WindowService(
         Load(Path.Combine(game, "Animations"), gameDataService.Animations);
         Load(Path.Combine(game, "Maps"), gameDataService.GameMaps);
         Load(Path.Combine(game, "Props"), gameDataService.Props);
+        Load(Path.Combine(game, "Conversations"), gameDataService.Conversations);
 
         var gameStart = Path.Combine(locationService.GameDirectory!, "Settings", "GameStart.data");
         if (File.Exists(gameStart) && jsonService.DecryptFile<GameStart>(gameStart) is { } start) gameDataService.GameStart = start;
 
         var gameSettings = Path.Combine(locationService.GameDirectory!, "Settings", "GameSettings.data");
         gameDataService.GameSettings = File.Exists(gameSettings) && jsonService.DecryptFile<GameSettings>(gameSettings) is { } settings ? settings : new GameSettings();
+
+        var relationships = Path.Combine(locationService.GameDirectory!, "Settings", "Relationships.data");
+        gameDataService.Relationships = File.Exists(relationships) && jsonService.DecryptFile<GameLibrary.Models.Relationships.RelationshipSettings>(relationships) is { } loaded
+            ? loaded
+            : new GameLibrary.Models.Relationships.RelationshipSettings();
+
+        var skits = Path.Combine(locationService.GameDirectory!, "Settings", "Skits.data");
+        gameDataService.Skits = File.Exists(skits) && jsonService.DecryptFile<GameLibrary.Models.Skits.SkitSettings>(skits) is { } skitSettings
+            ? skitSettings
+            : new GameLibrary.Models.Skits.SkitSettings();
     }
 
     private void Load<T>(string directory, ObservableCollection<T> collection) where T : BaseModel

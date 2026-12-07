@@ -45,9 +45,20 @@ public class HitboxSystem(IGameDataService gameDataService, IGameStateService ga
         var level = Level(position);
         if (HitsCollisionArea(current, projected, direction, level)) return true;
 
+        // a solid entity stops a step that overlaps it more than the mover already does. One that turned solid under the
+        // mover (a floorboard lifted to a hole, a gate rising) can be walked out of but never further into, like a
+        // collision area the mover already stands in
         return Placed(x => x.Collide, level)
             .Where(x => projected.All(y => y.Source != x.Source))
-            .Any(x => projected.Any(x.Collide));
+            .Any(x => Overlap(x, projected) > Overlap(x, current));
+    }
+
+    // how much of a solid box the mover's hitboxes cover, in square map pixels
+    private static double Overlap(MapHitbox solid, MapHitbox[] boxes)
+    {
+        return boxes.Sum(box =>
+            Math.Max(0, Math.Min(solid.X + solid.Width, box.X + box.Width) - Math.Max(solid.X, box.X)) *
+            Math.Max(0, Math.Min(solid.Y + solid.Height, box.Y + box.Height) - Math.Max(solid.Y, box.Y)));
     }
 
     // a level change area the entity's main hitbox (its feet) stands in moves it to the area's level

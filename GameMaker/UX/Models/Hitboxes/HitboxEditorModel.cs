@@ -20,6 +20,7 @@ public partial class HitboxEditorModel(IGraphicsService graphicsService) : Prope
     private Dictionary<Direction, ObservableCollection<Area>>? _hitboxes;
     private string? _characterName;
     private int _characterIndex;
+    private Direction _pickedDirection = Direction.Down;
     private Rect? _spriteBox;
 
     #endregion
@@ -88,12 +89,15 @@ public partial class HitboxEditorModel(IGraphicsService graphicsService) : Prope
 
     #region Methods
 
-    // the hitboxes to edit and the character they belong to (index is the sheet column)
-    public Task Show(Dictionary<Direction, ObservableCollection<Area>>? hitboxes, string? characterName, int characterIndex)
+    // the hitboxes to edit and the character they belong to (index is the sheet column, direction the picked row, so
+    // the preview shows the cell that was picked: an opened floorboard on its own row shows open, not the closed Down)
+    public Task Show(Dictionary<Direction, ObservableCollection<Area>>? hitboxes, string? characterName, int characterIndex,
+        Direction pickedDirection = Direction.Down)
     {
         _hitboxes = hitboxes;
         _characterName = characterName;
         _characterIndex = characterIndex;
+        _pickedDirection = pickedDirection;
         return Refresh();
     }
 
@@ -111,7 +115,10 @@ public partial class HitboxEditorModel(IGraphicsService graphicsService) : Prope
             return;
         }
 
-        var direction = SelectedDirection is Direction.None ? Direction.Down : SelectedDirection;
+        // None shows the picked cell, a direction shows the same character facing that way (rows 4 to 7 are a second
+        // character on the lower half of a sheet)
+        var picked = (int) _pickedDirection < 0 ? 0 : (int) _pickedDirection;
+        var direction = SelectedDirection is Direction.None ? (Direction) picked : (Direction) (picked / 4 * 4 + (int) SelectedDirection);
         var image = await graphicsService.GetCharacter(_characterName!, _characterIndex, direction);
         AnchorImage = image.ImageSource is null ? null : image;
         _spriteBox = AnchorImage?.Rect;

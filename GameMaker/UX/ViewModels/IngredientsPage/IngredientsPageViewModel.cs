@@ -10,9 +10,10 @@ namespace GameMaker.UX.ViewModels.IngredientsPage;
 /// The Ingredients page: a card saying what it is, over its price and menu category (see BasicItemPageViewModel). More
 /// options get added when the cooking system is designed.
 /// </summary>
-public class IngredientsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BasicItemPageViewModel<Ingredient>(gameDataService, jsonService)
+public class IngredientsPageViewModel(IGameDataService gameDataService, IJsonService jsonService)
+    : BasicItemPageViewModel<Ingredient>(gameDataService, jsonService)
 {
-    protected override ObservableCollection<Ingredient> EntityCollection => gameDataService.Ingredients;
+    protected override ObservableCollection<Ingredient> EntityCollection => GameDataService.Ingredients;
 
     protected override string Kind => "An ingredient for cooking";
 

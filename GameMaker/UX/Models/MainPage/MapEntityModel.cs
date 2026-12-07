@@ -40,8 +40,8 @@ public partial class MapEntityModel(Entity entity, int tileSize) : PropertyChang
         }
     }
 
-    // the z the engine draws at (z + sortZ)
-    public double DrawZ => (Position?.Z ?? 0) + (Position?.SortZ ?? 0);
+    // the z the engine draws at (its sort z; the position's z is the level it stands on, which doesn't change drawing)
+    public double DrawZ => Position?.SortZ ?? 0;
 
     public string PositionText => $"{(int) (X / tileSize)}, {(int) (Y / tileSize)}";
 

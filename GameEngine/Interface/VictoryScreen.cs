@@ -4,6 +4,7 @@ using Windows.Foundation;
 using GameEngine.Models.Battle;
 using GameEngine.Services.Input;
 using GameLibrary.Services.GameData;
+using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 

@@ -45,6 +45,11 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
+      <TextBox Header="Location tags"
+               PlaceholderText="camp"
+               Text="{x:Bind ViewModel.SelectedArea.Area.TagsText, Mode=TwoWay, FallbackValue=''}"
+               ToolTipService.ToolTip="Tags that are on while the player stands in this area, with commas between them, on top of the map's own (Map Settings). A fire's clearing can be camp, a throne room no_talk." />
+
       <Grid ColumnSpacing="10">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />

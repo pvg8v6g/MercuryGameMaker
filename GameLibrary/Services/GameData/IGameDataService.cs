@@ -66,6 +66,12 @@ public interface IGameDataService
     // rules for the whole game, such as the level cap
     GameSettings GameSettings { get; set; }
 
+    // influence: who has it, ranges, tiers (Settings\Relationships.data, DialogueSystem.md 3.5)
+    Models.Relationships.RelationshipSettings Relationships { get; set; }
+
+    // skits: how they're offered (Settings\Skits.data, DialogueSystem.md 11.7)
+    Models.Skits.SkitSettings Skits { get; set; }
+
     ObservableCollection<Fighter> Actors { get; }
 
     ObservableCollection<Discipline> Disciplines { get; }
@@ -93,6 +99,11 @@ public interface IGameDataService
     ObservableCollection<Prop> Props { get; }
 
     ObservableCollection<FillSet> FillSets { get; }
+
+    ObservableCollection<Models.Entity> CommonEntities { get; }
+
+    // talks played by Key: the dialogue system's own database (DialogueSystem.md 3.1)
+    ObservableCollection<Models.Conversations.Conversation> Conversations { get; }
 
     ObservableCollection<Attribute> Attributes { get; }
 

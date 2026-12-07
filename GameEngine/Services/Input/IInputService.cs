@@ -25,4 +25,7 @@ public interface IInputService
     void KeyPressed(VirtualKey key);
 
     void KeyReleased(VirtualKey key);
+
+    // every key counts as let go: the window lost focus, so the releases of keys held then never arrive
+    void ReleaseAll();
 }

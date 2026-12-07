@@ -28,7 +28,7 @@ public static class ActorInsights
         return string.Join(" ", parts);
     }
 
-    public static IReadOnlyList<string> Problems(Fighter actor, IGameDataService data)
+    public static IReadOnlyList<string> Problems(Fighter actor, IGameDataService data, string? game = null)
     {
         var problems = new List<string>();
 
@@ -46,6 +46,17 @@ public static class ActorInsights
 
         if (actor.LevelArtes.Any(x => x.ArteGuid is null)) problems.Add("One of its arte rows has no arte picked. Pick one or remove the row on the Artes tab.");
         if (actor.Equipment.Values.Any(x => x.Id is { } item && data.Equipment.ById(item) is null)) problems.Add("Some of its equipment was deleted. Pick something else on the Equipment tab.");
+
+        // its dialogue faces: lines pick them by name, so each needs one of its own
+        var unnamed = actor.FaceExpressions.Count(x => string.IsNullOrWhiteSpace(x.Name));
+        if (unnamed > 0) problems.Add($"{unnamed} of its dialogue faces {(unnamed == 1 ? "has" : "have")} no name, so lines can only pick {(unnamed == 1 ? "it" : "them")} by number. Name {(unnamed == 1 ? "it" : "them")} on the Dialogue tab.");
+        var twice = actor.FaceExpressions.Where(x => !string.IsNullOrWhiteSpace(x.Name)).GroupBy(x => x.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(x => x.Count() > 1).Select(x => x.Key).ToArray();
+        if (twice.Length > 0) problems.Add($"Two of its dialogue faces share the name {string.Join(", ", twice.Select(x => $"\"{x}\""))}, so lines always get the first. Rename one on the Dialogue tab.");
+        if (game is not null)
+        {
+            var missing = actor.FaceExpressions.Where(x => x.Image is not { Length: > 0 } image || !File.Exists(Path.Combine(game, image))).Select(x => x.Name).ToArray();
+            if (missing.Length > 0) problems.Add($"The picture for {(missing.Length == 1 ? "its face" : "its faces")} {string.Join(", ", missing.Select(x => $"\"{x}\""))} can't be found, so no bust shows. Add the picture again on the Dialogue tab.");
+        }
 
         return problems;
     }

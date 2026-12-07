@@ -1,4 +1,5 @@
 using GameMaker.Services.Maps;
+using GameMaker.Services.Dialogue;
 using GameMaker.Services.Testing;
 using GameLibrary.Utilities;
 using GameLibrary.Services.GameData;
@@ -20,6 +21,7 @@ using GameMaker.UX.ViewModels.EnemiesPage;
 using GameMaker.UX.ViewModels.EquipmentPage;
 using GameMaker.UX.ViewModels.GrowthsPage;
 using GameMaker.UX.ViewModels.TermsPage;
+using GameMaker.UX.ViewModels.RelationshipsPage;
 using GameMaker.UX.ViewModels.HomeView;
 using GameMaker.UX.ViewModels.ItemsPage;
 using GameMaker.UX.ViewModels.IngredientsPage;
@@ -41,6 +43,7 @@ using GameMaker.UX.Views.EnemiesPage;
 using GameMaker.UX.Views.EquipmentPage;
 using GameMaker.UX.Views.GrowthsPage;
 using GameMaker.UX.Views.TermsPage;
+using GameMaker.UX.Views.RelationshipsPage;
 using GameMaker.UX.Views.HomeView;
 using GameMaker.UX.Views.ItemsPage;
 using GameMaker.UX.Views.IngredientsPage;
@@ -82,6 +85,7 @@ public partial class App
         services.AddSingleton<GrowthsPageViewModel>();
         services.AddSingleton<BalloonIconsPageViewModel>();
         services.AddSingleton<TermsPageViewModel>();
+        services.AddSingleton<RelationshipsPageViewModel>();
         services.AddSingleton<DisciplinesPageViewModel>();
         services.AddSingleton<ArtesPageViewModel>();
         services.AddSingleton<EquipmentPageViewModel>();
@@ -109,6 +113,7 @@ public partial class App
         services.AddSingleton<GrowthsPage>();
         services.AddSingleton<BalloonIconsPage>();
         services.AddSingleton<TermsPage>();
+        services.AddSingleton<RelationshipsPage>();
         services.AddSingleton<DisciplinesPage>();
         services.AddSingleton<ArtesPage>();
         services.AddSingleton<EquipmentPage>();
@@ -138,6 +143,7 @@ public partial class App
         services.AddSingleton<IMapEditService, MapEditService>();
         services.AddSingleton<IPropFillService, PropFillService>();
         services.AddSingleton<ITestLaunchService, TestLaunchService>();
+        services.AddSingleton<IDialogueRenameService, DialogueRenameService>();
         services.AddSingleton<ILocationService, LocationService>();
         services.AddSingleton<IGraphicsService, GraphicsService>();
         services.AddSingleton<IGameDataService, GameDataService>();

@@ -72,9 +72,13 @@ public class PageRun
 /// <summary>
 /// A list of actions and the next one to run.
 /// </summary>
-public class ActionList(IList<PageAction> actions)
+public class ActionList(IList<PageAction> actions, Action? finished = null)
 {
     public IList<PageAction> Actions => actions;
 
     public int Index { get; set; }
+
+    // called when the list has run to its end (not when Exit Page Actions cuts it short), such as to mark a
+    // conversation seen
+    public Action? Finished => finished;
 }

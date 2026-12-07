@@ -84,4 +84,52 @@ public class KeyCommandBehavior
     }
 
     #endregion
+
+    #region Keeps Focus
+
+    // the keys stay with the control: clicking it takes focus back, and whenever focus leaves it (the window was clicked
+    // away from, or a click landed on something drawn over it, like a game's HUD) it takes it back, so the keys never
+    // stop reaching it. Only a box being typed in keeps focus
+    public static readonly DependencyProperty KeepsFocusProperty = DependencyProperty.RegisterAttached(
+        "KeepsFocus", typeof(bool), typeof(KeyCommandBehavior), new PropertyMetadata(false, OnKeepsFocusChanged));
+
+    public static bool GetKeepsFocus(DependencyObject obj) => (bool) obj.GetValue(KeepsFocusProperty);
+
+    public static void SetKeepsFocus(DependencyObject obj, bool value) => obj.SetValue(KeepsFocusProperty, value);
+
+    private static readonly PointerEventHandler PressedHandler = OnKeepsFocusPressed;
+
+    private static void OnKeepsFocusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not Control control) return;
+
+        control.RemoveHandler(UIElement.PointerPressedEvent, PressedHandler);
+        control.LostFocus -= OnKeepsFocusLost;
+        if (e.NewValue is not true) return;
+
+        // handled too: the canvas's own pointer handling mustn't stop the click giving focus back
+        control.AddHandler(UIElement.PointerPressedEvent, PressedHandler, true);
+        control.LostFocus += OnKeepsFocusLost;
+    }
+
+    private static void OnKeepsFocusPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is Control control) control.Focus(FocusState.Pointer);
+    }
+
+    // looked at once the focus change is over: anything but a text box gives it back
+    private static void OnKeepsFocusLost(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Control control) return;
+
+        control.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (control.XamlRoot is not { } root) return;
+            if (FocusManager.GetFocusedElement(root) is TextBox or PasswordBox or RichEditBox or AutoSuggestBox) return;
+
+            control.Focus(FocusState.Programmatic);
+        });
+    }
+
+    #endregion
 }

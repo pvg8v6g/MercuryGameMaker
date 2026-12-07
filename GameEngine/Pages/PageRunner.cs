@@ -1,9 +1,11 @@
+using GameEngine.Interface;
 using GameEngine.Models;
 using GameEngine.Services.GameState;
 using GameEngine.Services.Input;
 using GameEngine.Systems;
 using GameLibrary.Enumerations;
 using GameLibrary.Models;
+using GameLibrary.Models.Actions;
 using GameLibrary.Models.Modules;
 using GameLibrary.Services.GameData;
 
@@ -22,7 +24,9 @@ public class PageRunner(
     IInputService inputService,
     HitboxSystem hitboxSystem,
     PageTouches pageTouches,
-    ActionRunner actionRunner)
+    ActionRunner actionRunner,
+    DialogueWindow dialogueWindow,
+    DialogueBubbles dialogueBubbles)
 {
     #region Fields
 
@@ -38,8 +42,29 @@ public class PageRunner(
     {
         foreach (var left in _runs.Where(x => x.Value is { CarriesOver: false, WaitsForBattle: false }).Select(x => x.Key).ToArray()) _runs.Remove(left);
         foreach (var run in _runs.Values) run.CarriesOver = false;
+
+        // a talk whose page didn't come along ends with the map
+        if (!_runs.Values.Any(dialogueWindow.IsPlaying)) dialogueWindow.Stop();
+
+        // bubbles belong to the map's people, they go with it
+        dialogueBubbles.Stop();
         pageTouches.Take();
         gameStateService.IsPlayerBusy = _runs.Values.Any(x => x.BlocksPlayer);
+    }
+
+    /// <summary>
+    /// Talks to a party member from the talk menu: runs a Talk for them as a page of the player's, which stops the
+    /// player until it's done. False when the player is busy.
+    /// </summary>
+    public bool Talk(Guid actor)
+    {
+        if (gameStateService.IsPlayerBusy || gameStateService.Player is not { } player || _runs.ContainsKey(player)) return false;
+
+        var page = new Page { PageTrigger = PageTrigger.Action };
+        page.Actions.Add(new TalkAction { ActorId = actor });
+        _runs[player] = new PageRun(player, page);
+        gameStateService.IsPlayerBusy = true;
+        return true;
     }
 
     // called once an update after the systems, when the map isn't paused

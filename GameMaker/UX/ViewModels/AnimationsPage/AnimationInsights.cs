@@ -57,13 +57,15 @@ public static class AnimationInsights
     public static string UsedBy(Animation animation, IGameDataService data)
     {
         var id = animation.Guid;
-        var users = data.Artes.Where(x => x.CasterAnimation == id || x.TargetAnimation == id).Select(x => $"{x.Name} (arte)").ToList();
+        var users = data.Artes.Where(x => x.CastAnimation == id || x.CasterAnimation == id || x.TargetAnimation == id).Select(x => $"{x.Name} (arte)").ToList();
         users.AddRange(data.Consumables.Where(x => x.CasterAnimation == id || x.TargetAnimation == id).Select(x => $"{x.Name} (item)"));
         users.AddRange(data.States.Where(x => x.TickAnimation == id).Select(x => $"{x.Name} (state)"));
+        users.AddRange(data.Elements.Where(x => x.CastAnimation == id).Select(x => $"{x.Name} casts (element)"));
+        if (data.GameSettings.CastAnimation == id) users.Add("casts with no other cast animation (generic)");
         if (data.GameSettings.VictoryAnimation == id) users.Add("the victory banner");
         if (data.GameSettings.DefeatAnimation == id) users.Add("the defeat banner");
 
-        if (users.Count == 0) return "No arte, item, state or battle banner uses it. Map events may still play it.";
+        if (users.Count == 0) return "No arte, item, state, cast or battle banner uses it. Map events may still play it.";
         return users.Count <= 8 ? $"Used by {string.Join(", ", users)}." : $"Used by {string.Join(", ", users.Take(8))} and {users.Count - 8} more.";
     }
 

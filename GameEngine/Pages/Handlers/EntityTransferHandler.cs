@@ -1,5 +1,6 @@
 using GameEngine.Models;
 using GameEngine.Services.GameState;
+using GameEngine.Systems;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.GameMaps;
@@ -10,11 +11,11 @@ using GameLibrary.Utilities.Collections;
 namespace GameEngine.Pages.Handlers;
 
 /// <summary>
-/// Transfer Entity: puts the entity on a tile of a map, facing a way (none keeps the way it faces). No map picked is
+/// Transfer Entity: puts the top left of the entity's feet (its first hitbox) on a pixel of a map, like Move Toward, facing a way (none keeps the way it faces). No map picked is
 /// the map it's on.
 /// The player changes maps the way walking off an edge does (fade out, load, fade in) and the page carries on there.
-/// Another entity on the same map moves to the tile straight away. Sent to another map it's gone from this one and
-/// stands on that map's tile from then on.
+/// Another entity on the same map moves there straight away. Sent to another map it's gone from this one and
+/// stands on that map's spot from then on.
 /// </summary>
 public class EntityTransferHandler(IGameDataService gameDataService, IGameStateService gameStateService) : ActionHandler<EntityTransferAction>
 {
@@ -28,7 +29,7 @@ public class EntityTransferHandler(IGameDataService gameDataService, IGameStateS
             var facing = action.Direction is Direction.None && gameStateService.Player?.GetModule<PositionModule>() is { } playerPosition
                 ? (Direction) ((int) playerPosition.Direction % 4)
                 : action.Direction;
-            gameStateService.EdgeTransfer = new EdgeTransfer(map, action.X, action.Y, facing, OnTile: true);
+            gameStateService.EdgeTransfer = new EdgeTransfer(map, action.X, action.Y, facing, AtFeet: true);
             run.CarriesOver = true;
             return ActionResult.Busy;
         }
@@ -46,17 +47,26 @@ public class EntityTransferHandler(IGameDataService gameDataService, IGameStateS
         return gameStateService.EdgeTransfer is not null || gameStateService.IsTransferring ? ActionResult.Busy : ActionResult.Done;
     }
 
-    // the bottom middle of its frame on the bottom middle of the tile, like the player's spawn
+    // the top left of its feet (its first hitbox) exactly on the pixel; one without hitboxes stands with its frame's
+    // bottom middle on the bottom middle of the tile-sized spot whose top left is the pixel
     private void Place(MapEntity entity, EntityTransferAction action)
     {
         if (entity.GetModule<PositionModule>() is not { } position) return;
 
+        if (action.Direction is not Direction.None) position.Direction = action.Direction;
         var tile = gameDataService.GridSize;
         var scale = gameDataService.ScaleFactor;
-        var frame = entity.State<CharacterImageState>().Sprite is { } sprite ? (sprite.Width, sprite.Height) : (tile, tile);
-        position.X = ((action.X * tile) + ((tile - frame.Item1) / 2.0)) * scale;
-        position.Y = ((action.Y * tile) + tile - frame.Item2) * scale;
-        if (action.Direction is not Direction.None) position.Direction = action.Direction;
+        if (entity.GetModule<EntityHitboxModule>() is { } hitboxes && HitboxSystem.Areas(hitboxes, position.Direction).FirstOrDefault() is { } first)
+        {
+            position.X = (action.X - first.OffsetX) * scale;
+            position.Y = (action.Y - first.OffsetY) * scale;
+        }
+        else
+        {
+            var frame = entity.State<CharacterImageState>().Sprite is { } sprite ? (sprite.Width, sprite.Height) : (tile, tile);
+            position.X = (action.X + ((tile - frame.Item1) / 2.0)) * scale;
+            position.Y = (action.Y + tile - frame.Item2) * scale;
+        }
 
         // a walk or route it was on started somewhere else
         entity.State<RouteState>().Walk.Reset();

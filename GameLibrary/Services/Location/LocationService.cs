@@ -113,6 +113,9 @@ public class LocationService(IJsonService jsonService) : ILocationService
 
         // the fill sets: ways of filling a map with props (Forest, Desert, Snow)
         Directory.CreateDirectory(Path.Combine(GameDirectory, "FillSets"));
+
+        // common entities: doors, chests and anything else saved to be made again on any map
+        Directory.CreateDirectory(Path.Combine(GameDirectory, "CommonEntities"));
         Directory.CreateDirectory(Path.Combine(GameDirectory, "Settings"));
         Directory.CreateDirectory(Path.Combine(GameDirectory, "Settings", "BalloonIcons"));
         Directory.CreateDirectory(Path.Combine(GameDirectory, "States"));

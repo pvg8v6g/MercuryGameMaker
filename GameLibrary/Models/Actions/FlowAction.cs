@@ -68,7 +68,7 @@ public partial class FlowAction : PageAction
         set => SetField(ref field, value);
     }
 
-    public override string ToString() => "Control Flow\n    " + ConditionType switch
+    public override string ToString() => "Set Switch / Variable\n    " + ConditionType switch
     {
         FlowConditionType.Switch => $"Switch {SwitchName} = {(SwitchValue ? "ON" : "OFF")}",
         FlowConditionType.Variable => $"Variable {VariableName} = {VariableValue}",

@@ -31,10 +31,16 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="MercuryLibrary" Version="1.0.22" />
+        <PackageReference Include="MercuryLibrary" Version="1.0.26" />
         <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250602001"/>
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742"/>
         <PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="2.0.9"/>
+    </ItemGroup>
+
+    <!-- views both apps share (the dialogue window, the interface look): each app compiles its own copy, see Shared in GameEngine.csproj -->
+    <ItemGroup>
+        <Compile Remove="Shared\**"/>
+        <None Include="Shared\**"/>
     </ItemGroup>
 
 </Project>

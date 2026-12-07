@@ -112,9 +112,12 @@ public class MovementRouteEditorViewModel(
                 new() { Text = "Set Character Image", Command = AddMovementCommand, CommandParameter = "CharacterImage" },
                 new() { Text = "Balloon Icon", Command = AddMovementCommand, CommandParameter = "Balloon" },
                 new() { Text = "Play Animation", Command = AddMovementCommand, CommandParameter = "Animation" },
-                new() { Text = "Stepping Animation", Command = AddMovementCommand, CommandParameter = "Stepping" },
-                new() { Text = "Direction Fix", Command = AddMovementCommand, CommandParameter = "DirectionFix" },
-                new() { Text = "Through", Command = AddMovementCommand, CommandParameter = "Through" }
+                new() { Text = "Stepping Animation On", Command = AddMovementCommand, CommandParameter = "Stepping" },
+                new() { Text = "Stepping Animation Off", Command = AddMovementCommand, CommandParameter = "SteppingOff" },
+                new() { Text = "Direction Fix On", Command = AddMovementCommand, CommandParameter = "DirectionFix" },
+                new() { Text = "Direction Fix Off", Command = AddMovementCommand, CommandParameter = "DirectionFixOff" },
+                new() { Text = "Through On", Command = AddMovementCommand, CommandParameter = "Through" },
+                new() { Text = "Through Off", Command = AddMovementCommand, CommandParameter = "ThroughOff" }
             ]
         },
         new() { Text = "Wait", Command = AddMovementCommand, CommandParameter = "Wait" },
@@ -269,9 +272,12 @@ public class MovementRouteEditorViewModel(
         "TurnToward" => new TurnTowardEntityMovement(),
         "TurnAway" => new TurnAwayEntityMovement(),
         "Stepping" => new SteppingMovement(),
+        "SteppingOff" => new SteppingMovement { Disabled = true },
         "DirectionFix" => new DirectionFixMovement(),
+        "DirectionFixOff" => new DirectionFixMovement { Disabled = true },
         "Opacity" => new OpacityMovement(),
         "Through" => new ThroughMovement(),
+        "ThroughOff" => new ThroughMovement { Disabled = true },
         "Blend" => new BlendModeMovement(),
         "CharacterImage" => new CharacterImageMovement(),
         "Balloon" => new BalloonMovement(),

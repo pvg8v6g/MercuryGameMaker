@@ -21,6 +21,9 @@ public class MapLayerAttribute : Attribute
 
     public double Opacity { get; set; } = 1.0;
 
+    // the layer's brightness wavers like firelight (the Light layer); a steady light goes in a layer without it (Still)
+    public bool Flickers { get; set; }
+
     // attributes can't take a nullable enum, leave this off for a layer that is drawn without a blend mode
     public BlendMode BlendMode
     {

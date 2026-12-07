@@ -18,6 +18,7 @@ public partial class MoveAwayMovement : Movement
         set => SetField(ref field, value);
     }
 
+    /// <summary>The spot to get away from, in map pixels (any pixel, not only a tile's corner).</summary>
     public int TargetX
     {
         get;
@@ -41,6 +42,7 @@ public partial class MoveAwayMovement : Movement
     {
         MovementTarget.Player => $"Move Away From Player: {Distance} tiles",
         MovementTarget.Entity => $"Move Away From Entity {TargetEntityId:000}: {Distance} tiles",
-        _ => $"Move Away From Location: {TargetX}, {TargetY}, {Distance} tiles"
+        MovementTarget.ThisEntity => $"Move Away From This Entity: {Distance} tiles",
+        _ => $"Move Away From Location: {TargetX}, {TargetY} px, {Distance} tiles"
     };
 }

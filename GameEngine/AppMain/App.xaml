@@ -6,7 +6,7 @@
 
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-        <ResourceDictionary Source="ms-appx:///UX/Resources/Interface.xaml" />
+        <ResourceDictionary Source="ms-appx:///Shared/Resources/Interface.xaml" />
       </ResourceDictionary.MergedDictionaries>
 
     </ResourceDictionary>

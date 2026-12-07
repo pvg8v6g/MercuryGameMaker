@@ -11,7 +11,6 @@
              xmlns:troops="using:GameLibrary.Models.Troops"
              xmlns:choices="using:GameMaker.UX.Models.Choices"
              xmlns:gamemaps="using:GameLibrary.Models.GameMaps"
-             xmlns:actions="using:GameLibrary.Models.Actions"
              xmlns:enums="using:GameLibrary.Enumerations"
              xmlns:extensions="using:GameLibrary.MarkupExtensions"
              xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
@@ -19,28 +18,19 @@
              xmlns:tintEditor="using:GameMaker.UX.Components.TintEditor"
              xmlns:weatherEditor="using:GameMaker.UX.Components.WeatherEditor"
              xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:converters="using:GameMaker.UX.Converters"
+             xmlns:mapSpotPicker="using:GameMaker.UX.Components.MapSpotPicker"
              x:Name="Root"
              mc:Ignorable="d">
+  <UserControl.Resources>
+    <converters:PixelsToTileConverter x:Key="PixelsToTileConverter" />
+  </UserControl.Resources>
+
   <popup:PopupShell Title="Edit Action"
                     PrimaryButtonText="Done"
                     SecondaryButtonText="Cancel">
     <Grid Width="420"
           MinHeight="160">
-
-      <!-- Show Text -->
-      <StackPanel x:Name="ShowTextPanel" x:Load="{x:Bind ViewModel.IsShowText}" Spacing="10">
-        <engineTextBox:EngineTextBox Header="Face Name" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsShowText.FaceName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Face Index" InputType="Integer"
-                                     Text="{x:Bind ViewModel.AsShowText.FaceIndex, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Title" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsShowText.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <TextBox Header="Message"
-                 AcceptsReturn="True"
-                 TextWrapping="Wrap"
-                 Height="120"
-                 Text="{x:Bind ViewModel.AsShowText.Message, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
-      </StackPanel>
 
       <!-- Wait -->
       <StackPanel x:Name="WaitPanel" x:Load="{x:Bind ViewModel.IsWait}" Spacing="10">
@@ -420,13 +410,16 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <engineTextBox:EngineTextBox Header="X" InputType="Integer"
+        <engineTextBox:EngineTextBox Header="{x:Bind ViewModel.AsEntityTransfer.X, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='X (px)'}" InputType="Integer"
+                                     Tooltip="Map pixels, like Move Toward: where the top left of its feet (its hitbox) ends up, exactly. The tile number is a tile's corner, so 336 is the start of tile 7 on a 48 grid."
                                      Text="{x:Bind ViewModel.AsEntityTransfer.X, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Y" InputType="Integer"
+        <engineTextBox:EngineTextBox Header="{x:Bind ViewModel.AsEntityTransfer.Y, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Y (px)'}" InputType="Integer"
+                                     Tooltip="Map pixels, like Move Toward: where the top left of its feet (its hitbox) ends up, exactly. The tile number is a tile's corner, so 384 is the start of tile 8 on a 48 grid."
                                      Text="{x:Bind ViewModel.AsEntityTransfer.Y, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
         <ComboBox Header="Direction" HorizontalAlignment="Stretch"
                   ItemsSource="{extensions:EnumValues EnumType=enums:Direction}"
                   SelectedItem="{x:Bind ViewModel.AsEntityTransfer.Direction, Mode=TwoWay}" />
+        <mapSpotPicker:MapSpotPicker Preview="{x:Bind ViewModel.TransferSpot}" />
       </StackPanel>
 
       <!-- Exit Processing -->
@@ -459,18 +452,6 @@
                                      Text="{x:Bind ViewModel.AsFadeMedia.FadeTime, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
       </StackPanel>
 
-      <!-- Input Number -->
-      <StackPanel x:Name="InputNumberPanel" x:Load="{x:Bind ViewModel.IsInputNumber}" Spacing="10">
-        <engineTextBox:EngineTextBox Header="Variable To Store Inputted Number" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsInputNumber.Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-      </StackPanel>
-
-      <!-- Select Item -->
-      <StackPanel x:Name="SelectItemPanel" x:Load="{x:Bind ViewModel.IsSelectItem}" Spacing="10">
-        <engineTextBox:EngineTextBox Header="Variable To Store Selected Item" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsSelectItem.Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-      </StackPanel>
-
       <!-- Menu Access -->
       <StackPanel x:Name="MenuAccessPanel" x:Load="{x:Bind ViewModel.IsMenuAccess}" Spacing="10">
         <CheckBox Content="Disable Menu Access" IsChecked="{x:Bind ViewModel.AsMenuAccess.Disable, Mode=TwoWay}" />
@@ -495,6 +476,84 @@
         </ComboBox>
         <CheckBox Content="Add (uncheck to Remove)" IsChecked="{x:Bind ViewModel.AsParty.Add, Mode=TwoWay}" />
         <CheckBox Content="Initialize" IsChecked="{x:Bind ViewModel.AsParty.Initialize, Mode=TwoWay}" />
+      </StackPanel>
+
+      <!-- Change Influence -->
+      <StackPanel x:Name="ChangeInfluencePanel" x:Load="{x:Bind ViewModel.IsChangeInfluence}" Spacing="10">
+        <TextBlock Text="No character has influence yet. Give one influence on the Relationships page (Settings)."
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                   Visibility="{x:Bind ViewModel.HasNoInfluenceActors}" />
+        <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                  SelectedValue="{x:Bind ViewModel.InfluenceActorId, Mode=TwoWay, FallbackValue={x:Null}}"
+                  SelectedValuePath="Guid">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="fighter:Fighter">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <engineTextBox:EngineTextBox Header="Amount (negative lowers it)" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsChangeInfluence.Amount, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="1 is a small thing they noticed, 3 mattered to them, 5 is a big moment, 10 or more is a story event."
+                   TextWrapping="Wrap"
+                   Opacity="0.7" />
+        <CheckBox Content="Show the note (&quot;Rusk approves.&quot;)"
+                  IsChecked="{x:Bind ViewModel.AsChangeInfluence.ShowNote, Mode=TwoWay, FallbackValue=True}" />
+      </StackPanel>
+
+      <!-- Set Influence -->
+      <StackPanel x:Name="SetInfluencePanel" x:Load="{x:Bind ViewModel.IsSetInfluence}" Spacing="10">
+        <TextBlock Text="No character has influence yet. Give one influence on the Relationships page (Settings)."
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                   Visibility="{x:Bind ViewModel.HasNoInfluenceActors}" />
+        <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                  SelectedValue="{x:Bind ViewModel.InfluenceActorId, Mode=TwoWay, FallbackValue={x:Null}}"
+                  SelectedValuePath="Guid">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="fighter:Fighter">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ComboBox Header="How" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:InfluenceSetMode}"
+                  SelectedItem="{x:Bind ViewModel.AsSetInfluence.Mode, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Set to puts it at the value. At least only raises it to the value, at most only lowers it." />
+        <engineTextBox:EngineTextBox Header="Value" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsSetInfluence.Value, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+
+      <!-- Talk -->
+      <StackPanel x:Name="TalkPanel" x:Load="{x:Bind ViewModel.IsTalk}" Spacing="10">
+        <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.Actors}"
+                  SelectedValue="{x:Bind ViewModel.TalkActorId, Mode=TwoWay, FallbackValue={x:Null}}"
+                  SelectedValuePath="Guid">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="fighter:Fighter">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="Plays what this character has to say now: their best ready talk, else the refusal of one they won't have yet, else their idle talk. Put it on a party member standing on the map (at camp): they show the talk balloon (Relationships page) while they have something new."
+                   TextWrapping="Wrap"
+                   Opacity="0.7" />
+      </StackPanel>
+
+      <!-- Location Tag -->
+      <StackPanel x:Name="LocationTagPanel" x:Load="{x:Bind ViewModel.IsLocationTag}" Spacing="10">
+        <TextBox Header="Tag"
+                 PlaceholderText="camp"
+                 Text="{x:Bind ViewModel.AsLocationTag.Tag, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}" />
+        <CheckBox Content="Turn on (untick to turn it off again)"
+                  IsChecked="{x:Bind ViewModel.AsLocationTag.Add, Mode=TwoWay, FallbackValue=True}" />
+        <TextBlock Text="The tag stays on wherever the player goes until a page turns it off, like a map's own tags but everywhere. Use it for making camp anywhere, or no_talk for a stretch of story. Turning off only takes away a tag a page turned on; a map's own tags stay."
+                   TextWrapping="Wrap"
+                   Opacity="0.7" />
       </StackPanel>
 
       <!-- Recover -->
@@ -541,6 +600,42 @@
         </ComboBox>
       </StackPanel>
 
+      <!-- Play Conversation -->
+      <StackPanel x:Name="PlayConversationPanel" x:Load="{x:Bind ViewModel.IsPlayConversation}" Spacing="10">
+        <TextBlock Text="This game has no conversations yet."
+                   TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                   Visibility="{x:Bind ViewModel.HasNoConversations}" />
+        <CheckBox Content="Play the first one that matches"
+                  IsChecked="{x:Bind ViewModel.PlayConversationFirstMatching, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Tries the list from the top and plays the first conversation whose conditions pass and whose people are all in the party. Nothing plays when none do." />
+        <ComboBox Header="Conversation" PlaceholderText="None" HorizontalAlignment="Stretch"
+                  Visibility="{x:Bind ViewModel.PlayConversationSingle, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.Conversations}"
+                  SelectedValuePath="Key"
+                  SelectedValue="{x:Bind ViewModel.AsPlayConversation.Key, Mode=TwoWay, FallbackValue={x:Null}}" />
+        <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.PlayConversationFirstMatching, Mode=OneWay}">
+          <ItemsControl ItemsSource="{x:Bind ViewModel.PlayConversationPicks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="choices:ConversationPick">
+                <Grid ColumnSpacing="6" Margin="0,0,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <ComboBox PlaceholderText="Pick a conversation" HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind Conversations}"
+                            SelectedValuePath="Key"
+                            SelectedValue="{x:Bind Key, Mode=TwoWay}" />
+                  <Button Grid.Column="1" Content="&#xE711;" FontFamily="Segoe Fluent Icons" Command="{x:Bind RemoveCommand}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="Add" Command="{x:Bind ViewModel.AddConversationPickCommand}" />
+        </StackPanel>
+      </StackPanel>
+
       <!-- Save -->
       <StackPanel x:Name="SavePanel" x:Load="{x:Bind ViewModel.IsSave}" Spacing="10">
         <enginePicker:EnginePicker Header="Animation"
@@ -582,10 +677,10 @@
                   ItemsSource="{x:Bind ViewModel.ScrollTargets}"
                   SelectedItem="{x:Bind ViewModel.ScrollTarget, Mode=TwoWay}"
                   DisplayMemberPath="Name"
-                  ToolTipService.ToolTip="Tile: the middle of the X, Y tile below. An entity: the camera follows it until it scrolls back to the player." />
-        <engineTextBox:EngineTextBox Header="Target X" InputType="Integer"
+                  ToolTipService.ToolTip="Location: the camera centres on the X, Y pixel below. An entity: the camera follows it until it scrolls back to the player." />
+        <engineTextBox:EngineTextBox Header="{x:Bind ViewModel.AsScrollMap.TargetX, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target X (px)'}" InputType="Integer"
                                      Text="{x:Bind ViewModel.AsScrollMap.TargetX, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Target Y" InputType="Integer"
+        <engineTextBox:EngineTextBox Header="{x:Bind ViewModel.AsScrollMap.TargetY, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target Y (px)'}" InputType="Integer"
                                      Text="{x:Bind ViewModel.AsScrollMap.TargetY, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
       </StackPanel>
 
@@ -595,35 +690,7 @@
         <CheckBox Content="Can Sell" IsChecked="{x:Bind ViewModel.AsShop.CanSell, Mode=TwoWay}" />
       </StackPanel>
 
-      <!-- Show Choices -->
-      <StackPanel x:Name="ShowChoicesPanel" x:Load="{x:Bind ViewModel.IsShowChoices}" Spacing="10">
-        <engineTextBox:EngineTextBox Header="Variable To Store Choice" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsShowChoices.Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <Grid ColumnSpacing="5">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Text="Choices" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Add" Command="{x:Bind ViewModel.AddChoiceCommand}" />
-          <Button Grid.Column="2" Content="Remove" Command="{x:Bind ViewModel.RemoveChoiceCommand}" />
-        </Grid>
-        <ListView ItemsSource="{x:Bind ViewModel.AsShowChoices.Choices, Mode=OneWay}"
-                  SelectedItem="{x:Bind ViewModel.SelectedChoice, Mode=TwoWay}"
-                  SelectionMode="Single"
-                  Height="160"
-                  Background="{StaticResource MediumGreyBrush}">
-          <ListView.ItemTemplate>
-            <DataTemplate x:DataType="actions:Choice">
-              <TextBox Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                       HorizontalAlignment="Stretch" />
-            </DataTemplate>
-          </ListView.ItemTemplate>
-        </ListView>
-      </StackPanel>
-
-      <!-- Control Flow -->
+      <!-- Set Switch / Variable -->
       <StackPanel x:Name="FlowPanel" x:Load="{x:Bind ViewModel.IsFlow}" Spacing="10">
         <ComboBox Header="Condition" HorizontalAlignment="Stretch"
                   ItemsSource="{extensions:EnumValues EnumType=enums:FlowConditionType}"

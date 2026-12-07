@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using Windows.Foundation;
 using GameEngine.Models;
+using GameEngine.Scenes;
 using GameEngine.Services.GameState;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
@@ -20,7 +21,8 @@ public class CharacterImageSystem(
     IGameDataService gameDataService,
     IGameStateService gameStateService,
     IGraphicsService graphicsService,
-    HitboxSystem hitboxSystem) : IEntitySystem
+    HitboxSystem hitboxSystem,
+    MapShadow mapShadow) : IEntitySystem
 {
     #region Properties
 
@@ -104,7 +106,7 @@ public class CharacterImageSystem(
         if (state.Walks)
         {
             FindCharacter(state, position);
-            if (!gameStateService.IsTransferring && entity.GetModule<MovementModule>() is { } movementModule) Animate(state, movementModule, entity.State<MovementState>());
+            if (!gameStateService.IsTransferring && !gameStateService.IsFrozen && entity.GetModule<MovementModule>() is { } movementModule) Animate(state, movementModule, entity.State<MovementState>());
         }
 
         var viewport = Viewport(sheet, image.ImageName!, state, position.Direction);
@@ -123,23 +125,17 @@ public class CharacterImageSystem(
         sprite.Width = viewport.Width;
         sprite.Height = viewport.Height;
         sprite.SortY = position.Y + (viewport.Height * gameDataService.ScaleFactor);
+
+        // standing in a cast shadow darkens the character, judged by where the feet are, not by what overlaps on screen
+        sprite.Picture.Brightness = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
     }
 
     #endregion
 
     #region Private Methods
 
-    // a page's actions and the actions inside its branches
-    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions)
-    {
-        foreach (var action in actions)
-        {
-            yield return action;
-            if (action is not BranchAction branch) continue;
-
-            foreach (var inner in AllActions(branch.BranchActions.Concat(branch.ElseActions))) yield return inner;
-        }
-    }
+    // a page's actions and the actions inside its branches and switch cases
+    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions) => PageActions.All(actions);
 
     // a new sprite whenever the active page shows a different character
     private SceneSprite NewSprite(CharacterImageState state, CharacterImageModule image, string path)

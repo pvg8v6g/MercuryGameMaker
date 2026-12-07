@@ -7,18 +7,25 @@ namespace GameLibrary.Enumerations;
 public enum MapLayerType
 {
     // below the environments (z -2), what shows through them, like the ocean floor under the water
-    [MapLayer(Z = -3)]
+    [MapLayer(Z = -300)]
     Underlayment,
 
-    [MapLayer(Z = -1)]
+    [MapLayer(Z = -100)]
     Ground,
 
     [MapLayer(Z = 100)]
     Parallax,
 
+    // steady light: sunbeams through a window, a lamp that doesn't move
     [MapLayer(Z = 200, BlendMode = BlendMode.LinearDodge)]
     Still,
 
-    [MapLayer(Z = 200, BlendMode = BlendMode.LinearDodge)]
-    Light
+    // flickering light: a hearth, torches, candles. A map can use both layers at once
+    [MapLayer(Z = 200, BlendMode = BlendMode.LinearDodge, Flickers = true)]
+    Light,
+
+    // cast shadows on the ground (cliffs, buildings), drawn just over the ground and under everyone. Its alpha also
+    // darkens a character whose feet stand in it. Same z as the ground, it loads after it so it draws on top
+    [MapLayer(Z = -1)]
+    Shadow
 }

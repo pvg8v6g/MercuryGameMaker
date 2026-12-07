@@ -39,7 +39,7 @@
         <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250602001"/>
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742"/>
         <PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="2.0.9"/>
-        <PackageReference Include="MercuryLibrary" Version="1.0.22"/>
+        <PackageReference Include="MercuryLibrary" Version="1.0.26"/>
         <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.3.0"/>
     </ItemGroup>
 
@@ -54,8 +54,13 @@
             <SubType>Designer</SubType>
         </ApplicationDefinition>
         <Page Include="UX\Views\**\*.xaml"/>
-        <Page Include="UX\Resources\**\*.xaml"/>
         <Page Include="UX\Components\**\*.xaml"/>
+    </ItemGroup>
+
+    <!-- the views shared with the editor live in GameLibrary\Shared, compiled here as Shared\... -->
+    <ItemGroup>
+        <Page Include="..\GameLibrary\Shared\**\*.xaml" LinkBase="Shared"/>
+        <Compile Include="..\GameLibrary\Shared\**\*.cs" LinkBase="Shared"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -65,7 +70,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Folder Include="UX\Views\GameScene\" />
+        <Folder Include="UX\Views\GameScene\"/>
     </ItemGroup>
 
     <!-- the .pri path must stay short (see PriPathGuard in GameLibrary): when this project sits so deep that its output

@@ -28,8 +28,9 @@ public class PlayerSpawner(
 {
     #region Methods
 
-    // the leader standing on the spawn tile (or at the exact spot, coming in from another map), null when the game has no actors yet
-    public async Task<Entity?> Create(SpawnPoint spawn, Point? at = null)
+    // the leader standing on the spawn tile (or at the exact spot, coming in from another map, or with the top left of
+    // its feet on a pixel, sent by a page's transfer), null when the game has no actors yet
+    public async Task<Entity?> Create(SpawnPoint spawn, Point? at = null, Point? feet = null)
     {
         // the party's first actor as it is in this game (pages may have changed its look), the first actor made
         // when the party is empty
@@ -42,7 +43,27 @@ public class PlayerSpawner(
         var facing = spawn.Direction is Direction.None ? Direction.Down : spawn.Direction;
         var player = await CreateFighter(leader, at?.X ?? spriteX, at?.Y ?? spriteY, facing, "Player");
         player.Pages[0].Modules.Add(new InputModule());
+        if (feet is { } spot) await PlaceFeet(player.Pages[0], spot.X, spot.Y);
         return player;
+    }
+
+    // puts the page's sprite so the top left of its feet (its first hitbox) is exactly on x, y (unscaled map pixels),
+    // the way Move Toward lands. One without hitboxes stands with its frame's bottom middle on the bottom middle of
+    // the tile-sized spot whose top left is x, y
+    public async Task PlaceFeet(Page page, double x, double y)
+    {
+        if (page.Modules.OfType<PositionModule>().FirstOrDefault() is not { } position) return;
+
+        var hitboxes = page.Modules.OfType<EntityHitboxModule>().FirstOrDefault();
+        if (hitboxes is not null && HitboxSystem.Areas(hitboxes, position.Direction).FirstOrDefault() is { } first)
+        {
+            position.X = x - first.OffsetX;
+            position.Y = y - first.OffsetY;
+            return;
+        }
+
+        var image = page.Modules.OfType<CharacterImageModule>().FirstOrDefault();
+        (position.X, position.Y) = await StandAt(image?.ImageName, x, y);
     }
 
     // a fighter's body on the map: its sprite with its top left at x, y (unscaled), facing a way, walking and solid.

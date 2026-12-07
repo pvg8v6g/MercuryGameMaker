@@ -116,9 +116,9 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
         var pushY = turned && turn == Direction.Up && bodies.FirstOrDefault() is { } main ? spriteY + main.OffsetY - TileY : 0;
         foreach (var box in boxes) Hitboxes.Add(new PreviewBox(TileX + box.OffsetX, TileY + box.OffsetY + pushY, box.Width, box.Height));
 
-        // the caster animation plays about the middle of the character's picture, like the game
+        // the caster animation plays about the character's picture, from the animation's anchor, like the game
         var (animation, placement) = CasterAnimation(arte, turn);
-        var frames = animation is null ? [] : await Frames(animation, placement, spriteX + (spriteWidth / 2.0), spriteY + (spriteHeight / 2.0));
+        var frames = animation is null ? [] : await Frames(animation, placement, spriteX + (spriteWidth / 2.0), animation.AnchorY(spriteY, spriteHeight));
         if (version != _version) return;
 
         _frames = frames;
@@ -150,16 +150,25 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
         var effects = animation.Effekseers.Where(x => !string.IsNullOrEmpty(x.File)).Select(layer =>
         {
             var effect = new EffekseerEffect { Z = int.MaxValue };
-            layer.ApplyTo(effect, Path.Combine(graphicsService.GetEffekseerPath(), layer.File!), 1.0, turn, mirror);
+            layer.ApplyTo(effect, Path.Combine(graphicsService.GetEffekseerPath(), layer.File!), 1.0, turn, mirror, animation.Tilt);
             var (x, y) = placement?.Place(layer.X, layer.Y) ?? (layer.X, layer.Y);
             effect.X = (int) Math.Round(centerX + x);
             effect.Y = (int) Math.Round(centerY + y);
             return (Layer: layer, Effect: effect);
         }).ToArray();
 
+        // each effect's ground parts, drawn again from it under the fighter (see ShowFrame)
+        var grounds = effects.Where(x => x.Layer.GroundParts.Count > 0).Select(x =>
+        {
+            var ground = new EffekseerEffect { X = x.Effect.X, Y = x.Effect.Y, Z = int.MinValue };
+            x.Layer.ApplyGroundTo(ground, x.Effect);
+            return (x.Layer, Effect: ground);
+        }).ToArray();
+
         for (var frame = 1; frame <= animation.LastFrame(); frame++)
         {
             var cells = new List<PictureBox>();
+            cells.AddRange(grounds.Where(x => frame >= x.Layer.Frame && frame <= x.Layer.LastFrame).Select(x => x.Effect));
             cells.AddRange(effects.Where(x => frame >= x.Layer.Frame && frame <= x.Layer.LastFrame).Select(x => x.Effect));
             foreach (var effect in animation.Effects.Where(x => x.Frame == frame).OrderBy(x => x.Cell))
             {
@@ -201,10 +210,13 @@ public class ArteAnimationPreviewViewModel(IGameDataService gameDataService, IGr
         var cells = playing
             ? _frames[index]
             : _frames.Select(x => x.Where(c => c is not EffekseerEffect).ToArray()).FirstOrDefault(x => x.Length > 0) ?? [];
+        // the canvas draws in list order: Effekseer ground parts go under the fighter, everything else over it
         Sprites.Clear();
+        foreach (var ground in cells.OfType<EffekseerEffect>().Where(x => x.Source is not null)) Sprites.Add(ground);
         if (_fighter is not null) Sprites.Add(_fighter);
         foreach (var cell in cells)
         {
+            if (cell is EffekseerEffect { Source: not null }) continue;
             if (cell is EffekseerEffect effect && _started.Add(effect)) effect.Play();
             Sprites.Add(cell);
         }

@@ -10,6 +10,10 @@ namespace GameLibrary.Models.Conditions;
 [JsonDerivedType(typeof(ItemCondition), "item_condition")]
 [JsonDerivedType(typeof(ActorCondition), "actor_condition")]
 [JsonDerivedType(typeof(LevelCondition), "level_condition")]
+[JsonDerivedType(typeof(SeenCondition), "seen_condition")]
+[JsonDerivedType(typeof(InfluenceCondition), "influence_condition")]
+[JsonDerivedType(typeof(TierCondition), "tier_condition")]
+[JsonDerivedType(typeof(LocationCondition), "location_condition")]
 public abstract partial class Condition : PropertyChangedUpdater
 {
     #region Properties

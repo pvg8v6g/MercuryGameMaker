@@ -7,10 +7,13 @@ using GameEngine.Scenes;
 using GameEngine.Services.GameState;
 using GameEngine.Services.Input;
 using GameEngine.Services.Party;
+using GameEngine.Services.Save;
 using GameEngine.Services.Start;
 using GameEngine.Services.Window;
 using GameLibrary.Commands;
+using GameLibrary.Models.GameMaps;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities;
 using GameLibrary.Utilities.Collections;
 using MercuryLibrary.ImageComponents;
 
@@ -28,8 +31,18 @@ public partial class MainGameViewModel(
     IWindowService windowService,
     PartyService partyService,
     BattleHud battleHud,
+    DialogueWindow dialogueWindow,
+    DialogueBubbles dialogueBubbles,
     VictoryScreen victoryScreen,
-    GameOverScreen gameOverScreen) : BaseViewModel
+    GameOverScreen gameOverScreen,
+    TitleScreen titleScreen,
+    InfluenceNotes influenceNotes,
+    SkitStage skitStage,
+    SkitPrompt skitPrompt,
+    SaveSlotScreen saveSlotScreen,
+    TalkMenu talkMenu,
+    TalkCheck talkCheck,
+    SaveService saveService) : BaseViewModel
 {
     #region Properties
 
@@ -40,9 +53,27 @@ public partial class MainGameViewModel(
 
     public BattleHud BattleHud => battleHud;
 
+    public DialogueWindow DialogueWindow => dialogueWindow;
+
+    public DialogueBubbles DialogueBubbles => dialogueBubbles;
+
     public VictoryScreen VictoryScreen => victoryScreen;
 
     public GameOverScreen GameOverScreen => gameOverScreen;
+
+    public TitleScreen TitleScreen => titleScreen;
+
+    public InfluenceNotes InfluenceNotes => influenceNotes;
+
+    public SkitStage SkitStage => skitStage;
+
+    public SkitPrompt SkitPrompt => skitPrompt;
+
+    public SaveSlotScreen SaveSlotScreen => saveSlotScreen;
+
+    public TalkMenu TalkMenu => talkMenu;
+
+    public TalkCheck TalkCheck => talkCheck;
 
     public double GameWidth => gameDataService.GameWidth;
 
@@ -70,9 +101,22 @@ public partial class MainGameViewModel(
         windowService.GameResized -= GameResized;
         windowService.GameResized += GameResized;
         RefreshGameSize();
+
+        // a real game opens on the title screen; a test from the editor goes straight to its map
+        if (!startService.IsTest)
+        {
+            titleScreen.Open();
+            return;
+        }
+
+        await StartNewGame();
+    }
+
+    // a new game, the party is the game start's party
+    private async Task StartNewGame()
+    {
         if (startService.Find() is not { } start) return;
 
-        // a new game, the party is the game start's party
         gameStateService.ActiveParty.Clear();
         gameStateService.ActiveParty.AddRange(gameDataService.GameStart.Party.Distinct());
         gameStateService.OwnedParty.UnionWith(gameDataService.GameStart.Party);
@@ -107,7 +151,43 @@ public partial class MainGameViewModel(
 
     protected override void Update()
     {
+        // the title screen (and the slots over it) runs before any map is up
+        if (titleScreen.IsActive)
+        {
+            switch (titleScreen.Update(mapScene.Camera))
+            {
+                case TitleChoice.NewGame:
+                    StartNewGame().Forget();
+                    break;
+                case TitleChoice.Load load:
+                    LoadGame(load.Slot).Forget();
+                    break;
+            }
+
+            return;
+        }
+
         mapScene.Update();
+    }
+
+    // a saved game: its state back in place, then its map with the player where they saved, facing the same way
+    private async Task LoadGame(int slot)
+    {
+        if (saveService.Read(slot) is not { } save)
+        {
+            titleScreen.Open();
+            return;
+        }
+
+        saveService.Restore(save);
+        if (gameDataService.GameMaps.FirstOrDefault(x => x.Guid == save.MapGuid && !x.FolderOnly) is not { } map)
+        {
+            // the saved map is gone from the game data: the game start's map instead
+            if (startService.Find() is { } start) await mapScene.Load(start.Map, start.Spawn);
+            return;
+        }
+
+        await mapScene.Load(map, new SpawnPoint { Direction = save.PlayerDirection }, new Point(save.PlayerX, save.PlayerY));
     }
 
     #endregion

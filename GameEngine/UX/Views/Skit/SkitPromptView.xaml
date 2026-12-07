@@ -1,0 +1,42 @@
+<UserControl x:Class="GameEngine.UX.Views.Skit.SkitPromptView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             IsHitTestVisible="False">
+
+  <!-- the skit prompt (DialogueSystem.md 11.3): the key in a gold box, the word and the skit's title, sliding into its corner -->
+  <Border Style="{StaticResource InterfacePanelStyle}"
+          Padding="12,8,16,8"
+          Margin="24"
+          HorizontalAlignment="{x:Bind Prompt.Horizontal, Mode=OneWay}"
+          VerticalAlignment="{x:Bind Prompt.Vertical, Mode=OneWay}"
+          Opacity="{x:Bind Prompt.Opacity, Mode=OneWay}"
+          Visibility="{x:Bind Prompt.IsOpen, Mode=OneWay, FallbackValue=Collapsed}">
+    <Border.RenderTransform>
+      <TranslateTransform X="{x:Bind Prompt.Offset, Mode=OneWay}" />
+    </Border.RenderTransform>
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Border MinWidth="30"
+              Padding="8,2"
+              CornerRadius="4"
+              BorderThickness="2"
+              BorderBrush="{StaticResource InterfaceHighlightEdgeBrush}"
+              VerticalAlignment="Center">
+        <TextBlock Text="{x:Bind Prompt.Key, Mode=OneWay}"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource InterfaceHighlightEdgeBrush}"
+                   HorizontalAlignment="Center" />
+      </Border>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="{x:Bind Prompt.Word, Mode=OneWay}"
+                   Style="{StaticResource InterfaceSmallTextStyle}" />
+        <TextBlock Text="{x:Bind Prompt.Title, Mode=OneWay}"
+                   Style="{StaticResource InterfaceNameStyle}"
+                   FontSize="18" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

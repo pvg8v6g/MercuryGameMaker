@@ -14,7 +14,7 @@
              xmlns:popup="using:GameMaker.UX.Components.Popup"
              x:Name="Root"
              mc:Ignorable="d">
-    <popup:PopupShell Title="Branch Flow"
+    <popup:PopupShell Title="If"
                       PrimaryButtonText="Done"
                       SecondaryButtonText="Cancel">
         <ScrollViewer Width="440"
@@ -40,7 +40,11 @@
                     <TextBlock Text="Variable" FontWeight="Bold" />
                     <engineTextBox:EngineTextBox Header="Variable Name" PlaceholderText="None"
                                                  Text="{x:Bind ViewModel.Branch.VariableConditionName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <engineTextBox:EngineTextBox Header="Equals Value" PlaceholderText="None"
+                    <ComboBox Header="Comparison" PlaceholderText="Equals" HorizontalAlignment="Stretch"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                              SelectedItem="{x:Bind ViewModel.Branch.VariableConditionComparison, Mode=TwoWay}"
+                              ToolTipService.ToolTip="Numbers are compared as numbers (5 is less than 12), anything else as text, ignoring capitals." />
+                    <engineTextBox:EngineTextBox Header="Value" PlaceholderText="None"
                                                  Text="{x:Bind ViewModel.Branch.VariableConditionValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                 </StackPanel>
@@ -49,7 +53,7 @@
                             Visibility="{x:Bind ViewModel.Branch.ConditionType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=SelfSwitch}">
                     <TextBlock Text="Self Switch" FontWeight="Bold" />
                     <ComboBox Header="Entity" HorizontalAlignment="Stretch"
-                              ItemsSource="{x:Bind ViewModel.EntityTargets}"
+                              ItemsSource="{x:Bind ViewModel.SelfSwitchTargets}"
                               SelectedItem="{x:Bind ViewModel.SelfSwitchTarget, Mode=TwoWay}"
                               DisplayMemberPath="Name" />
                     <ComboBox Header="Self Switch Key" PlaceholderText="None" HorizontalAlignment="Stretch"
@@ -309,6 +313,62 @@
                               SelectedItem="{x:Bind ViewModel.Branch.PartyHasMoneyConditionComparison, Mode=TwoWay}" />
                     <engineTextBox:EngineTextBox Header="Value" InputType="Integer" PlaceholderText="None"
                                                  Text="{x:Bind ViewModel.Branch.PartyHasMoneyConditionValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Spacing="12"
+                            Visibility="{x:Bind ViewModel.Branch.ConditionType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Influence}">
+                    <TextBlock Text="Influence" FontWeight="Bold" />
+                    <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                              SelectedValue="{x:Bind ViewModel.InfluenceActor, Mode=TwoWay}"
+                              SelectedValuePath="Guid"
+                              DisplayMemberPath="Name" />
+                    <ComboBox Header="Comparison" PlaceholderText="Greater Than Or Equals" HorizontalAlignment="Stretch"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                              SelectedItem="{x:Bind ViewModel.Branch.InfluenceConditionComparison, Mode=TwoWay}" />
+                    <engineTextBox:EngineTextBox Header="Value" InputType="Integer" PlaceholderText="0"
+                                                 Text="{x:Bind ViewModel.Branch.InfluenceConditionValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Spacing="12"
+                            Visibility="{x:Bind ViewModel.Branch.ConditionType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=InfluenceTier}">
+                    <TextBlock Text="Influence Tier" FontWeight="Bold" />
+                    <ComboBox Header="Character" PlaceholderText="None" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.InfluenceActors}"
+                              SelectedValue="{x:Bind ViewModel.InfluenceActor, Mode=TwoWay}"
+                              SelectedValuePath="Guid"
+                              DisplayMemberPath="Name" />
+                    <ComboBox Header="Comparison" PlaceholderText="Greater Than Or Equals" HorizontalAlignment="Stretch"
+                              ItemsSource="{extensions:EnumValues EnumType=enums:Comparison}"
+                              SelectedItem="{x:Bind ViewModel.Branch.InfluenceConditionComparison, Mode=TwoWay}"
+                              ToolTipService.ToolTip="Greater Than Or Equals means at that tier or above." />
+                    <ComboBox Header="Tier" PlaceholderText="Pick a character first" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.InfluenceTierNames, Mode=OneWay}"
+                              SelectedIndex="{x:Bind ViewModel.InfluenceTierIndex, Mode=TwoWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="12"
+                            Visibility="{x:Bind ViewModel.Branch.ConditionType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=ConversationSeen}">
+                    <TextBlock Text="Conversation Seen" FontWeight="Bold" />
+                    <ComboBox Header="Conversation" PlaceholderText="None" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.Conversations}"
+                              SelectedValuePath="Key"
+                              SelectedValue="{x:Bind ViewModel.Branch.SeenConditionKey, Mode=TwoWay}" />
+                    <CheckBox Content="Seen (untick for &quot;not seen yet&quot;)"
+                              IsChecked="{x:Bind ViewModel.Branch.SeenConditionValue, Mode=TwoWay}"
+                              ToolTipService.ToolTip="A conversation counts as seen once it has played to its end." />
+                </StackPanel>
+
+                <StackPanel Spacing="12"
+                            Visibility="{x:Bind ViewModel.Branch.ConditionType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}">
+                    <TextBlock Text="Location" FontWeight="Bold" />
+                    <engineTextBox:EngineTextBox Header="Tag" PlaceholderText="camp"
+                                                 Text="{x:Bind ViewModel.Branch.LocationConditionTag, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <CheckBox Content="Is here (untick for &quot;not here&quot;)"
+                              IsChecked="{x:Bind ViewModel.Branch.LocationConditionValue, Mode=TwoWay}" />
+                    <TextBlock Text="A tag is here when the map has it (Map Settings), an area the player stands in has it, or a Location Tag action turned it on."
+                               TextWrapping="Wrap"
+                               Opacity="0.7" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

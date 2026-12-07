@@ -4,6 +4,9 @@ using GameLibrary.Tasks;
 using GameMaker.UX.Components.Popup;
 using GameMaker.UX.ViewModels.Popups.ActionEditor;
 using GameMaker.UX.ViewModels.Popups.BranchActionEditor;
+using GameMaker.UX.ViewModels.Popups.DialogueEditor;
+using GameMaker.UX.ViewModels.Popups.SwitchEditor;
+using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -21,6 +24,9 @@ using GameMaker.UX.Views.Popups.AreaEditor;
 using GameMaker.UX.Views.Popups.PathEditor;
 using GameMaker.UX.Views.Popups.PropEditor;
 using GameMaker.UX.Views.Popups.BranchActionEditor;
+using GameMaker.UX.Views.Popups.DialogueEditor;
+using GameMaker.UX.Views.Popups.SwitchEditor;
+using GameMaker.UX.Views.Popups.RandomLineEditor;
 using GameMaker.UX.Views.Popups.AnimationEffects;
 using GameMaker.UX.Views.Popups.ConditionEditor;
 using GameMaker.UX.Views.Popups.EnemyArteEditor;
@@ -152,6 +158,24 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
         return await PopupHost.Current.ShowAsync(new BranchActionEditorPopup(viewModel));
     }
 
+    public async Task<ContentDialogResult> ShowDialogueEditorPopup(DialogueEditorViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return ContentDialogResult.None;
+        return await PopupHost.Current.ShowAsync(new DialogueEditorPopup(viewModel));
+    }
+
+    public async Task<ContentDialogResult> ShowSwitchEditorPopup(SwitchEditorViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return ContentDialogResult.None;
+        return await PopupHost.Current.ShowAsync(new SwitchEditorPopup(viewModel));
+    }
+
+    public async Task<ContentDialogResult> ShowRandomLineEditorPopup(RandomLineEditorViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return ContentDialogResult.None;
+        return await PopupHost.Current.ShowAsync(new RandomLineEditorPopup(viewModel));
+    }
+
     public async Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel)
     {
         if (PopupHost.Current is null) return ContentDialogResult.None;
@@ -208,6 +232,16 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
 
         var file = await picker.PickSingleFileAsync();
         return file?.Path;
+    }
+
+    public async Task<IReadOnlyList<string>> PickFiles(params string[] extensions)
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.Window));
+
+        var files = await picker.PickMultipleFilesAsync();
+        return files is null ? [] : [.. files.Select(x => x.Path)];
     }
 
     public async Task<ContentDialogResult> ShowFillPropsPopup(FillPropsViewModel viewModel)

@@ -150,6 +150,10 @@
                       ToolTipService.ToolTip="Indoors: the world's rain and snow don't show here, their sound carries on muffled. Ash and the map's own weather still show.">
               Interior
             </CheckBox>
+            <TextBox Header="Location tags"
+                     PlaceholderText="camp, town"
+                     Text="{x:Bind ViewModel.Editor.SelectedMap.TagsText, Mode=TwoWay, FallbackValue=''}"
+                     ToolTipService.ToolTip="Words that describe this place, with commas between them. Conversations can be kept to (or away from) places by their tags, and the no-talk tag (Relationships page) stops talking here." />
 
             <TextBlock Text="Weather" FontWeight="Bold" />
             <TextBlock Foreground="{StaticResource LightGreyBrush}"

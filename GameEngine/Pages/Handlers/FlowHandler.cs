@@ -5,7 +5,7 @@ using GameLibrary.Models.Actions;
 namespace GameEngine.Pages.Handlers;
 
 /// <summary>
-/// Control Flow: sets a switch, a variable or a self switch. Timers aren't kept by the engine yet.
+/// Set Switch / Variable: sets a switch, a variable or a self switch. Timers aren't kept by the engine yet.
 /// </summary>
 public class FlowHandler(IGameStateService gameStateService) : ActionHandler<FlowAction>
 {

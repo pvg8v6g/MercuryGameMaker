@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -8,6 +9,33 @@ namespace GameLibrary.Behaviors;
 
 public static class ListViewBehaviors
 {
+    #region Item Click
+
+    // runs the command with the clicked item (the list's IsItemClickEnabled is turned on with it)
+    public static readonly DependencyProperty ItemClickCommandProperty = DependencyProperty.RegisterAttached(
+        "ItemClickCommand", typeof(ICommand), typeof(ListViewBehaviors), new PropertyMetadata(null, OnItemClickCommandChanged));
+
+    public static ICommand? GetItemClickCommand(DependencyObject obj) => (ICommand?) obj.GetValue(ItemClickCommandProperty);
+
+    public static void SetItemClickCommand(DependencyObject obj, ICommand? value) => obj.SetValue(ItemClickCommandProperty, value);
+
+    private static void OnItemClickCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not ListViewBase list) return;
+        list.ItemClick -= OnItemClick;
+        if (e.NewValue is not ICommand) return;
+        list.IsItemClickEnabled = true;
+        list.ItemClick += OnItemClick;
+    }
+
+    private static void OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (sender is not DependencyObject d || GetItemClickCommand(d) is not { } command || !command.CanExecute(e.ClickedItem)) return;
+        command.Execute(e.ClickedItem);
+    }
+
+    #endregion
+
     public static readonly DependencyProperty SelectOnRightClickProperty = DependencyProperty.RegisterAttached(
         "SelectOnRightClick", typeof(bool), typeof(ListViewBehaviors), new PropertyMetadata(false, OnSelectOnRightClickChanged));
 

@@ -18,6 +18,10 @@ public partial class MoveTowardMovement : Movement
         set => SetField(ref field, value);
     }
 
+    /// <summary>
+    /// The location in map pixels: where the top left of the walker's feet (its first hitbox) ends up, exactly. 336, 384
+    /// on a 48 grid puts the feet at the top of tile 7, 8. Any pixel works, not only a tile's corner.
+    /// </summary>
     public int TargetX
     {
         get;
@@ -30,10 +34,21 @@ public partial class MoveTowardMovement : Movement
         set => SetField(ref field, value);
     }
 
+    /// <summary>
+    /// The location is counted from the top left of the entity whose route this is (a door, the stairs) instead of
+    /// the map's corner, so the route still works when that entity is moved or made from a common entity.
+    /// </summary>
+    public bool FromSelf
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     public override string ToString() => TargetType switch
     {
         MovementTarget.Player => "Move Toward Player",
         MovementTarget.Entity => $"Move Toward Entity {TargetEntityId:000}",
-        _ => $"Move Toward Location: {TargetX}, {TargetY}"
+        MovementTarget.ThisEntity => "Move Toward This Entity (lines up next to it)",
+        _ => $"Move Toward Location: {TargetX}, {TargetY} px{(FromSelf ? " from this entity" : string.Empty)}"
     };
 }

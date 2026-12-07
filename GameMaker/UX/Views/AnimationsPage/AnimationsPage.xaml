@@ -5,12 +5,15 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:animationsPage="using:GameMaker.UX.ViewModels.AnimationsPage"
+      xmlns:animationsModels="using:GameMaker.UX.Models.AnimationsPage"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
       xmlns:enginePanel="using:GameMaker.UX.Components.EnginePanel"
       xmlns:tintEditor="using:GameMaker.UX.Components.TintEditor"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:mercury="using:MercuryLibrary.CanvasComponents"
       xmlns:fields="using:GameMaker.UX.Components.Fields"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance animationsPage:AnimationsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
@@ -41,20 +44,15 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
   </Page.Resources>
-  <!-- An animation is a card saying how long it plays, what's in it and who plays it, over the frame editor -->
+  <!-- The list runs the full height on the left. On the right, one scroller holds the animation's card (how long it
+       plays, what's in it, who plays it, and its settings) with the frame editor under it, as tall as the scroller shows -->
   <Grid ColumnSpacing="16"
-        RowSpacing="12"
         Padding="5">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="300" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
-    <engineListView:EngineListView Grid.RowSpan="2"
-                                   ItemsSource="{x:Bind ViewModel.GameDataService.Animations}"
+    <engineListView:EngineListView ItemsSource="{x:Bind ViewModel.GameDataService.Animations}"
                                    SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
                                    NewCommand="{x:Bind ViewModel.NewEntityCommand}"
                                    NewCommandParameter="New Animation"
@@ -64,7 +62,6 @@
                                    CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}" />
     <!-- nothing picked -->
     <StackPanel Grid.Column="1"
-                Grid.RowSpan="2"
                 Spacing="8"
                 MaxWidth="520"
                 HorizontalAlignment="Center"
@@ -82,14 +79,12 @@
                  TextAlignment="Center" />
     </StackPanel>
 
-    <!-- the card, then the frame editor, scrolling together so the editor always gets a full window's height -->
-    <ScrollViewer x:Name="PageScroller"
+    <ScrollViewer x:Name="AnimationScroller"
                   Grid.Column="1"
-                  Grid.RowSpan="2"
                   Padding="0,0,14,0"
-                  IsTabStop="False"
                   Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
       <StackPanel Spacing="12">
+        <!-- the card: the settings sit side by side so it stays short -->
         <fields:RecordCard Record="{x:Bind ViewModel.SelectedEntity, Mode=OneWay}"
                            ShowsIcon="False"
                            NamePlaceholder="Animation name"
@@ -97,21 +92,49 @@
                            Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
                            HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
                            UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}">
-          <CheckBox IsChecked="{x:Bind ViewModel.SelectedEntity.PlaysBehind, Mode=TwoWay, FallbackValue=False}"
-                    behaviors:PointerCursorBehavior.CursorType="Hand">
-            <StackPanel>
-              <TextBlock Text="Play Behind Everyone" />
-              <TextBlock Text="Drawn over the ground but behind every character and prop, so busy battles aren't buried under effects. Its shockwaves and heat only bend the ground."
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <CheckBox VerticalAlignment="Top"
+                      IsChecked="{x:Bind ViewModel.SelectedEntity.PlaysBehind, Mode=TwoWay, FallbackValue=False}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand">
+              <StackPanel>
+                <TextBlock Text="Play Behind Everyone" />
+                <TextBlock Text="Drawn over the ground but behind every character and prop, so busy battles aren't buried under effects. Its shockwaves and heat only bend the ground."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+            </CheckBox>
+            <StackPanel Grid.Column="1"
+                        Spacing="4">
+              <ComboBox Header="Anchor"
+                        ItemsSource="{extensions:EnumValues EnumType=enums:AnimationAnchor}"
+                        ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                        SelectedItem="{x:Bind ViewModel.SelectedEntity.Anchor, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" />
+              <TextBlock Text="Where on the target its 0,0 sits, for cells, shockwaves, heat, lightning and Effekseer effects alike. Characters differ in height, so a ground slam anchored to the feet lands at the feet of a slime and a hero alike."
                          Style="{StaticResource FieldCaptionStyle}" />
             </StackPanel>
-          </CheckBox>
+            <StackPanel Grid.Column="2"
+                        Spacing="4">
+              <NumberBox Header="Tilt"
+                         Minimum="-90"
+                         Maximum="90"
+                         SmallChange="5"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedEntity.Tilt, Mode=TwoWay, FallbackValue=0}" />
+              <TextBlock Text="Leans its Effekseer effects back, in degrees, to lay them on the ground for the 3/4 view. The packs are drawn flat-on, so a magic circle faces the screen; 40 lays it under the feet. Things that rise get shorter as it leans. Cells, shockwaves, heat and lightning stay as drawn."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+          </Grid>
         </fields:RecordCard>
 
-        <!-- as tall as the page shows: scroll past the card and the frame editor fills the window -->
+        <!-- the frame editor, as tall as the scroller shows: scroll down past the card to have all of it -->
         <enginePanel:EnginePanel x:Name="AnimationFramesPanel"
-                                 Title="Animation Frames"
-                                 MinHeight="640"
-                                 Height="{x:Bind PageScroller.ViewportHeight, Mode=OneWay}">
+                                 Height="{x:Bind AnimationScroller.ViewportHeight, Mode=OneWay}"
+                                 Title="Animation Frames">
           <Grid ColumnSpacing="10"
                 RowSpacing="10"
                 MaxHeight="{x:Bind AnimationFramesPanel.ScrollerViewportHeight, Mode=OneWay}">
@@ -226,6 +249,8 @@
                           <RowDefinition Height="Auto" />
                           <RowDefinition Height="Auto" />
                           <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <ComboBox Grid.ColumnSpan="2"
                                   Header="Effect"
@@ -238,17 +263,16 @@
                                    SmallChange="1"
                                    SpinButtonPlacementMode="Inline"
                                    Value="{x:Bind ViewModel.FrameEffekseer.X, Mode=TwoWay, FallbackValue=0}"
-                                   ToolTipService.ToolTip="Moves the effect from the middle of the target, in pixels." />
+                                   ToolTipService.ToolTip="Moves the effect from the target's anchor (its middle, feet or head), in pixels." />
                         <NumberBox Grid.Row="1"
                                    Grid.Column="1"
                                    Header="Y"
                                    SmallChange="1"
                                    SpinButtonPlacementMode="Inline"
                                    Value="{x:Bind ViewModel.FrameEffekseer.Y, Mode=TwoWay, FallbackValue=0}"
-                                   ToolTipService.ToolTip="Moves the effect from the middle of the target, in pixels." />
+                                   ToolTipService.ToolTip="Moves the effect from the target's anchor (its middle, feet or head), in pixels." />
                         <NumberBox Grid.Row="2"
                                    Header="Scale"
-                                   Minimum="0.05"
                                    SmallChange="0.05"
                                    SpinButtonPlacementMode="Inline"
                                    Value="{x:Bind ViewModel.FrameEffekseer.Scale, Mode=TwoWay, FallbackValue=1}"
@@ -275,7 +299,55 @@
                                    SpinButtonPlacementMode="Inline"
                                    Value="{x:Bind ViewModel.FrameEffekseer.Length, Mode=TwoWay, FallbackValue=60}"
                                    ToolTipService.ToolTip="How many frames it plays at normal speed (60 is a second). Filled in from the effect the first time a newly picked effect plays." />
-                        <TextBlock Grid.Row="4"
+                        <ToggleSwitch Grid.Row="4"
+                                      Grid.ColumnSpan="2"
+                                      Header="Screen Dim"
+                                      OffContent="Off"
+                                      OnContent="Full Screen"
+                                      IsOn="{x:Bind ViewModel.FrameEffekseer.ScreenDim, Mode=TwoWay, FallbackValue=False}"
+                                      ToolTipService.ToolTip="Many effects darken the screen behind themselves, or flash all of it. Off leaves that out. Full Screen covers the whole screen with it whatever the effect's size, for powerful artes. Effects that have neither look the same either way." />
+                        <!-- the effect's parts, untick one to leave it out -->
+                        <StackPanel Grid.Row="5"
+                                    Grid.ColumnSpan="2"
+                                    Spacing="4">
+                          <TextBlock Text="Parts" />
+                          <TextBlock Opacity="0.7"
+                                     TextWrapping="Wrap"
+                                     Text="Untick a part to leave it out, such as one burst far bigger than the rest. Size is in the effect's own units, so the odd one out stands out. On The Ground draws a part under the characters, like a magic circle under the feet, while the rest goes over them." />
+                          <ScrollViewer MaxHeight="260"
+                                        Padding="0,0,12,0">
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.FrameEffekseerParts}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="animationsModels:EffekseerPartRow">
+                                  <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                      <ColumnDefinition Width="*" />
+                                      <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{x:Bind IsShown, Mode=TwoWay}"
+                                              behaviors:PointerCursorBehavior.CursorType="Hand">
+                                      <StackPanel>
+                                        <TextBlock Text="{x:Bind Name}" />
+                                        <TextBlock Text="{x:Bind Details}"
+                                                   Opacity="0.7"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap" />
+                                      </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox Grid.Column="1"
+                                              Content="On The Ground"
+                                              MinWidth="0"
+                                              VerticalAlignment="Top"
+                                              IsChecked="{x:Bind IsOnGround, Mode=TwoWay}"
+                                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                                              ToolTipService.ToolTip="Drawn under the characters standing on the target's level, like a magic circle under the feet. The rest of the effect is drawn over them." />
+                                  </Grid>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ScrollViewer>
+                        </StackPanel>
+                        <TextBlock Grid.Row="6"
                                    Grid.ColumnSpan="2"
                                    Opacity="0.7"
                                    TextWrapping="Wrap"

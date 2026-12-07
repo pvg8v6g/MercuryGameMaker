@@ -4,7 +4,9 @@ using GameEngine.Models;
 using GameEngine.Models.Battle;
 using GameEngine.Scenes;
 using GameEngine.Services.GameState;
+using GameLibrary.Models.Artes;
 using GameLibrary.Services.GameData;
+using GameLibrary.Services.Graphics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -20,7 +22,8 @@ namespace GameEngine.Interface;
 public partial class BattleHud(
     IGameStateService gameStateService,
     IGameDataService gameDataService,
-    InterfaceImages images) : ScreenLayer
+    InterfaceImages images,
+    Services.Start.IStartService startService) : ScreenLayer
 {
     #region Constants
 
@@ -50,6 +53,10 @@ public partial class BattleHud(
 
     private readonly DispatcherQueue _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
     private ActiveBattle? _shown;
+
+    // the leader's arte keys the HUD was built with. The battle fills them in when it begins, which can be a moment after
+    // the HUD first shows it (while the screen fades in), so a new set builds the HUD again
+    private Arte?[]? _slotsShown;
 
     // the rows for the battle that's shown, in the battle's fighter order, made on the ui thread
     private (BattleFighter fighter, HudFighter row)[] _rows = [];
@@ -171,9 +178,11 @@ public partial class BattleHud(
     public override void Update(GameCamera camera)
     {
         var battle = gameStateService.Battle is { IsEnding: false, Fighters.Count: > 0 } current ? current : null;
-        if (battle != _shown)
+        var keys = battle?.Fighters.FirstOrDefault(x => x.IsLeader)?.Slots;
+        if (battle != _shown || keys != _slotsShown)
         {
             _shown = battle;
+            _slotsShown = keys;
             if (battle is null) _dispatcherQueue.TryEnqueue(Close);
             else _ = Open(battle);
             return;
@@ -187,7 +196,7 @@ public partial class BattleHud(
         var offsetX = -Math.Round(camera.X);
         var offsetY = -Math.Round(camera.Y);
         var leader = battle.Fighters.FirstOrDefault(x => x.IsLeader);
-        var slots = SlotValues(leader);
+        var slots = SlotValues(leader, startService.ArteTest is not null);
         var items = ItemValues(battle);
         var cast = leader is { Casting: not null, CastTotal: > 0 } caster
             ? ((double?) (1.0 - (caster.CastLeft / (double) caster.CastTotal)), BarSpot(caster.Body, scale))
@@ -356,7 +365,8 @@ public partial class BattleHud(
     }
 
     // each slot: how much of its cooldown is left (0 ready), short of Mana, being cast
-    private static (double fraction, bool noMana, bool casting)[] SlotValues(BattleFighter? leader)
+    // an arte test's leader never runs short (Mana doesn't count for it), so no key shows as short of Mana
+    private static (double fraction, bool noMana, bool casting)[] SlotValues(BattleFighter? leader, bool ignoresMana)
     {
         var values = new (double, bool, bool)[SlotLabels.Length];
         if (leader is null) return values;
@@ -366,7 +376,7 @@ public partial class BattleHud(
             if (leader.Slots.ElementAtOrDefault(i) is not { } arte) continue;
 
             var fraction = leader.Cooldowns.TryGetValue(arte.Guid, out var cooldown) && cooldown.Total > 0 ? cooldown.Left / (double) cooldown.Total : 0;
-            values[i] = (fraction, leader.Stats.Mana < arte.Cost, leader.Casting == arte);
+            values[i] = (fraction, !ignoresMana && leader.Stats.Mana < arte.Cost, leader.Casting == arte);
         }
 
         return values;

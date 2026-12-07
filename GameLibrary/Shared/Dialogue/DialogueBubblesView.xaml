@@ -1,0 +1,57 @@
+<UserControl x:Class="GameLibrary.Shared.Dialogue.DialogueBubblesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:dialogue="using:GameLibrary.Dialogue"
+             xmlns:behaviors="using:GameLibrary.Behaviors"
+             mc:Ignorable="d"
+             IsHitTestVisible="False">
+
+  <!-- the speech bubbles (DialogueSystem.md 8.10): the window's dark panel and gold edge, rounded, with a tail pointing
+       down at the speaker's head, the bubble and tail one shape. Placed in screen pixels by DialogueBubbleLayout.
+       Shared source: the game and the editor's preview each compile this same file -->
+  <ItemsControl ItemsSource="{x:Bind Bubbles.Bubbles, Mode=OneWay}"
+                Visibility="{x:Bind Bubbles.IsVisible, Mode=OneWay, FallbackValue=Collapsed}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <Canvas />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="dialogue:DialogueBubbleModel">
+        <!-- the canvas keeps the bubble where it says: an items control's item can't be moved with Canvas.Left itself -->
+        <Canvas>
+          <Grid Canvas.Left="{x:Bind X, Mode=OneWay}"
+                Canvas.Top="{x:Bind Y, Mode=OneWay}"
+                Width="{x:Bind Width, Mode=OneWay}"
+                Height="{x:Bind Height, Mode=OneWay}"
+                Opacity="{x:Bind Opacity, Mode=OneWay}">
+            <Path Data="{x:Bind Shape, Mode=OneWay}"
+                  Fill="{StaticResource InterfacePanelBrush}"
+                  Stroke="{StaticResource InterfacePanelEdgeBrush}"
+                  StrokeThickness="2" />
+            <StackPanel Height="{x:Bind BodyHeight, Mode=OneWay}"
+                        VerticalAlignment="Top"
+                        Padding="12,8">
+              <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                         Foreground="{x:Bind NameBrush, Mode=OneWay}"
+                         FontFamily="Segoe UI"
+                         FontSize="14"
+                         FontWeight="SemiBold"
+                         Height="20"
+                         Visibility="{x:Bind HasName, Mode=OneWay}" />
+              <RichTextBlock FontFamily="Segoe UI"
+                             FontSize="18"
+                             LineHeight="25"
+                             LineStackingStrategy="BlockLineHeight"
+                             TextWrapping="Wrap"
+                             IsTextSelectionEnabled="False"
+                             behaviors:DialogueTextBehavior.Text="{x:Bind Text, Mode=OneWay}" />
+            </StackPanel>
+          </Grid>
+        </Canvas>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

@@ -29,6 +29,11 @@ public partial class PropTool(
 
     private MapPropModel? _drag;
     private Point _dragOffset;
+
+    // where the press would put it: it stays where it is (on the grid or not) until the cursor reaches another spot,
+    // so a click or double click never snaps it
+    private Point? _pressTarget;
+
     private MapProp? _copied;
     private bool _hovering;
 
@@ -161,6 +166,7 @@ public partial class PropTool(
 
             _drag = prop;
             _dragOffset = new Point(world.X - prop.Placed.X, world.Y - prop.Placed.Y);
+            _pressTarget = Base(new Point(prop.Placed.X, prop.Placed.Y));
             OnPropertyChanged(nameof(IsGhostShown));
             return;
         }
@@ -187,6 +193,12 @@ public partial class PropTool(
         if (_drag is null) return;
 
         var target = Base(new Point(world.X - _dragOffset.X, world.Y - _dragOffset.Y));
+        if (_pressTarget is { } pressed)
+        {
+            if ((int) pressed.X == (int) target.X && (int) pressed.Y == (int) target.Y) return;
+            _pressTarget = null;
+        }
+
         if ((int) target.X == _drag.Placed.X && (int) target.Y == _drag.Placed.Y) return;
 
         _drag.MoveTo((int) target.X, (int) target.Y);
@@ -198,6 +210,7 @@ public partial class PropTool(
     {
         if (_drag is null) return;
         _drag = null;
+        _pressTarget = null;
         OnPropertyChanged(nameof(IsGhostShown));
         editor.RebuildScene();
     }

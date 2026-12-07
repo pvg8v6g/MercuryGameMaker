@@ -67,10 +67,19 @@ public class AnimationsPageViewModel(
     // the Effekseer effects showing while the animation plays, one per effect, started when it first shows. They only
     // play live, so stepping through frames doesn't show them
     private readonly Dictionary<AnimationEffekseer, EffekseerEffect> _playingEffekseers = [];
+
+    // the sprites drawing each playing effect's ground parts under the actor
+    private readonly Dictionary<AnimationEffekseer, EffekseerEffect> _groundEffekseers = [];
     private const int EffekseerZ = 1_000;
 
     // effects picked since they last played, whose length is read from the effect when it plays
     private readonly HashSet<AnimationEffekseer> _measureLength = [];
+
+    // each effect file's parts, read once: the list is rebuilt as frames change while the animation plays
+    private readonly Dictionary<string, IReadOnlyList<EffekseerPart>> _effekseerParts = [];
+
+    // the layer and file the parts list shows, so it's only rebuilt when either changes
+    private (AnimationEffekseer? Layer, string? File) _partsShown;
 
     // the animation the card at the top describes, watched so the card follows every edit
     private Animation? _described;
@@ -273,11 +282,18 @@ public class AnimationsPageViewModel(
         {
             if (value is null || FrameEffekseer is not { } layer || layer.File == value) return;
 
+            // the hidden parts are numbered for the effect they were picked in
             layer.File = value;
+            layer.HiddenParts = [];
+            layer.GroundParts = [];
             _measureLength.Add(layer);
             OnPropertyChanged();
+            RefreshFrameEffekseerParts();
         }
     }
+
+    // the parts of the frame's effect, each ticked while it's drawn
+    public ObservableCollection<EffekseerPartRow> FrameEffekseerParts { get; } = [];
 
     // the lightning's colour for the colour picker (saved as #RRGGBB)
     public Windows.UI.Color LightningColor
@@ -372,6 +388,9 @@ public class AnimationsPageViewModel(
         get;
         private set => SetField(ref field, value);
     }
+
+    // the height the animation's 0,0 sits at on the actor, from its anchor (the actor's middle, feet or head)
+    private double CenterY => SelectedEntity?.AnchorY(AnchorY, AnchorHeight) ?? AnchorY + (AnchorHeight / 2.0);
 
     private double CanvasWidth
     {
@@ -483,7 +502,13 @@ public class AnimationsPageViewModel(
     private static System.Collections.Specialized.INotifyCollectionChanged[] Parts(Animation animation) =>
         [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Effekseers, animation.Sounds];
 
-    private void OnDescribedChanged(object? sender, EventArgs e) => RefreshInsights();
+    private void OnDescribedChanged(object? sender, EventArgs e)
+    {
+        RefreshInsights();
+
+        // a new anchor moves everything on the actor
+        if (e is System.ComponentModel.PropertyChangedEventArgs { PropertyName: nameof(Animation.Anchor) }) _ = RebuildSprites();
+    }
 
     private void RefreshInsights()
     {
@@ -549,16 +574,36 @@ public class AnimationsPageViewModel(
         OnPropertyChanged(nameof(StartsEffekseer));
         OnPropertyChanged(nameof(FrameEffekseer));
         OnPropertyChanged(nameof(FrameEffekseerFile));
+        RefreshFrameEffekseerParts();
     }
 
-    // the Effekseer effects going on the selected frame while the animation plays, around the middle of the actor
-    // the way the game places them. Each starts the first time it shows
-    private IEnumerable<PictureBox> FrameEffekseers()
+    private void RefreshFrameEffekseerParts()
+    {
+        var layer = FrameEffekseer;
+        if (_partsShown == (layer, layer?.File)) return;
+
+        _partsShown = (layer, layer?.File);
+        FrameEffekseerParts.Clear();
+        if (layer?.File is not { Length: > 0 } file) return;
+
+        if (!_effekseerParts.TryGetValue(file, out var parts))
+        {
+            parts = EffekseerPart.Read(Path.Combine(graphicsService.GetEffekseerPath(), file));
+            _effekseerParts[file] = parts;
+        }
+
+        foreach (var part in parts) FrameEffekseerParts.Add(new EffekseerPartRow(part, layer));
+    }
+
+    // the Effekseer effects going on the selected frame while the animation plays, around the actor's anchor the way
+    // the game places them. Each starts the first time it shows. Their ground parts are drawn by a second sprite each,
+    // in ground, which goes under the actor
+    private IEnumerable<PictureBox> FrameEffekseers(List<PictureBox> ground)
     {
         if (!IsPlaying || SelectedEntity is not { } animation) yield break;
 
         var centerX = AnchorX + (AnchorWidth / 2.0);
-        var centerY = AnchorY + (AnchorHeight / 2.0);
+        var centerY = CenterY;
         var frame = SelectedFrame;
         foreach (var layer in animation.Effekseers.Where(x => frame >= x.Frame && frame <= x.LastFrame))
         {
@@ -568,15 +613,29 @@ public class AnimationsPageViewModel(
             if (!_playingEffekseers.TryGetValue(layer, out var effect))
             {
                 effect = new EffekseerEffect { Z = EffekseerZ };
-                layer.ApplyTo(effect, path, 1.0);
+                layer.ApplyTo(effect, path, 1.0, tilt: animation.Tilt);
                 effect.Play();
                 _playingEffekseers[layer] = effect;
             }
 
-            layer.ApplyTo(effect, path, 1.0);
+            layer.ApplyTo(effect, path, 1.0, tilt: animation.Tilt);
             effect.X = (int) (centerX + layer.X);
             effect.Y = (int) (centerY + layer.Y);
             MeasureLength(layer, effect);
+            if (layer.GroundParts.Count > 0)
+            {
+                if (!_groundEffekseers.TryGetValue(layer, out var under))
+                {
+                    under = new EffekseerEffect { Z = DistortionZ };
+                    _groundEffekseers[layer] = under;
+                }
+
+                layer.ApplyGroundTo(under, effect);
+                under.X = effect.X;
+                under.Y = effect.Y;
+                ground.Add(under);
+            }
+
             yield return effect;
         }
     }
@@ -592,14 +651,14 @@ public class AnimationsPageViewModel(
 
     private void OnFrameDistortionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _ = RebuildSprites();
 
-    // the shockwaves and heat going on the selected frame, around the middle of the actor the way the game places
-    // them around the target. The editor draws at a scale of 1
+    // the shockwaves and heat going on the selected frame, around the actor's anchor the way the game places them
+    // around the target. The editor draws at a scale of 1
     private IEnumerable<PictureBox> FrameDistortions()
     {
         if (SelectedEntity is not { } animation) yield break;
 
         var centerX = AnchorX + (AnchorWidth / 2.0);
-        var centerY = AnchorY + (AnchorHeight / 2.0);
+        var centerY = CenterY;
         var frame = SelectedFrame;
         foreach (var shockwave in animation.Shockwaves.Where(x => frame >= x.Frame && frame <= x.LastFrame))
         {
@@ -720,6 +779,7 @@ public class AnimationsPageViewModel(
 
         IsPlaying = false;
         _playingEffekseers.Clear();
+        _groundEffekseers.Clear();
         SelectedFrame = _tempFrame;
     }
 
@@ -820,10 +880,10 @@ public class AnimationsPageViewModel(
 
     private (int X, int Y) EffectToSpritePosition(AnimationEffect effect, Rect? viewport)
     {
-        // 0,0 on the animation form maps to the center of the anchor, aligned with
+        // 0,0 on the animation form maps to the actor's middle across and its anchor's height, aligned with
         // the center of the sprite's viewport (not its top-left corner).
         var centerX = AnchorX + AnchorWidth / 2.0 + effect.X;
-        var centerY = AnchorY + AnchorHeight / 2.0 + effect.Y;
+        var centerY = CenterY + effect.Y;
         var halfWidth = (viewport?.Width ?? 0) / 2.0;
         var halfHeight = (viewport?.Height ?? 0) / 2.0;
         return ((int) (centerX - halfWidth), (int) (centerY - halfHeight));
@@ -1079,8 +1139,12 @@ public class AnimationsPageViewModel(
         // never renders a half-cleared collection mid-rebuild (prevents flicker)
         // the actor stands under every cell, shockwaves and heat bend it but not the cells
         // the backdrop goes first: the canvas draws in list order and a distortion bends everything before it
+        // the Effekseer effects' ground parts lie under the actor, the rest of them goes over the cells
+        var ground = new List<PictureBox>();
+        var effekseers = FrameEffekseers(ground).ToList();
         var rebuilt = new List<PictureBox>();
         if (_backdropSprite is not null) rebuilt.Add(_backdropSprite);
+        rebuilt.AddRange(ground);
         if (_actorSprite is not null) rebuilt.Add(_actorSprite);
         rebuilt.AddRange(FrameDistortions());
 
@@ -1113,7 +1177,7 @@ public class AnimationsPageViewModel(
         }
 
         // the Effekseer effects go over the cells, like the game
-        rebuilt.AddRange(FrameEffekseers());
+        rebuilt.AddRange(effekseers);
 
         // Swap the contents in one tight synchronous batch
         Sprites.Clear();

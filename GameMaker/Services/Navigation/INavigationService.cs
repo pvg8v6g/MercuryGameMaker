@@ -2,6 +2,9 @@
 using GameLibrary.Tasks;
 using GameMaker.UX.ViewModels.Popups.ActionEditor;
 using GameMaker.UX.ViewModels.Popups.BranchActionEditor;
+using GameMaker.UX.ViewModels.Popups.DialogueEditor;
+using GameMaker.UX.ViewModels.Popups.SwitchEditor;
+using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -45,6 +48,12 @@ public interface INavigationService
 
     Task<ContentDialogResult> ShowBranchActionEditorPopup(BranchActionEditorViewModel viewModel);
 
+    Task<ContentDialogResult> ShowDialogueEditorPopup(DialogueEditorViewModel viewModel);
+
+    Task<ContentDialogResult> ShowSwitchEditorPopup(SwitchEditorViewModel viewModel);
+
+    Task<ContentDialogResult> ShowRandomLineEditorPopup(RandomLineEditorViewModel viewModel);
+
     Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel);
 
     Task<ContentDialogResult> ShowMapSettingsPopup(MapSettingsViewModel viewModel);
@@ -63,6 +72,9 @@ public interface INavigationService
 
     // the full path of a file the user picks, null when cancelled. extensions like ".json"
     Task<string?> PickFile(params string[] extensions);
+
+    // the full paths of the files the user picks, empty when cancelled
+    Task<IReadOnlyList<string>> PickFiles(params string[] extensions);
 
     Task<ContentDialogResult> ShowFillPropsPopup(FillPropsViewModel viewModel);
 

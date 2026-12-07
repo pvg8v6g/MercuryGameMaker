@@ -12,6 +12,9 @@ public interface IGameStateService
 {
     bool IsTransferring { get; set; }
 
+    // a won battle's Victory banner has started: the map is frozen and nobody moves, until the battle ends
+    bool IsFrozen { get; set; }
+
     // set when the player walks off a connected edge, the scene loads the map on its next update
     EdgeTransfer? EdgeTransfer { get; set; }
 
@@ -25,6 +28,28 @@ public interface IGameStateService
 
     // the enemies the player has inspected (their bestiary entry is filled in), their Life bars show in battle
     HashSet<Guid> InspectedEnemies { get; }
+
+    // how long this game has been played, counted while a map is up; saved with the game
+    TimeSpan PlayTime { get; set; }
+
+    // each actor's influence, made at its start value the first time it's needed; saved with the game
+    Dictionary<Guid, int> Influence { get; }
+
+    // the conversations played to their end, by Key (capitals ignored), for Seen conditions; saved with the game
+    HashSet<string> SeenConversations { get; }
+
+    // the same Keys in the order they were first seen, for an optional "past talks" menu
+    List<string> TalkLog { get; }
+
+    // location tags a page turned on (Location Tag), on wherever the player goes until a page turns them off; saved
+    HashSet<string> LocationTagsAdded { get; }
+
+    // the talk board's pacing: each character who has had their one new talk, with the chapter variable's value then.
+    // Refreshing the board empties it, and a new chapter value lets them talk again; saved with the game
+    Dictionary<Guid, string> TalkPacing { get; }
+
+    // seconds the player must still be free on the field before the next skit is offered; saved with the game
+    double SkitCooldown { get; set; }
 
     MapEntity? Player { get; set; }
 

@@ -23,6 +23,12 @@ public class RouteState
 
     public int WaitUpdates { get; set; }
 
+    // Move Toward a spot walks its last pixels across first, or up/down first once across was blocked (the spot is
+    // in a gap, like stairs in a wall). It swaps a few times before it counts as blocked
+    public bool UpDownFirst { get; set; }
+
+    public int OrderSwaps { get; set; }
+
     // the tile Place Randomly last put the entity on, so the next entity placed picks another one
     public (int X, int Y)? PlacedTile { get; set; }
 

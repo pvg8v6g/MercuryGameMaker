@@ -1,5 +1,6 @@
 using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
+using GameLibrary.Utilities;
 using GameLibrary.Utilities.Collections;
 
 namespace GameMaker.UX.ViewModels.TroopsPage;
@@ -36,6 +37,7 @@ public static class TroopInsights
         }
 
         if (troop.Bgm?.Name is { Length: > 0 } music) parts.Add($"Plays {music}.");
+        if (troop.Transition is { } transition) parts.Add($"Starts with {transition.GetDisplayName()} instead of the game's transition.");
         return string.Join(" ", parts);
     }
 

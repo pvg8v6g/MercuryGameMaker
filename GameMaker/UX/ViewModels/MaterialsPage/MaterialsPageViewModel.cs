@@ -12,7 +12,7 @@ namespace GameMaker.UX.ViewModels.MaterialsPage;
 /// </summary>
 public class MaterialsPageViewModel(IGameDataService gameDataService, IJsonService jsonService) : BasicItemPageViewModel<Material>(gameDataService, jsonService)
 {
-    protected override ObservableCollection<Material> EntityCollection => gameDataService.Materials;
+    protected override ObservableCollection<Material> EntityCollection => GameDataService.Materials;
 
     protected override string Kind => "A crafting material or a valuable to sell";
 

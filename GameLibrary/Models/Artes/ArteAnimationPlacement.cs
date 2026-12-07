@@ -48,9 +48,6 @@ public partial class ArteAnimationPlacement : PropertyChangedUpdater
 
     #region Methods
 
-    // the same turn and mirror without the move, for an animation that plays where its target is (the target animation)
-    public ArteAnimationPlacement WithoutOffset() => new() { Rotation = Rotation, Mirror = Mirror, MirrorVertical = MirrorVertical };
-
     // a spot in the animation (unscaled pixels from the character's middle), mirrored, turned and moved
     public (double X, double Y) Place(double x, double y)
     {

@@ -46,6 +46,15 @@ public partial class Arte : BaseModel
         set => SetField(ref field, value);
     } = EffectScope.Enemies;
 
+    // its own cast animation, playing on the user over and over while it casts instead of the game's (GameSettings
+    // .CastAnimation). None uses the game's. Only an arte with a cast time is cast
+    public Guid? CastAnimation
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // plays on the user when the arte goes off: once the cast is done, or straight away for one without a cast
     public Guid? CasterAnimation
     {
         get;

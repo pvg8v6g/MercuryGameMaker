@@ -5,11 +5,14 @@ using MercuryLibrary.ImageComponents;
 namespace GameEngine.Models;
 
 /// <summary>
-/// The animations playing on an entity.
+/// The animations playing on an entity, and the one its active page loops.
 /// </summary>
 public class AnimationState
 {
     public List<PlayingAnimation> Playing { get; } = [];
+
+    // the active page's looping animation as it plays now, started again each time it ends
+    public PlayingAnimation? Loop { get; set; }
 }
 
 /// <summary>
@@ -22,6 +25,7 @@ public class PlayingAnimation(Animation animation, int lastFrame)
 
     private readonly Dictionary<int, SceneSprite> _cells = [];
     private readonly Dictionary<object, SceneSprite> _distortions = [];
+    private readonly Dictionary<AnimationEffekseer, SceneSprite> _grounds = [];
 
     #endregion
 
@@ -84,6 +88,17 @@ public class PlayingAnimation(Animation animation, int lastFrame)
         effect.Play();
         sprite = new SceneSprite(effect);
         _distortions[source] = sprite;
+        return sprite;
+    }
+
+    // the sprite drawing the Effekseer effect's ground parts under the characters. It plays nothing of its own: it
+    // draws the effect's sprite's playing effect again
+    public SceneSprite EffekseerGround(AnimationEffekseer source)
+    {
+        if (_grounds.TryGetValue(source, out var sprite)) return sprite;
+
+        sprite = new SceneSprite(new EffekseerEffect());
+        _grounds[source] = sprite;
         return sprite;
     }
 

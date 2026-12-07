@@ -37,6 +37,10 @@ public partial class EntityTransferAction : PageAction, IEntityTargetAction
         set => SetField(ref field, value);
     }
 
+    /// <summary>
+    /// The spot in map pixels, like Move Toward: where the top left of its feet (its first hitbox) ends up, exactly.
+    /// Any pixel works, not only a tile's corner.
+    /// </summary>
     public int X
     {
         get;
@@ -59,7 +63,7 @@ public partial class EntityTransferAction : PageAction, IEntityTargetAction
     {
         var result = $"Transfer Entity: {this.TargetText()}";
         if (!MapName.IsNullOrEmpty()) result += $"\n    Map: {MapName}";
-        result += $"\n    To: {X}, {Y}\n    Facing: {Direction}";
+        result += $"\n    To: {X}, {Y} px\n    Facing: {Direction}";
         return result;
     }
 }

@@ -4,20 +4,31 @@ using GameLibrary.Models;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.Animations;
 using GameLibrary.Models.Artes;
+using GameLibrary.Models.Conversations;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Items;
 using GameLibrary.Models.States;
 using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
+using GameLibrary.Services.Graphics;
 using GameMaker.UX.Models.Choices;
+using GameMaker.UX.Models.MapSpot;
 using GameMaker.UX.Models.Weathers;
 using MercuryLibrary.WinUI3Components;
 using Attribute = GameLibrary.Models.Attributes.Attribute;
 
 namespace GameMaker.UX.ViewModels.Popups.ActionEditor;
 
-public class ActionEditorViewModel(PageAction action, IGameDataService gameDataService, IEnumerable<Entity>? mapEntities = null, string[]? bgsFiles = null, string[]? sfxFiles = null) : PropertyChangedUpdater
+public class ActionEditorViewModel(
+    PageAction action,
+    IGameDataService gameDataService,
+    IEnumerable<Entity>? mapEntities = null,
+    string[]? bgsFiles = null,
+    string[]? sfxFiles = null,
+    IGraphicsService? graphicsService = null,
+    string? graphicsDirectory = null,
+    GameMap? homeMap = null) : PropertyChangedUpdater
 {
     #region Properties
 
@@ -47,16 +58,35 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public ObservableCollection<Troop> Troops => gameDataService.Troops;
 
+    public ObservableCollection<Conversation> Conversations => gameDataService.Conversations;
+
+    // the actors with influence (Relationships page), for Change Influence and Set Influence
+    public Fighter[] InfluenceActors =>
+        [.. gameDataService.Actors.Where(x => gameDataService.Relationships.Entries.Any(entry => entry.Actor == x.Guid))];
+
+    public bool HasNoInfluenceActors => InfluenceActors.Length == 0;
+
     // folders only organize the map tree, entities can only be transferred to real maps
     public GameMap[] GameMaps => [.. gameDataService.GameMaps.Where(x => !x.FolderOnly).OrderBy(x => x.Id)];
+
+    // Transfer Entity: the map to pick the spot on, the ghost of the player's feet follows the pointer
+    public MapSpotPreview? TransferSpot { get; } = CreateTransferSpot(action, gameDataService, graphicsService, graphicsDirectory, homeMap);
 
     #endregion
 
     #region Typed accessors
 
-    public ShowTextAction? AsShowText => Action as ShowTextAction;
-
     public WaitAction? AsWait => Action as WaitAction;
+
+    public PlayConversationAction? AsPlayConversation => Action as PlayConversationAction;
+
+    public ChangeInfluenceAction? AsChangeInfluence => Action as ChangeInfluenceAction;
+
+    public SetInfluenceAction? AsSetInfluence => Action as SetInfluenceAction;
+
+    public TalkAction? AsTalk => Action as TalkAction;
+
+    public LocationTagAction? AsLocationTag => Action as LocationTagAction;
 
     public MoneyAction? AsMoney => Action as MoneyAction;
 
@@ -104,8 +134,6 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public InitiateBattleAction? AsInitiateBattle => Action as InitiateBattleAction;
 
-    public InputNumberAction? AsInputNumber => Action as InputNumberAction;
-
     public MenuAccessAction? AsMenuAccess => Action as MenuAccessAction;
 
     public MenuAction? AsMenu => Action as MenuAction;
@@ -127,17 +155,11 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public ScrollMapAction? AsScrollMap => Action as ScrollMapAction;
 
-    public SelectItemAction? AsSelectItem => Action as SelectItemAction;
-
     public ShopAction? AsShop => Action as ShopAction;
-
-    public ShowChoicesAction? AsShowChoices => Action as ShowChoicesAction;
 
     #endregion
 
     #region Type checks
-
-    public bool IsShowText => Action is ShowTextAction;
 
     public bool IsWait => Action is WaitAction;
 
@@ -191,7 +213,15 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public bool IsInitiateBattle => Action is InitiateBattleAction;
 
-    public bool IsInputNumber => Action is InputNumberAction;
+    public bool IsPlayConversation => Action is PlayConversationAction;
+
+    public bool IsChangeInfluence => Action is ChangeInfluenceAction;
+
+    public bool IsSetInfluence => Action is SetInfluenceAction;
+
+    public bool IsTalk => Action is TalkAction;
+
+    public bool IsLocationTag => Action is LocationTagAction;
 
     public bool IsMenuAccess => Action is MenuAccessAction;
 
@@ -209,11 +239,7 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public bool IsScrollMap => Action is ScrollMapAction;
 
-    public bool IsSelectItem => Action is SelectItemAction;
-
     public bool IsShop => Action is ShopAction;
-
-    public bool IsShowChoices => Action is ShowChoicesAction;
 
     public bool IsWeather => Action is WeatherAction;
 
@@ -481,6 +507,7 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
             if (AsEntityTransfer is null) return;
             AsEntityTransfer.MapId = value;
             AsEntityTransfer.MapName = GameMaps.FirstOrDefault(x => x.Guid == value)?.Name;
+            TransferSpot?.Reload();
         }
     }
 
@@ -492,6 +519,39 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
             if (AsParty is null) return;
             AsParty.ActorId = value;
             AsParty.ActorName = Actors.FirstOrDefault(x => x.Guid == value)?.Name;
+        }
+    }
+
+    // Change Influence and Set Influence keep the actor's name for the page list
+    public Guid? InfluenceActorId
+    {
+        get => AsChangeInfluence?.ActorId ?? AsSetInfluence?.ActorId;
+        set
+        {
+            var name = Actors.FirstOrDefault(x => x.Guid == value)?.Name;
+            if (AsChangeInfluence is { } change)
+            {
+                change.ActorId = value;
+                change.ActorName = name;
+            }
+
+            if (AsSetInfluence is { } set)
+            {
+                set.ActorId = value;
+                set.ActorName = name;
+            }
+        }
+    }
+
+    // Talk keeps the actor's name for the page list
+    public Guid? TalkActorId
+    {
+        get => AsTalk?.ActorId;
+        set
+        {
+            if (AsTalk is null) return;
+            AsTalk.ActorId = value;
+            AsTalk.ActorName = Actors.FirstOrDefault(x => x.Guid == value)?.Name;
         }
     }
 
@@ -532,6 +592,34 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     public bool InitiateBattleSingle => !InitiateBattleRandom;
 
+    // Play Conversation: one conversation by Key, or the first of a list whose conditions pass
+    public bool PlayConversationFirstMatching
+    {
+        get => AsPlayConversation?.FirstMatching ?? false;
+        set
+        {
+            if (AsPlayConversation is null || AsPlayConversation.FirstMatching == value) return;
+            AsPlayConversation.FirstMatching = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PlayConversationSingle));
+        }
+    }
+
+    public bool PlayConversationSingle => !PlayConversationFirstMatching;
+
+    public bool HasNoConversations => Conversations.Count == 0;
+
+    // the First Matching list, tried top to bottom
+    public ObservableCollection<ConversationPick> PlayConversationPicks => field ??= AsPlayConversation is { } play
+        ? [.. play.Keys.Select(x => new ConversationPick(Conversations, x, SyncConversationKeys, RemoveConversationPick))]
+        : [];
+
+    public RelayCommand AddConversationPickCommand => field ??= new RelayCommand(() =>
+    {
+        PlayConversationPicks.Add(new ConversationPick(Conversations, null, SyncConversationKeys, RemoveConversationPick));
+        SyncConversationKeys();
+    });
+
     public TroopChoice[] InitiateBattleTroopChoices => field ??= AsInitiateBattle is { } battle
         ? [.. Troops.Select(x => new TroopChoice(x, battle.RandomTroopIds))]
         : [];
@@ -549,28 +637,31 @@ public class ActionEditorViewModel(PageAction action, IGameDataService gameDataS
 
     #endregion
 
-    #region Choices
+    #region Private Methods
 
-    public Choice? SelectedChoice
+    private void RemoveConversationPick(ConversationPick pick)
     {
-        get;
-        set => SetField(ref field, value);
+        PlayConversationPicks.Remove(pick);
+        SyncConversationKeys();
     }
 
-    public RelayCommand AddChoiceCommand => new(() =>
+    // the rows back onto the action, leaving out rows with nothing picked yet
+    private void SyncConversationKeys()
     {
-        if (AsShowChoices is null) return;
-        Choice choice = new() { Text = "New Choice" };
-        AsShowChoices.Choices.Add(choice);
-        SelectedChoice = choice;
-    });
+        if (AsPlayConversation is not { } play) return;
+        play.Keys.Clear();
+        play.Keys.AddRange(PlayConversationPicks.Select(x => x.Key).OfType<string>().Where(x => x.Length > 0));
+    }
 
-    public RelayCommand RemoveChoiceCommand => new(() =>
+    // only a transfer gets the map preview, loaded straight away so it's drawn when the popup opens
+    private static MapSpotPreview? CreateTransferSpot(PageAction action, IGameDataService gameDataService, IGraphicsService? graphicsService, string? graphicsDirectory, GameMap? homeMap)
     {
-        if (AsShowChoices is null || SelectedChoice is null) return;
-        AsShowChoices.Choices.Remove(SelectedChoice);
-        SelectedChoice = null;
-    });
+        if (action is not EntityTransferAction transfer || graphicsService is null || graphicsDirectory is null) return null;
+
+        var preview = new MapSpotPreview(transfer, gameDataService, graphicsService, graphicsDirectory, homeMap);
+        preview.Reload();
+        return preview;
+    }
 
     #endregion
 }

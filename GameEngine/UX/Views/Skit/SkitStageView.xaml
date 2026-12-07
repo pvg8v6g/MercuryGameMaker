@@ -1,0 +1,72 @@
+<UserControl x:Class="GameEngine.UX.Views.Skit.SkitStageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:interface="using:GameEngine.Interface"
+             mc:Ignorable="d"
+             IsHitTestVisible="False">
+
+  <!-- the skit stage (DialogueSystem.md 11.5): the field dimmed, the skit's busts side by side standing on the dim strip
+       the text shows in (drawn over this), the speaker lit, a little forward and last in the list so it's in front, and
+       the title banner -->
+  <Grid Visibility="{x:Bind Stage.IsOpen, Mode=OneWay, FallbackValue=Collapsed}">
+    <Rectangle Fill="#FF080A0E"
+               Opacity="{x:Bind Stage.DimOpacity, Mode=OneWay}" />
+
+    <ItemsControl ItemsSource="{x:Bind Stage.Busts}"
+                  Opacity="{x:Bind Stage.Fade, Mode=OneWay}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <Grid />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="interface:SkitBust">
+          <Canvas>
+            <Canvas Canvas.Left="{x:Bind Left}"
+                    Canvas.Top="{x:Bind Top}"
+                    Width="{x:Bind Size}"
+                    Height="{x:Bind Size}"
+                    Opacity="{x:Bind Opacity, Mode=OneWay}"
+                    RenderTransformOrigin="0.5,1">
+              <Canvas.RenderTransform>
+                <CompositeTransform ScaleX="{x:Bind Scale, Mode=OneWay}"
+                                    ScaleY="{x:Bind Scale, Mode=OneWay}"
+                                    TranslateY="{x:Bind Rise, Mode=OneWay}" />
+              </Canvas.RenderTransform>
+              <Canvas.Clip>
+                <RectangleGeometry Rect="{x:Bind Bounds}" />
+              </Canvas.Clip>
+              <Image Source="{x:Bind Picture, Mode=OneWay}"
+                     Width="{x:Bind ImageWidth, Mode=OneWay}"
+                     Height="{x:Bind ImageHeight, Mode=OneWay}"
+                     Canvas.Left="{x:Bind ImageLeft, Mode=OneWay}"
+                     Canvas.Top="{x:Bind ImageTop, Mode=OneWay}"
+                     Stretch="Fill" />
+            </Canvas>
+          </Canvas>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- the banner: the word small above the skit's title, then it fades -->
+    <Border Style="{StaticResource InterfacePanelStyle}"
+            Padding="28,10"
+            Margin="0,40,0,0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Opacity="{x:Bind Stage.BannerOpacity, Mode=OneWay}">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{x:Bind Stage.Word, Mode=OneWay}"
+                   Style="{StaticResource InterfaceSmallTextStyle}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{x:Bind Stage.Title, Mode=OneWay}"
+                   FontSize="24"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource InterfaceHighlightEdgeBrush}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

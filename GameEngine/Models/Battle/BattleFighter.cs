@@ -46,6 +46,9 @@ public class BattleFighter(MapEntity body, Fighter stats, bool isEnemy, bool isL
     // the artes on its keys, slot 0 first (the weapon attack). Empty slots are null
     public Arte?[] Slots { get; set; } = [];
 
+    // the cast animation playing on it now, started again each time it ends until the cast is over
+    public GameEngine.Models.PlayingAnimation? CastAnimation { get; set; }
+
     // updates left until each arte can be used again, and how long that cooldown was, for the HUD's clock wipe
     public Dictionary<Guid, (int Left, int Total)> Cooldowns { get; } = [];
 

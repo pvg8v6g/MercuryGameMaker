@@ -16,6 +16,7 @@ public partial class ScrollMapAction : PageAction
         set => SetField(ref field, value);
     }
 
+    /// <summary>The spot the camera centres on, in map pixels (any pixel, not only a tile's corner).</summary>
     public int TargetX
     {
         get;
@@ -32,6 +33,6 @@ public partial class ScrollMapAction : PageAction
     {
         if (TargetPlayer) return "Scroll Map To Player";
         if (TargetEntityId != null) return "Scroll Map To Entity";
-        return $"Scroll Map To Location: {TargetX}, {TargetY}";
+        return $"Scroll Map To Location: {TargetX}, {TargetY} px";
     }
 }

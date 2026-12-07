@@ -13,6 +13,7 @@
              xmlns:enums="using:GameLibrary.Enumerations"
              xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
              xmlns:engineGlyphButton="using:GameMaker.UX.Components.EngineGlyphButton"
+             xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
              mc:Ignorable="d">
   <popup:PopupShell Title="{x:Bind ViewModel.Title}"
                     PrimaryButtonText="Done">
@@ -60,7 +61,7 @@
                   Content="Detonate at Route End"
                   IsChecked="{x:Bind ViewModel.Entity.DetonateAtRouteEnd, Mode=TwoWay}"
                   Visibility="{x:Bind ViewModel.IsProjectile}"
-                  ToolTipService.ToolTip="A contact projectile that reaches its Detonate step without hitting anyone goes off with its full arte there (a glob that splats where it lands) instead of just disappearing. Hitting a wall still only removes it." />
+                  ToolTipService.ToolTip="A contact projectile that reaches its Detonate step without hitting anyone goes off with its full arte there (a glob that splats where it lands) instead of just disappearing. Hitting a wall always goes off with the full arte." />
       </Grid>
 
       <TextBlock Grid.Row="1"
@@ -111,6 +112,13 @@
           <CheckBox Content="Remembers Position"
                     IsChecked="{x:Bind ViewModel.SelectedPage.RemembersPosition, Mode=TwoWay, FallbackValue=True}"
                     ToolTipService.ToolTip="Leaving the map and coming back finds the entity where it was, facing the same way. Off: it's back where it was placed." />
+          <enginePicker:EnginePicker Header="Looping Animation"
+                                     IsClearable="True"
+                                     PlaceholderText="None"
+                                     HorizontalAlignment="Stretch"
+                                     ItemsSource="{x:Bind ViewModel.Animations, Mode=OneWay}"
+                                     SelectedValue="{x:Bind ViewModel.SelectedPage.LoopingAnimationId, Mode=TwoWay, FallbackValue={x:Null}}"
+                                     ToolTipService.ToolTip="Plays on the entity over and over for as long as this page is active, such as a sparkle on a crystal." />
           <!-- the page's modules, one icon button each with its settings in a flyout -->
           <StackPanel Orientation="Horizontal"
                       Spacing="6">

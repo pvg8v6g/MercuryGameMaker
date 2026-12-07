@@ -1,13 +1,18 @@
 using System.Collections.ObjectModel;
 using GameLibrary.Commands;
 using GameLibrary.Services.Graphics;
+using GameLibrary.Utilities;
+using GameMaker.Services.Dialogue;
 using GameMaker.Services.Navigation;
 using GameMaker.Tasks;
 using GameMaker.UX.Components.EngineRadioIcon;
 
 namespace GameMaker.UX.ViewModels.TopBar;
 
-public class TopBarViewModel(IGraphicsService graphicsService, INavigationService navigationService) : BaseViewModel
+public class TopBarViewModel(
+    IGraphicsService graphicsService,
+    INavigationService navigationService,
+    IDialogueRenameService dialogueRenameService) : BaseViewModel
 {
     #region Properties
 
@@ -135,6 +140,7 @@ public class TopBarViewModel(IGraphicsService graphicsService, INavigationServic
                     new MenuItemModel { Header = "Growths", CommandIndex = "10.3" },
                     new MenuItemModel { Header = "Balloon Icons", CommandIndex = "10.4" },
                     new MenuItemModel { Header = "Terms", CommandIndex = "10.5" },
+                    new MenuItemModel { Header = "Relationships", CommandIndex = "10.6" },
                 ]
             }
         ];
@@ -222,13 +228,24 @@ public class TopBarViewModel(IGraphicsService graphicsService, INavigationServic
                 EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
                 navigationService.NavigateTo<Views.TermsPage.TermsPage>();
                 break;
+            case "10.6": // relationships
+                EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
+                navigationService.NavigateTo<Views.RelationshipsPage.RelationshipsPage>();
+                break;
             case "11": // media
                 navigationService.NavigateTo<Views.MediaPlayerPage.MediaPlayerPage>();
                 break;
             case "12": // saving
-                navigationService.ShowProgressPopup<SaveDataTask>("Saving Game Files");
+                Save().Forget();
                 break;
         }
+    }
+
+    // dialogue that still uses a renamed thing's old name is offered an update first
+    private async Task Save()
+    {
+        await dialogueRenameService.OfferUpdates();
+        await navigationService.ShowProgressPopup<SaveDataTask>("Saving Game Files");
     }
 
     #endregion

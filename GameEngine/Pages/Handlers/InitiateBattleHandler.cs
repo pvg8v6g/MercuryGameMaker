@@ -1,5 +1,6 @@
 using GameEngine.Models.Battle;
 using GameEngine.Services.GameState;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Troops;
@@ -9,7 +10,7 @@ using GameLibrary.Utilities.Collections;
 namespace GameEngine.Pages.Handlers;
 
 /// <summary>
-/// Initiate Battle: fights the troop (or, for a random battle, one of its troops picked at random) on its battle map. The scene fades out, loads the battle and later brings the
+/// Initiate Battle: fights the troop (or, for a random battle, one of its troops picked at random) on its battle map. The scene plays the battle transition, loads the battle and later brings the
 /// player back to the exact spot they left. The page waits for all of that and then carries on, without holding the
 /// player still while they fight. A troop that's missing, or has no battle map, is skipped.
 /// </summary>
@@ -21,7 +22,9 @@ public class InitiateBattleHandler(IGameDataService gameDataService, IGameStateS
         if (gameStateService.Battle is not null || gameStateService.BattleRequest is not null) return ActionResult.Done;
         if (PickTroop(action) is not { } pick) return ActionResult.Done;
 
-        gameStateService.BattleRequest = new BattleRequest(pick.troop, pick.battleMap);
+        // the transition starts where the page's entity and the player touched
+        var touched = run.Page.PageTrigger is PageTrigger.PlayerTouch or PageTrigger.EventTouch;
+        gameStateService.BattleRequest = new BattleRequest(pick.troop, pick.battleMap, run.Entity, touched);
         run.WaitsForBattle = true;
         return ActionResult.Busy;
     }

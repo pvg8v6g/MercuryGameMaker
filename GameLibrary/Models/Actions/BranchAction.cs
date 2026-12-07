@@ -1,5 +1,7 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json.Serialization;
 using GameLibrary.Enumerations;
+using GameLibrary.Services.Json;
 using GameLibrary.Utilities;
 
 namespace GameLibrary.Models.Actions;
@@ -33,11 +35,64 @@ public partial class BranchAction : PageAction
         set => SetField(ref field, value);
     }
 
+    // equals when empty: Ifs saved before comparisons existed still mean the same
+    public Comparison? VariableConditionComparison
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     public string? VariableConditionValue
     {
         get;
         set => SetField(ref field, value);
     }
+
+    // Conversation Seen: the conversation by Key, and whether it must have been seen (or not yet)
+    public string? SeenConditionKey
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public bool SeenConditionValue
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // Influence and Influence Tier: the actor, the comparison, and the value or the tier (counting from 1 at the bottom)
+    public Guid? InfluenceConditionActor
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public Comparison? InfluenceConditionComparison
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public int? InfluenceConditionValue
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // Location: whether a location tag is on where the player is (the map's, an area's, or one a Location Tag action
+    // turned on), or, unticked, that it isn't
+    public string? LocationConditionTag
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public bool LocationConditionValue
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     public Guid? SelfSwitchConditionEntity
     {
@@ -227,6 +282,13 @@ public partial class BranchAction : PageAction
         set => SetField(ref field, value);
     }
 
+    // the player's direction instead of an entity's (a chest that only opens when the player faces it from below)
+    public bool EntityDirectionConditionPlayer
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     public Direction? EntityDirectionConditionDirection
     {
         get;
@@ -267,8 +329,10 @@ public partial class BranchAction : PageAction
 
     #region Branches
 
+    [JsonConverter(typeof(PageActionListConverter))]
     public ObservableCollection<PageAction> BranchActions { get; init; } = [];
 
+    [JsonConverter(typeof(PageActionListConverter))]
     public ObservableCollection<PageAction> ElseActions { get; init; } = [];
 
     public bool ElseBranch
@@ -279,5 +343,5 @@ public partial class BranchAction : PageAction
 
     #endregion
 
-    public override string ToString() => $"Branch Flow: {ConditionType.GetDisplayName()}";
+    public override string ToString() => $"If {ConditionType.GetDisplayName()}";
 }

@@ -39,8 +39,8 @@ public class ScreenFadeHandler(IGameDataService gameDataService, ScreenFade scre
 }
 
 /// <summary>
-/// Scroll Map: slides the camera to the player, an entity (which it then follows) or the middle of a tile (where it
-/// stays). Scrolling back to the player hands the camera back to them. The page waits until the camera is there.
+/// Scroll Map: slides the camera to the player, an entity (which it then follows) or a pixel of the map, centred on
+/// it (where it stays). Scrolling back to the player hands the camera back to them. The page waits until the camera is there.
 /// </summary>
 public class ScrollMapHandler(IGameDataService gameDataService, IGameStateService gameStateService, GameCamera camera) : ActionHandler<ScrollMapAction>
 {
@@ -54,8 +54,8 @@ public class ScrollMapHandler(IGameDataService gameDataService, IGameStateServic
         else if (action.TargetEntityId is { } guid && gameStateService.MapEntities.FirstOrDefault(x => x.Entity.Guid == guid) is { } entity) camera.SlideTo(entity, speed);
         else
         {
-            var tile = gameDataService.GridSize * gameDataService.ScaleFactor;
-            camera.SlideTo(new Point((action.TargetX + 0.5) * tile, (action.TargetY + 0.5) * tile), speed);
+            var scale = gameDataService.ScaleFactor;
+            camera.SlideTo(new Point(action.TargetX * scale, action.TargetY * scale), speed);
         }
 
         return ActionResult.Busy;

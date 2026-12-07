@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
 using GameLibrary.Models.Areas;
+using GameLibrary.Models.Locations;
 using GameLibrary.Models.Media;
 using GameLibrary.Models.Weathers;
 
@@ -104,6 +105,21 @@ public partial class GameMap : BaseModel
     {
         get;
         set => SetField(ref field, value);
+    }
+
+    // location tags (DialogueSystem.md 3.4), such as camp or no_talk: conversations can be kept to places by them
+    public ObservableCollection<string> Tags { get; init; } = [];
+
+    // the editor's one line of tags
+    [JsonIgnore]
+    public string TagsText
+    {
+        get => LocationTags.Join(Tags);
+        set
+        {
+            LocationTags.Set(Tags, value);
+            OnPropertyChanged();
+        }
     }
 
     // tree folder structure (this is for the game editor only to place maps in a tree structure)

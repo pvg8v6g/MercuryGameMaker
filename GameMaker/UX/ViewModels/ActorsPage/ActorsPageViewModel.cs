@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Text.RegularExpressions;
 using Windows.Foundation;
 using GameLibrary.Commands;
 using GameLibrary.Enumerations;
@@ -9,24 +10,49 @@ using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
+using GameLibrary.Services.Media;
 using GameLibrary.Utilities.ComponentModels;
+using GameMaker.Services.Navigation;
 using GameMaker.UX.Models.ActorsPage;
+using GameMaker.UX.Utilities;
 using GameMaker.UX.ViewModels.Fields;
 using MercuryLibrary.Extensions;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace GameMaker.UX.ViewModels.ActorsPage;
 
 /// <summary>
 /// The Actors page. An actor is shown as a card saying who it is when it joins in plain words (with anything that would
-/// stop it working), over four tabs: Stats (built from <see cref="ActorFields"/>), Look (its pictures and hitboxes),
-/// Equipment and Artes.
+/// stop it working), over five tabs: Stats (built from <see cref="ActorFields"/>), Look (its pictures and hitboxes),
+/// Equipment, Artes and Dialogue (its faces for the dialogue bust, by name, and its typing voice).
 /// </summary>
 public partial class ActorsPageViewModel(
     IGameDataService gameDataService,
     IJsonService jsonService,
     IGraphicsService graphicsService,
-    ILocationService locationService) : BaseViewModel<Fighter>(jsonService)
+    ILocationService locationService,
+    IMediaService mediaService,
+    IAudioService audioService,
+    INavigationService navigationService) : BaseViewModel<Fighter>(jsonService)
 {
+    #region Constants
+
+    // the size the face pictures are decoded at for the Dialogue tab
+    private const int FacePictureSize = 112;
+
+    // the pictures a face can be
+    private static readonly string[] FaceExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+
+    #endregion
+
+    #region Patterns
+
+    // the portrait guide's file names, rusk_face_6_eyeroll.png: the number orders them and the rest is the name
+    [GeneratedRegex(@"_face_(?<number>\d+)_(?<name>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex FaceFilePattern();
+
+    #endregion
+
     #region Properties
 
     public IGameDataService GameDataService => gameDataService;
@@ -45,7 +71,8 @@ public partial class ActorsPageViewModel(
         new("Stats", ""),
         new("Look", ""),
         new("Equipment", ""),
-        new("Artes", "")
+        new("Artes", ""),
+        new("Dialogue", "")
     ];
 
     public int SectionIndex
@@ -61,6 +88,7 @@ public partial class ActorsPageViewModel(
             OnPropertyChanged(nameof(ShowsLook));
             OnPropertyChanged(nameof(ShowsEquipment));
             OnPropertyChanged(nameof(ShowsArtes));
+            OnPropertyChanged(nameof(ShowsDialogue));
         }
     }
 
@@ -71,6 +99,48 @@ public partial class ActorsPageViewModel(
     public bool ShowsEquipment => SectionIndex == 2;
 
     public bool ShowsArtes => SectionIndex == 3;
+
+    public bool ShowsDialogue => SectionIndex == 4;
+
+    // the Dialogue tab: its faces in order, the first being the one a line without a face shows
+    public ObservableCollection<ActorFaceModel> Faces { get; } = [];
+
+    public bool HasFaces
+    {
+        get;
+        private set
+        {
+            if (SetField(ref field, value)) OnPropertyChanged(nameof(HasNoFaces));
+        }
+    }
+
+    public bool HasNoFaces => !HasFaces;
+
+    public string[] SfxFiles
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [AudioFiles.None];
+
+    // the typing sound, played every few letters while it speaks
+    public string Voice
+    {
+        get => SelectedEntity?.VoiceSfx is { Length: > 0 } voice ? voice : AudioFiles.None;
+        set
+        {
+            // the box sets this again whenever it hears it changed, so only a real change may say so, or the two
+            // bounce off each other forever
+            if (SelectedEntity is null || value is null) return;
+            var voice = value == AudioFiles.None ? null : value;
+            if (voice == SelectedEntity.VoiceSfx) return;
+
+            SelectedEntity.VoiceSfx = voice;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasVoice));
+        }
+    }
+
+    public bool HasVoice => SelectedEntity?.VoiceSfx is { Length: > 0 };
 
     public string Summary
     {
@@ -171,6 +241,11 @@ public partial class ActorsPageViewModel(
 
     public RelayCommand AddLevelArteCommand => new(AddLevelArteAction);
 
+    public AsyncRelayCommand AddFacesCommand => new(AddFaces);
+
+    // plays the voice the way a line does: a few blips with a slightly different pitch each
+    public AsyncRelayCommand PlayVoiceCommand => new(PlayVoice);
+
     #endregion
 
     #region Fields
@@ -178,6 +253,11 @@ public partial class ActorsPageViewModel(
     private Rect? _spriteBox;
 
     private bool _watchingGroups;
+
+    // set while the face rows are rebuilt, so the rebuild isn't taken for a drag
+    private bool _loadingFaces;
+
+    private readonly Random _random = new();
 
     private double SpriteWidth => _spriteBox?.Width * HitboxPreviewScale ?? 0.0;
 
@@ -214,6 +294,57 @@ public partial class ActorsPageViewModel(
         RefreshInsights();
     }
 
+    // picked pictures become faces named after their files; ones outside the game folder are copied into it first
+    private async Task AddFaces()
+    {
+        if (SelectedEntity is not { } actor || locationService.GameDirectory is not { } game) return;
+
+        var picked = await navigationService.PickFiles(FaceExtensions);
+        foreach (var path in picked.OrderBy(FaceNumber).ThenBy(x => x, StringComparer.OrdinalIgnoreCase))
+        {
+            if (GameRelative(path, game, actor) is not { } image) continue;
+            if (actor.FaceExpressions.Any(x => string.Equals(x.Image, image, StringComparison.OrdinalIgnoreCase))) continue;
+
+            var face = new FaceExpression { Name = FaceName(path, actor), Image = image };
+            actor.FaceExpressions.Add(face);
+        }
+
+        RefreshFaces();
+        RefreshInsights();
+    }
+
+    private void RemoveFace(ActorFaceModel row)
+    {
+        SelectedEntity?.FaceExpressions.Remove(row.Face);
+        Faces.Remove(row);
+        RefreshInsights();
+    }
+
+    private async Task PlayVoice()
+    {
+        if (SelectedEntity?.VoiceSfx is not { Length: > 0 } voice) return;
+
+        var settings = gameDataService.GameSettings;
+        for (var i = 0; i < 5; i++)
+        {
+            audioService.PlaySfx(voice, settings.DefaultVolume, settings.DefaultPitch * (0.95 + (_random.NextDouble() * 0.1)));
+            await Task.Delay(90);
+        }
+    }
+
+    // a drag in the list reorders the actor's faces, and the numbers follow
+    private void OnFacesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_loadingFaces || SelectedEntity is not { } actor) return;
+
+        var order = Faces.Select(x => x.Face).ToArray();
+        if (order.Length != actor.FaceExpressions.Count) return;
+
+        actor.FaceExpressions.Clear();
+        foreach (var face in order) actor.FaceExpressions.Add(face);
+        Renumber();
+    }
+
     private async Task RefreshSprite()
     {
         await RefreshAnchor();
@@ -241,6 +372,9 @@ public partial class ActorsPageViewModel(
         RefreshInsights();
         RefreshEquipment();
         RefreshLevelArtes();
+        RefreshFaces();
+        OnPropertyChanged(nameof(Voice));
+        OnPropertyChanged(nameof(HasVoice));
         SelectedDirection = Direction.None;
         await RefreshAnchor();
 
@@ -265,6 +399,8 @@ public partial class ActorsPageViewModel(
     protected override Task LoadedAction()
     {
         RefreshInsights();
+        SfxFiles = [AudioFiles.None, .. mediaService.GetMediaFiles(Cache.Sfx)];
+        OnPropertyChanged(nameof(Voice));
         return Task.CompletedTask;
     }
 
@@ -302,7 +438,7 @@ public partial class ActorsPageViewModel(
         }
 
         Summary = ActorInsights.Describe(actor, gameDataService);
-        Problems = ActorInsights.Problems(actor, gameDataService);
+        Problems = ActorInsights.Problems(actor, gameDataService, locationService.GameDirectory);
         HasProblems = Problems.Count > 0;
     }
 
@@ -329,6 +465,70 @@ public partial class ActorsPageViewModel(
         if (SelectedEntity is null) return;
         foreach (var levelArte in Enumerable.OrderBy(SelectedEntity.LevelArtes, x => x.Level)) LevelArtes.Add(Row(levelArte));
     }
+
+    private void RefreshFaces()
+    {
+        _loadingFaces = true;
+        Faces.CollectionChanged -= OnFacesChanged;
+        Faces.Clear();
+
+        if (SelectedEntity is { } actor)
+        {
+            foreach (var face in actor.FaceExpressions) Faces.Add(new ActorFaceModel(face, Picture(face), RemoveFace));
+        }
+
+        Renumber();
+        Faces.CollectionChanged += OnFacesChanged;
+        _loadingFaces = false;
+    }
+
+    private void Renumber()
+    {
+        for (var i = 0; i < Faces.Count; i++) Faces[i].Number = i + 1;
+        HasFaces = Faces.Count > 0;
+    }
+
+    private BitmapImage? Picture(FaceExpression face)
+    {
+        if (face.Image is not { Length: > 0 } image || locationService.GameDirectory is not { } game) return null;
+
+        var path = Path.Combine(game, image);
+        return File.Exists(path) ? new BitmapImage { DecodePixelWidth = FacePictureSize, UriSource = new Uri(path) } : null;
+    }
+
+    // the picture's path inside the game folder, copying it into Graphics\Portraits\<actor> when it's outside
+    private string? GameRelative(string path, string game, Fighter actor)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetFullPath(game).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return full[root.Length..];
+
+        var folder = Path.Combine(locationService.GraphicsDirectory ?? Path.Combine(game, "Graphics"), "Portraits", Safe(actor.Name));
+        Directory.CreateDirectory(folder);
+        var copy = Path.Combine(folder, Path.GetFileName(full));
+        if (!File.Exists(copy)) File.Copy(full, copy);
+        return Path.GetFullPath(copy)[root.Length..];
+    }
+
+    private static string Safe(string name)
+    {
+        var safe = string.Concat(name.Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x)).Trim();
+        return safe.Length > 0 ? safe : "Actor";
+    }
+
+    // rusk_face_6_eyeroll.png is "eyeroll", anything else is its file name
+    private static string FaceName(string path, Fighter actor)
+    {
+        var file = Path.GetFileNameWithoutExtension(path);
+        var name = FaceFilePattern().Match(file) is { Success: true } match ? match.Groups["name"].Value : file;
+        if (name.StartsWith(actor.Name + "_", StringComparison.OrdinalIgnoreCase)) name = name[(actor.Name.Length + 1)..];
+        return name.Replace('_', ' ').Trim().ToLowerInvariant();
+    }
+
+    private static int FaceNumber(string path) =>
+        FaceFilePattern().Match(Path.GetFileNameWithoutExtension(path)) is { Success: true } match && int.TryParse(match.Groups["number"].Value, out var number)
+            ? number
+            : int.MaxValue;
 
     private ActorArteModel Row(LevelArte levelArte) => new(levelArte, GameDataService.Artes, RemoveLevelArte);
 

@@ -163,7 +163,7 @@ public partial class PathTool(MainPageViewModel editor) : PropertyChangedUpdater
     public string CursorText(Point world)
     {
         var (x, y) = Tile(world);
-        return $"Tile {x}, {y}";
+        return $"Tile {x}, {y}  ({x * editor.TileSize}, {y * editor.TileSize} px)";
     }
 
     #endregion

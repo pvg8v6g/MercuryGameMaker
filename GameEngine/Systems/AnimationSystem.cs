@@ -18,8 +18,8 @@ namespace GameEngine.Systems;
 
 /// <summary>
 /// Plays animations (made on the Animations page) on entities. An animation is a list of cells per frame: each cell
-/// is one square of an animation sheet (5 across) placed around the middle of the entity, with its own scale, turn,
-/// colour, opacity and blend, and a sound on the frame it starts. Sounds can also stand on their own, with no cell, so
+/// is one square of an animation sheet (5 across) placed around the entity's middle, feet or head (its anchor), with
+/// its own scale, turn, colour, opacity and blend, and a sound on the frame it starts. Sounds can also stand on their own, with no cell, so
 /// an animation can be only sounds. One frame is one update, the way the Animations page
 /// plays them. Many animations can play on one entity at once, each goes away after its last frame.
 /// Runs after the character images so the animation sits on the character where it was drawn this update.
@@ -40,6 +40,9 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     // so they bend the ground and its own cells stay sharp over them
     private const double BehindCellSortY = -1_000_000_000;
     private const double BehindDistortionSortY = -2_000_000_000;
+
+    // Effekseer ground parts (a magic circle) sort between the two: over the ground's bending, under the cells
+    private const double BehindGroundSortY = -1_500_000_000;
 
     // an animation sheet is this many cells across, the cells are square
     private const int SheetColumns = 5;
@@ -64,13 +67,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     {
         _screen.Clear();
 
-        var animations = entities
-            .SelectMany(x => x.Entity.Pages)
-            .SelectMany(x => AllActions(x.Actions))
-            .OfType<EntityAnimationAction>()
-            .Select(x => x.AnimationId)
-            .Distinct();
-        foreach (var id in animations) await Measure(Find(id));
+        foreach (var id in MapAnimations(entities)) await Measure(Find(id));
     }
 
     #endregion
@@ -80,13 +77,23 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     // the sheets of the animations the map's pages can play, for the map to preload with its other images
     public IEnumerable<string> SheetPaths(IEnumerable<MapEntity> entities)
     {
-        return entities
-            .SelectMany(x => x.Entity.Pages)
-            .SelectMany(x => AllActions(x.Actions))
-            .OfType<EntityAnimationAction>()
-            .Select(x => Find(x.AnimationId))
+        return MapAnimations(entities)
+            .Select(Find)
             .OfType<Animation>()
             .SelectMany(Sheets)
+            .Distinct();
+    }
+
+    // the animations the map's pages play: their Show Animation actions and the pages' looping animations
+    private static IEnumerable<Guid?> MapAnimations(IEnumerable<MapEntity> entities)
+    {
+        var pages = entities.SelectMany(x => x.Entity.Pages).ToArray();
+        return pages
+            .SelectMany(x => AllActions(x.Actions))
+            .OfType<EntityAnimationAction>()
+            .Select(x => x.AnimationId)
+            .Concat(pages.Select(x => x.LoopingAnimationId))
+            .Where(x => x is not null)
             .Distinct();
     }
 
@@ -94,20 +101,34 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     // page on the map plays) starts once they are, a frame or two later
     // an animation can be mirrored, turned and moved about the middle of the entity, for an arte that moves and rotates
     // one animation for each way its user faces
-    public void Play(MapEntity entity, Guid? animationId, ArteAnimationPlacement? placement = null)
+    // gives back the playing animation, to check on or stop (null when there's nothing to play)
+    public PlayingAnimation? Play(MapEntity entity, Guid? animationId, ArteAnimationPlacement? placement = null)
     {
         // the last frame with a cell, a tint, a sound, or a shockwave or heat still going
-        if (Find(animationId) is not { } animation || animation.LastFrame() is var lastFrame && lastFrame < 1) return;
+        if (Find(animationId) is not { } animation || animation.LastFrame() is var lastFrame && lastFrame < 1) return null;
 
         var playing = new PlayingAnimation(animation, lastFrame) { Placement = placement };
         entity.State<AnimationState>().Playing.Add(playing);
-        if (Sheets(animation).All(_cellSizes.ContainsKey)) return;
+        if (Sheets(animation).All(_cellSizes.ContainsKey)) return playing;
 
         playing.Waiting = true;
         _ = MeasureThen(animation, playing);
+        return playing;
     }
 
     public bool IsPlaying(MapEntity entity) => entity.State<AnimationState>().Playing.Count > 0;
+
+    public bool IsPlaying(MapEntity entity, PlayingAnimation playing) => entity.State<AnimationState>().Playing.Contains(playing);
+
+    // ends it before its last frame (a cast that's over), its tint fading out as it would at the end
+    public void Stop(MapEntity entity, PlayingAnimation playing)
+    {
+        var state = entity.State<AnimationState>();
+        if (!state.Playing.Contains(playing)) return;
+
+        FadeOutTint(entity, playing);
+        state.Playing.Remove(playing);
+    }
 
     // starts the animation in the middle of the screen, where it stays while the camera moves. It has no target, so its
     // tints and its Plays Behind setting do nothing
@@ -138,6 +159,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
     public void Update(MapEntity entity)
     {
         var state = entity.State<AnimationState>();
+        UpdateLoop(entity, state);
         if (state.Playing.Count == 0) return;
         if (entity.IsErased)
         {
@@ -145,11 +167,12 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             return;
         }
 
-        var (centerX, centerY) = Center(entity);
         var behind = Behind(entity);
         foreach (var playing in state.Playing.ToArray())
         {
             if (playing.Waiting) continue;
+
+            var (centerX, centerY) = Center(entity, playing.Animation);
 
             if (++playing.Frame > playing.LastFrame)
             {
@@ -164,7 +187,25 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             ShowDistortions(playing, centerX, centerY);
             ShowEffekseers(playing, centerX, centerY);
             if (playing.Animation.PlaysBehind) PutBehind(playing, behind);
+            PutGroundBehind(playing, behind);
         }
+    }
+
+    // the active page's looping animation: started when the page has one, again each time it ends, and stopped when the
+    // page changes to one with another (or none) or the entity is erased
+    private void UpdateLoop(MapEntity entity, AnimationState state)
+    {
+        var wanted = entity.IsErased ? null : entity.ActivePage?.LoopingAnimationId;
+        if (state.Loop is { } loop)
+        {
+            var playing = state.Playing.Contains(loop);
+            if (playing && loop.Animation.Guid == wanted) return;
+
+            if (playing) Stop(entity, loop);
+            state.Loop = null;
+        }
+
+        if (wanted is not null) state.Loop = Play(entity, wanted);
     }
 
     // the screen animations move on a frame, around the middle of what the camera shows (called by the scene once the
@@ -299,12 +340,32 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
 
             var path = Path.Combine(graphicsService.GetEffekseerPath(), layer.File);
             var sprite = playing.Effekseer(layer, path, AnimationZ);
-            layer.ApplyTo((EffekseerEffect) sprite.Picture, path, scale, turn, mirror);
+            layer.ApplyTo((EffekseerEffect) sprite.Picture, path, scale, turn, mirror, playing.Animation.Tilt);
 
             var (x, y) = Placed(playing, layer.X, layer.Y);
             sprite.X = centerX + (x * scale);
             sprite.Y = centerY + (y * scale);
             playing.Showing.Add(sprite);
+            if (layer.GroundParts.Count == 0) continue;
+
+            // its ground parts, drawn again from the same playing effect under the characters (see PutGroundBehind)
+            var ground = playing.EffekseerGround(layer);
+            layer.ApplyGroundTo((EffekseerEffect) ground.Picture, (EffekseerEffect) sprite.Picture);
+            ground.X = sprite.X;
+            ground.Y = sprite.Y;
+            playing.Showing.Add(ground);
+        }
+    }
+
+    // the Effekseer ground parts go on the target's own level, under everyone standing on it and over the ground's own
+    // shockwaves and heat, whether or not the rest of the animation plays behind
+    private static void PutGroundBehind(PlayingAnimation playing, (int Z, int Tier) behind)
+    {
+        foreach (var sprite in playing.Showing.Where(x => x.Picture is EffekseerEffect { Source: not null }))
+        {
+            sprite.Picture.Z = behind.Z;
+            sprite.Tier = behind.Tier;
+            sprite.SortY = BehindGroundSortY;
         }
     }
 
@@ -351,14 +412,15 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
         entity.State<AppearanceState>().Tint.Out(tint.FadeFrames);
     }
 
-    // the middle of the character as it's drawn, or of the tile it stands on when it has no picture (scaled map pixels)
-    private (double X, double Y) Center(MapEntity entity)
+    // where the animation's 0,0 sits on the character as it's drawn, or on the tile it stands on when it has no picture
+    // (scaled map pixels): the middle across, and its anchor's height (the picture's middle, feet or head)
+    private (double X, double Y) Center(MapEntity entity, Animation animation)
     {
         var scale = gameDataService.ScaleFactor;
-        if (entity.State<CharacterImageState>().Sprite is { } sprite) return (sprite.X + (sprite.Width * scale / 2.0), sprite.Y + (sprite.Height * scale / 2.0));
+        if (entity.State<CharacterImageState>().Sprite is { } sprite) return (sprite.X + (sprite.Width * scale / 2.0), animation.AnchorY(sprite.Y, sprite.Height * scale));
 
         var tile = gameDataService.GridSize * scale;
-        return entity.GetModule<PositionModule>() is { } position ? (position.X + (tile / 2.0), position.Y + (tile / 2.0)) : (0, 0);
+        return entity.GetModule<PositionModule>() is { } position ? (position.X + (tile / 2.0), animation.AnchorY(position.Y, tile)) : (0, 0);
     }
 
     private Animation? Find(Guid? id) => id is { } guid ? gameDataService.Animations.ById(guid) : null;
@@ -396,17 +458,8 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
         }
     }
 
-    // a page's actions and the actions inside its branches
-    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions)
-    {
-        foreach (var action in actions)
-        {
-            yield return action;
-            if (action is not BranchAction branch) continue;
-
-            foreach (var inner in AllActions(branch.BranchActions.Concat(branch.ElseActions))) yield return inner;
-        }
-    }
+    // a page's actions and the actions inside its branches and switch cases
+    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions) => PageActions.All(actions);
 
     #endregion
 }

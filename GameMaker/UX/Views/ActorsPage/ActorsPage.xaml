@@ -285,6 +285,116 @@
           </StackPanel>
         </Border>
       </ScrollViewer>
+
+      <!-- Dialogue: its faces for the dialogue bust, by name, and its typing voice -->
+      <ScrollViewer Grid.Row="2"
+                    Padding="0,0,14,0"
+                    Visibility="{x:Bind ViewModel.ShowsDialogue, Mode=OneWay}">
+        <StackPanel Spacing="16"
+                    Margin="0,0,0,24">
+          <Border Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Faces"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="The large portraits shown above the dialogue window when it speaks. A line picks one by name, like **Rusk** *(eyeroll)*, or by number. The first is the one a line without a face shows. Drag them to change the order."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+
+              <TextBlock Text="No faces yet. Add the portraits for this actor: a file named like rusk_face_6_eyeroll.png becomes face 6, called eyeroll."
+                         Style="{StaticResource FieldCaptionStyle}"
+                         Visibility="{x:Bind ViewModel.HasNoFaces, Mode=OneWay}" />
+
+              <GridView ItemsSource="{x:Bind ViewModel.Faces}"
+                        SelectionMode="None"
+                        CanDragItems="True"
+                        CanReorderItems="True"
+                        AllowDrop="True"
+                        Visibility="{x:Bind ViewModel.HasFaces, Mode=OneWay}">
+                <GridView.ItemTemplate>
+                  <DataTemplate x:DataType="actorsPage1:ActorFaceModel">
+                    <StackPanel Width="140"
+                                Spacing="6"
+                                Padding="4,6"
+                                ToolTipService.ToolTip="{x:Bind Image}">
+                      <Grid Width="112"
+                            Height="112"
+                            HorizontalAlignment="Center"
+                            CornerRadius="6"
+                            Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                        <Image Source="{x:Bind Picture}"
+                               Stretch="Uniform" />
+                        <FontIcon Glyph="&#xE783;"
+                                  Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  Visibility="{x:Bind IsMissing}"
+                                  ToolTipService.ToolTip="This picture can't be found." />
+                      </Grid>
+                      <Grid ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Label, Mode=OneWay}"
+                                   Style="{StaticResource FieldCaptionStyle}"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Padding="6,4"
+                                Command="{x:Bind RemoveCommand}"
+                                behaviors:PointerCursorBehavior.CursorType="Hand"
+                                ToolTipService.ToolTip="Removes this face from the actor. The picture file stays.">
+                          <SymbolIcon Symbol="Delete" />
+                        </Button>
+                      </Grid>
+                      <TextBox Text="{x:Bind Face.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                               PlaceholderText="Name" />
+                    </StackPanel>
+                  </DataTemplate>
+                </GridView.ItemTemplate>
+              </GridView>
+
+              <Button HorizontalAlignment="Left"
+                      Padding="16,10"
+                      Style="{ThemeResource AccentButtonStyle}"
+                      Command="{x:Bind ViewModel.AddFacesCommand}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Pick one or more pictures. Ones outside the game folder are copied into Graphics\Portraits.">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8">
+                  <FontIcon Glyph="&#xE710;"
+                            FontSize="16" />
+                  <TextBlock Text="Add Faces..." />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource FieldCardStyle}">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Voice"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="A short sound played every few letters while it speaks, a little higher or lower each time, so every character sounds different. None keeps it silent."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8">
+                <ComboBox ItemsSource="{x:Bind ViewModel.SfxFiles, Mode=OneWay}"
+                          SelectedItem="{x:Bind ViewModel.Voice, Mode=TwoWay}"
+                          MinWidth="260"
+                          ToolTipService.ToolTip="A sound effect from the SFX folder." />
+                <Button Command="{x:Bind ViewModel.PlayVoiceCommand}"
+                        IsEnabled="{x:Bind ViewModel.HasVoice, Mode=OneWay}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Plays it the way a line does.">
+                  <SymbolIcon Symbol="Play" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
     </Grid>
   </Grid>
 </Page>

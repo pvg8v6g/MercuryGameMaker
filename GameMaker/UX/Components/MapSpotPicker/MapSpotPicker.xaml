@@ -1,0 +1,115 @@
+<UserControl x:Class="GameMaker.UX.Components.MapSpotPicker.MapSpotPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mapSpot="using:GameMaker.UX.Models.MapSpot"
+             xmlns:spriteImage="using:GameMaker.UX.Components.SpriteImage"
+             mc:Ignorable="d">
+  <StackPanel Spacing="8">
+    <Grid ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <ComboBox Header="Snap"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{x:Bind Preview.SnapChoices, Mode=OneWay}"
+                SelectedItem="{x:Bind Preview.Snap, Mode=TwoWay}"
+                ToolTipService.ToolTip="Tile, Half (half a tile), Step (one character step) or Pixel: what the feet's top left snaps to." />
+      <CheckBox Grid.Column="1"
+                Content="Snap To Edges"
+                VerticalAlignment="Bottom"
+                IsChecked="{x:Bind Preview.SnapToEdges, Mode=TwoWay}"
+                ToolTipService.ToolTip="Near an entity's hitbox (the cyan outlines: doors, stairs) the feet lock onto its edges, so just under a door lands exactly." />
+    </Grid>
+
+    <Border Height="380"
+            Background="Black"
+            CornerRadius="4">
+      <Viewbox Stretch="Uniform">
+        <Grid x:Name="MapGrid"
+              Width="{x:Bind Preview.Width, Mode=OneWay}"
+              Height="{x:Bind Preview.Height, Mode=OneWay}"
+              Background="Black"
+              PointerMoved="OnPointerMoved"
+              PointerExited="OnPointerExited"
+              Tapped="OnTapped">
+
+          <ItemsControl ItemsSource="{x:Bind Preview.Below, Mode=OneWay}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mapSpot:SpotPicture">
+                <Image Source="{x:Bind Source}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{x:Bind Preview.Sprites, Mode=OneWay}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mapSpot:SpotSprite">
+                <spriteImage:SpriteImage CharacterImage="{x:Bind Image}" Margin="{x:Bind Margin}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{x:Bind Preview.Above, Mode=OneWay}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mapSpot:SpotPicture">
+                <Image Source="{x:Bind Source}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{x:Bind Preview.Boxes, Mode=OneWay}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mapSpot:SpotBox">
+                <Rectangle Width="{x:Bind Width}" Height="{x:Bind Height}" Margin="{x:Bind Margin}"
+                           HorizontalAlignment="Left" VerticalAlignment="Top"
+                           Stroke="#FF33D6FF" StrokeThickness="2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- where the transfer puts the player now -->
+          <spriteImage:SpriteImage CharacterImage="{x:Bind Preview.Leader, Mode=OneWay}" Margin="{x:Bind Preview.SpotSpriteMargin, Mode=OneWay}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
+          <Rectangle Width="{x:Bind Preview.FeetWidth, Mode=OneWay}" Height="{x:Bind Preview.FeetHeight, Mode=OneWay}" Margin="{x:Bind Preview.SpotMargin, Mode=OneWay}"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                     Fill="#55FFC83D" Stroke="#FFFFC83D" StrokeThickness="2" />
+
+          <!-- where a click would put them -->
+          <spriteImage:SpriteImage CharacterImage="{x:Bind Preview.Leader, Mode=OneWay}" Margin="{x:Bind Preview.GhostSpriteMargin, Mode=OneWay}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.5"
+                                   Visibility="{x:Bind Preview.GhostVisibility, Mode=OneWay}" />
+          <Rectangle Width="{x:Bind Preview.FeetWidth, Mode=OneWay}" Height="{x:Bind Preview.FeetHeight, Mode=OneWay}" Margin="{x:Bind Preview.GhostMargin, Mode=OneWay}"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                     Fill="#44FFFFFF" Stroke="White" StrokeThickness="2"
+                     Visibility="{x:Bind Preview.GhostVisibility, Mode=OneWay}" />
+        </Grid>
+      </Viewbox>
+    </Border>
+
+    <TextBlock Text="{x:Bind Preview.GhostText, Mode=OneWay}" Opacity="0.8" />
+    <TextBlock Text="{x:Bind Preview.SpotText, Mode=OneWay}" />
+  </StackPanel>
+</UserControl>

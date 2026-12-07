@@ -36,7 +36,7 @@ public class ActionRunner(IEnumerable<IActionHandler> handlers)
         {
             if (list.Index >= list.Actions.Count)
             {
-                run.Lists.Pop();
+                run.Lists.Pop().Finished?.Invoke();
                 continue;
             }
 

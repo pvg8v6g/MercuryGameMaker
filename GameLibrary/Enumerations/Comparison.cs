@@ -7,4 +7,7 @@ public enum Comparison
     GreaterThanOrEquals,
     LessThan,
     LessThanOrEquals,
+
+    // added last, so saved comparisons keep their meaning
+    NotEquals
 }

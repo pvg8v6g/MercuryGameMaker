@@ -14,9 +14,12 @@
              xmlns:mercuryEnums="using:MercuryLibrary.Enumerations"
              xmlns:extensions="using:GameLibrary.MarkupExtensions"
              xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:converters="using:GameMaker.UX.Converters"
              x:Name="Root"
              mc:Ignorable="d">
   <UserControl.Resources>
+    <converters:PixelsToTileConverter x:Key="PixelsToTileConverter" />
+
     <!-- picked in the popup itself, so the template has nothing of its own -->
     <DataTemplate x:Key="MoveTemplate">
       <Grid />
@@ -28,12 +31,20 @@
                   HorizontalAlignment="Stretch"
                   ItemsSource="{extensions:EnumValues EnumType=enums:MovementTarget}"
                   SelectedItem="{x:Bind TargetType, Mode=TwoWay}" />
-        <engineTextBox:EngineTextBox Header="Target X" InputType="Integer"
+        <engineTextBox:EngineTextBox Header="{x:Bind TargetX, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target X (px)'}"
+                                     InputType="Integer"
                                      Visibility="{x:Bind TargetType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}"
-                                     Text="{x:Bind TargetX, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Target Y" InputType="Integer"
+                                     Text="{x:Bind TargetX, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                     Tooltip="Map pixels: where the top left of its feet (its hitbox) ends up, exactly. The tile number is a tile's corner, so 336 is the start of tile 7 on a 48 grid." />
+        <engineTextBox:EngineTextBox Header="{x:Bind TargetY, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target Y (px)'}"
+                                     InputType="Integer"
                                      Visibility="{x:Bind TargetType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}"
-                                     Text="{x:Bind TargetY, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+                                     Text="{x:Bind TargetY, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                     Tooltip="Map pixels: where the top left of its feet (its hitbox) ends up, exactly. The tile number is a tile's corner, so 384 is the start of tile 8 on a 48 grid." />
+        <CheckBox Content="From This Entity"
+                  Visibility="{x:Bind TargetType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}"
+                  IsChecked="{x:Bind FromSelf, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Count X and Y from the top left of the entity whose route this is (a door, the stairs) instead of the map's corner. The route keeps working when that entity is moved, so common entities use it." />
       </StackPanel>
     </DataTemplate>
 
@@ -43,12 +54,14 @@
                   HorizontalAlignment="Stretch"
                   ItemsSource="{extensions:EnumValues EnumType=enums:MovementTarget}"
                   SelectedItem="{x:Bind TargetType, Mode=TwoWay}" />
-        <engineTextBox:EngineTextBox Header="Target X" InputType="Integer"
+        <engineTextBox:EngineTextBox Header="{x:Bind TargetX, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target X (px)'}" InputType="Integer"
                                      Visibility="{x:Bind TargetType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}"
-                                     Text="{x:Bind TargetX, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
-        <engineTextBox:EngineTextBox Header="Target Y" InputType="Integer"
+                                     Text="{x:Bind TargetX, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                     Tooltip="Map pixels: the spot to get away from. Any pixel works, not only a tile's corner." />
+        <engineTextBox:EngineTextBox Header="{x:Bind TargetY, Mode=OneWay, Converter={StaticResource PixelsToTileConverter}, ConverterParameter='Target Y (px)'}" InputType="Integer"
                                      Visibility="{x:Bind TargetType, Mode=OneWay, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Location}"
-                                     Text="{x:Bind TargetY, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+                                     Text="{x:Bind TargetY, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
+                                     Tooltip="Map pixels: the spot to get away from. Any pixel works, not only a tile's corner." />
         <engineTextBox:EngineTextBox Header="Distance (tiles)" InputType="Integer"
                                      Text="{x:Bind Distance, Mode=TwoWay, FallbackValue='5', UpdateSourceTrigger=PropertyChanged}"
                                      ToolTipService.ToolTip="How far to get from the target. Stops sooner when it can't get any farther." />

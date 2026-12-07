@@ -237,6 +237,13 @@
                     IsChecked="{x:Bind ViewModel.PropTool.SnapToTile, Mode=TwoWay}"
                     Visibility="{x:Bind ViewModel.IsPropMode, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTipService.ToolTip="Put each prop's base on the middle of the bottom of a tile. Off: exactly where you click." />
+          <CheckBox Content="Snap to tile"
+                    MinWidth="0"
+                    VerticalAlignment="Center"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    IsChecked="{x:Bind ViewModel.EntityTool.SnapToTile, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.IsEntityMode, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    ToolTipService.ToolTip="Move entities a whole tile at a time. Off: by character steps (4 px), for things that sit between tiles. Arrow keys follow it, Shift moves a whole tile." />
           <ComboBox MinWidth="140"
                     VerticalAlignment="Center"
                     ItemsSource="{x:Bind ViewModel.AreaTool.AreaTypes}"
@@ -420,6 +427,19 @@
                   <MenuFlyoutItem Text="New Entity" Command="{x:Bind ViewModel.NewEntityCommand}">
                     <MenuFlyoutItem.Icon>
                       <SymbolIcon Symbol="Add" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <!-- a door, a chest or a saved entity on the tile; filled from the list by the behaviour -->
+                  <MenuFlyoutSubItem Text="New Common Entity"
+                                     behaviors:MenuFlyoutSubItemBehavior.ItemsSource="{x:Bind ViewModel.CommonEntityChoices}"
+                                     behaviors:MenuFlyoutSubItemBehavior.Command="{x:Bind ViewModel.NewCommonEntityCommand}">
+                    <MenuFlyoutSubItem.Icon>
+                      <FontIcon Glyph="&#xE8F1;" />
+                    </MenuFlyoutSubItem.Icon>
+                  </MenuFlyoutSubItem>
+                  <MenuFlyoutItem Text="Save as Common Entity" Command="{x:Bind ViewModel.SaveCommonEntityCommand}">
+                    <MenuFlyoutItem.Icon>
+                      <SymbolIcon Symbol="Save" />
                     </MenuFlyoutItem.Icon>
                   </MenuFlyoutItem>
                   <MenuFlyoutItem Text="Edit" Command="{x:Bind ViewModel.EditSelectionCommand}">

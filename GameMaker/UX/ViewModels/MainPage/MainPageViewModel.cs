@@ -211,6 +211,9 @@ public partial class MainPageViewModel(
 
     public ObservableCollection<MapEntityModel> Entities { get; } = [];
 
+    // the right-click "New Common Entity" menu: the built-in door and chest, then every one saved with "Save as Common Entity"
+    public ObservableCollection<GameLibrary.Models.Entity> CommonEntityChoices { get; } = [];
+
     public ObservableCollection<MapAreaModel> Areas { get; } = [];
 
     public bool ShowGrid
@@ -465,6 +468,11 @@ public partial class MainPageViewModel(
 
     public AsyncRelayCommand NewEntityCommand => field ??= new AsyncRelayCommand(() => EntityTool.NewEntity(_contextTile), () => IsMapSelected && IsEntityMode);
 
+    public AsyncRelayCommand<GameLibrary.Models.Entity> NewCommonEntityCommand => field ??= new AsyncRelayCommand<GameLibrary.Models.Entity>(
+        template => EntityTool.NewCommonEntity(template, _contextTile), _ => IsMapSelected && IsEntityMode);
+
+    public RelayCommand SaveCommonEntityCommand => field ??= new RelayCommand(SaveCommonEntity, () => IsEntityMode && SelectedEntity is not null);
+
     public AsyncRelayCommand SetGameStartCommand => field ??= new AsyncRelayCommand(SetGameStart, () => IsMapSelected);
 
     public RelayCommand SetTestSpawnCommand => field ??= new RelayCommand(SetTestSpawn, () => IsMapSelected);
@@ -632,6 +640,8 @@ public partial class MainPageViewModel(
         OnPropertyChanged(nameof(MapPixelWidth));
         OnPropertyChanged(nameof(MapPixelHeight));
         NewEntityCommand.RaiseCanExecuteChanged();
+        NewCommonEntityCommand.RaiseCanExecuteChanged();
+        RefreshCommonEntityChoices();
         PasteSelectionCommand.RaiseCanExecuteChanged();
         LayersCommand.RaiseCanExecuteChanged();
         SetGameStartCommand.RaiseCanExecuteChanged();
@@ -765,8 +775,9 @@ public partial class MainPageViewModel(
         GridLines.Clear();
         if (!IsMapSelected) return;
 
-        // props sit on the 4 px character step grid, too fine to draw, so the tile grid shows instead
-        var size = IsPropMode ? TileSize : SnapSize;
+        // props (and entities with Snap to tile off) sit on the 4 px character step grid, too fine to draw, so the tile
+        // grid shows instead
+        var size = IsPropMode || IsEntityMode ? TileSize : SnapSize;
         for (var x = 0; x <= MapPixelWidth; x += size) GridLines.Add(new GridLine(x, 0, x, MapPixelHeight));
         for (var y = 0; y <= MapPixelHeight; y += size) GridLines.Add(new GridLine(0, y, MapPixelWidth, y));
     }
@@ -896,8 +907,23 @@ public partial class MainPageViewModel(
         CopySelectionCommand.RaiseCanExecuteChanged();
         DeleteSelectionCommand.RaiseCanExecuteChanged();
         NewEntityCommand.RaiseCanExecuteChanged();
+        NewCommonEntityCommand.RaiseCanExecuteChanged();
+        SaveCommonEntityCommand.RaiseCanExecuteChanged();
         PasteSelectionCommand.RaiseCanExecuteChanged();
         FlipSelectionCommand.RaiseCanExecuteChanged();
+    }
+
+    // the built-in door and chest first, then the saved ones by name
+    private void RefreshCommonEntityChoices()
+    {
+        CommonEntityChoices.Clear();
+        foreach (var entity in CommonEntityTemplates.BuiltIn()) CommonEntityChoices.Add(entity);
+        foreach (var entity in gameDataService.CommonEntities.OrderBy(x => x.Name)) CommonEntityChoices.Add(entity);
+    }
+
+    private void SaveCommonEntity()
+    {
+        if (EntityTool.SaveAsCommonEntity()) RefreshCommonEntityChoices();
     }
 
     public async Task EditSelection()

@@ -1,4 +1,7 @@
-﻿using GameLibrary.Enumerations;
+﻿using System.Collections.ObjectModel;
+using System.Text.Json.Serialization;
+using GameLibrary.Enumerations;
+using GameLibrary.Models.Locations;
 using GameLibrary.Models.Media;
 
 namespace GameLibrary.Models.Areas;
@@ -73,6 +76,22 @@ public partial class MapArea : Area
         get;
         set => SetField(ref field, value);
     } = 40;
+
+
+    // location tags (DialogueSystem.md 3.4), such as camp or no_talk: on while the player stands in the area
+    public ObservableCollection<string> Tags { get; init; } = [];
+
+    // the editor's one line of tags
+    [JsonIgnore]
+    public string TagsText
+    {
+        get => LocationTags.Join(Tags);
+        set
+        {
+            LocationTags.Set(Tags, value);
+            OnPropertyChanged();
+        }
+    }
 
     #endregion
 

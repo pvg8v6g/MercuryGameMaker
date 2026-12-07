@@ -24,6 +24,7 @@ public partial class Renderer(IGameDataService gameDataService) : PropertyChange
 
     private readonly DispatcherQueue _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
     private PictureBox[] _shown = [];
+    private ScreenTransition? _transition;
 
     #endregion
 
@@ -73,8 +74,14 @@ public partial class Renderer(IGameDataService gameDataService) : PropertyChange
             sprite.Picture.Y = (int) Math.Round(sprite.Y - camera.Y + (sprite.Height * grow / 2.0));
         }
 
-        SetNodes([.. ordered.Select(x => x.Picture)]);
+        // a battle transition redraws everything under it, so it always goes last
+        var pictures = ordered.Select(x => x.Picture);
+        if (_transition is not null) pictures = pictures.Append(_transition);
+        SetNodes([.. pictures]);
     }
+
+    // the battle transition drawn over the whole screen, none when there isn't one. Called from the game loop
+    public void SetTransition(ScreenTransition? transition) => _transition = transition;
 
     // called from the game loop, the screen changes on the ui thread
     public void SetFade(double fade)

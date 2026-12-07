@@ -17,6 +17,8 @@ public class GameStateService : IGameStateService
 
     public bool IsTransferring { get; set; }
 
+    public bool IsFrozen { get; set; }
+
     public EdgeTransfer? EdgeTransfer { get; set; }
 
     public GameMap? ActiveMap { get; set; }
@@ -26,6 +28,20 @@ public class GameStateService : IGameStateService
     public ActiveBattle? Battle { get; set; }
 
     public HashSet<Guid> InspectedEnemies { get; } = [];
+
+    public TimeSpan PlayTime { get; set; }
+
+    public Dictionary<Guid, int> Influence { get; } = [];
+
+    public HashSet<string> SeenConversations { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> TalkLog { get; } = [];
+
+    public HashSet<string> LocationTagsAdded { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Dictionary<Guid, string> TalkPacing { get; } = [];
+
+    public double SkitCooldown { get; set; }
 
     public MapEntity? Player { get; set; }
 

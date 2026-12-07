@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using GameLibrary.Models.GameMaps;
+using GameMaker.Services.Dialogue;
 using GameMaker.Services.Navigation;
 using GameMaker.Tasks;
 
 namespace GameMaker.Services.Testing;
 
-public class TestLaunchService(INavigationService navigationService) : ITestLaunchService
+public class TestLaunchService(INavigationService navigationService, IDialogueRenameService dialogueRenameService) : ITestLaunchService
 {
     #region Properties
 
@@ -41,6 +42,7 @@ public class TestLaunchService(INavigationService navigationService) : ITestLaun
     // the engine plays the saved files, so the game is saved first
     private async Task Start(bool windowed, params string[] arguments)
     {
+        await dialogueRenameService.OfferUpdates();
         await navigationService.ShowProgressPopup<SaveDataTask>("Saving Game Files");
 
         var startInfo = new ProcessStartInfo(EnginePath)

@@ -20,6 +20,39 @@ public class BranchActionEditorViewModel(BranchAction branch, IGameDataService g
 
     public ObservableCollection<Fighter> Actors => gameDataService.Actors;
 
+    public ObservableCollection<GameLibrary.Models.Conversations.Conversation> Conversations => gameDataService.Conversations;
+
+    // Influence and Influence Tier: the actors with influence, and the picked actor's tiers from the bottom
+    public Fighter[] InfluenceActors =>
+        [.. gameDataService.Actors.Where(x => gameDataService.Relationships.Entries.Any(entry => entry.Actor == x.Guid))];
+
+    public Guid? InfluenceActor
+    {
+        get => Branch.InfluenceConditionActor;
+        set
+        {
+            if (Branch.InfluenceConditionActor == value) return;
+            Branch.InfluenceConditionActor = value;
+            OnPropertyChanged(nameof(InfluenceTierNames));
+            OnPropertyChanged(nameof(InfluenceTierIndex));
+        }
+    }
+
+    public string[] InfluenceTierNames => Branch.InfluenceConditionActor is { } actor
+                                          && gameDataService.Relationships.Entries.FirstOrDefault(x => x.Actor == actor) is { } entry
+        ? [.. entry.Tiers.OrderBy(x => x.From).Select(x => x.Name)]
+        : [];
+
+    // the tier counting from 0 for the combo box; the If keeps it counting from 1 in its value
+    public int InfluenceTierIndex
+    {
+        get => (Branch.InfluenceConditionValue ?? 1) - 1;
+        set
+        {
+            if (value >= 0) Branch.InfluenceConditionValue = value + 1;
+        }
+    }
+
     public ObservableCollection<Fighter> Enemies => gameDataService.Enemies;
 
     // everything the party can carry besides equipment: consumables, cooking ingredients and crafting materials
@@ -38,12 +71,16 @@ public class BranchActionEditorViewModel(BranchAction branch, IGameDataService g
 
     public ObservableCollection<Discipline> Disciplines => gameDataService.Disciplines;
 
-    // the entity a condition looks at: this entity or another entity on the map, so nobody has to know its id
-    public TargetChoice[] EntityTargets { get; } = [.. TargetChoice.List(mapEntities ?? []).Where(x => !x.Player)];
+    // the entity a condition looks at: this entity, the player, then the other entities on the map, so nobody has to
+    // know an id
+    public TargetChoice[] EntityTargets { get; } = TargetChoice.List(mapEntities ?? []);
+
+    // the same without the player, who has no self switches
+    public TargetChoice[] SelfSwitchTargets => field ??= [.. EntityTargets.Where(x => !x.Player)];
 
     public TargetChoice? SelfSwitchTarget
     {
-        get => Find(Branch.SelfSwitchConditionEntity);
+        get => SelfSwitchTargets.FirstOrDefault(x => x.Id is not null && x.Id == Branch.SelfSwitchConditionEntity) ?? SelfSwitchTargets[0];
         set
         {
             if (value is null || value == SelfSwitchTarget) return;
@@ -55,22 +92,16 @@ public class BranchActionEditorViewModel(BranchAction branch, IGameDataService g
 
     public TargetChoice? EntityDirectionTarget
     {
-        get => Find(Branch.EntityDirectionConditionEntity);
+        get => TargetChoice.Find(EntityTargets, Branch.EntityDirectionConditionPlayer, Branch.EntityDirectionConditionEntity);
         set
         {
             if (value is null || value == EntityDirectionTarget) return;
 
+            Branch.EntityDirectionConditionPlayer = value.Player;
             Branch.EntityDirectionConditionEntity = value.Id;
             OnPropertyChanged();
         }
     }
-
-    #endregion
-
-    #region Private Methods
-
-    // the picked entity, this entity when nothing is picked or the entity has since been deleted
-    private TargetChoice Find(Guid? id) => EntityTargets.FirstOrDefault(x => x.Id is not null && x.Id == id) ?? EntityTargets[0];
 
     #endregion
 }

@@ -8,6 +8,7 @@
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
       xmlns:fields="using:GameMaker.UX.Components.Fields"
+      xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance elementsPage:ElementsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
@@ -59,8 +60,18 @@
                            Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
                            HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
                            UsedBy="{x:Bind ViewModel.UsedBy, Mode=OneWay}">
-          <TextBlock Text="A kind of damage an arte can deal. Each fighter takes it at its own rate, set below."
-                     Style="{StaticResource FieldCaptionStyle}" />
+          <StackPanel Spacing="10">
+            <TextBlock Text="A kind of damage an arte can deal. Each fighter takes it at its own rate, set below."
+                       Style="{StaticResource FieldCaptionStyle}" />
+            <enginePicker:EnginePicker Header="Cast Animation"
+                                       IsClearable="True"
+                                       PlaceholderText="The game's generic one"
+                                       Width="360"
+                                       HorizontalAlignment="Left"
+                                       ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                       SelectedValue="{x:Bind ViewModel.SelectedEntity.CastAnimation, Mode=TwoWay, FallbackValue={x:Null}}"
+                                       ToolTipService.ToolTip="Loops on a fighter casting an arte of this element. An arte with several elements plays its first element's. Empty plays the generic one from the Terms page." />
+          </StackPanel>
         </fields:RecordCard>
 
         <Border Style="{StaticResource FieldCardStyle}">

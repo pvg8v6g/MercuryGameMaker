@@ -10,6 +10,13 @@
       xmlns:battleHud="using:GameEngine.UX.Views.BattleHud"
       xmlns:victoryScreen="using:GameEngine.UX.Views.VictoryScreen"
       xmlns:gameOverScreen="using:GameEngine.UX.Views.GameOverScreen"
+      xmlns:saveSlotScreen="using:GameEngine.UX.Views.SaveSlotScreen"
+      xmlns:talkMenu="using:GameEngine.UX.Views.TalkMenu"
+      xmlns:talkCheck="using:GameEngine.UX.Views.TalkCheck"
+      xmlns:titleScreen="using:GameEngine.UX.Views.TitleScreen"
+      xmlns:influenceNotes="using:GameEngine.UX.Views.InfluenceNotes"
+      xmlns:skit="using:GameEngine.UX.Views.Skit"
+      xmlns:dialogue="using:GameLibrary.Shared.Dialogue"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance mainGame:MainGameViewModel}"
       Background="Black"
@@ -49,6 +56,7 @@
                             UpdateCallback="{x:Bind ViewModel.UpdateCallback}"
                             Sprites="{x:Bind ViewModel.Renderer.Nodes, Mode=OneWay}"
                             behaviors:KeyCommandBehavior.FocusOnLoaded="True"
+                            behaviors:KeyCommandBehavior.KeepsFocus="True"
                             behaviors:KeyCommandBehavior.KeyDownCommand="{x:Bind ViewModel.KeyDownCommand}"
                             behaviors:KeyCommandBehavior.KeyUpCommand="{x:Bind ViewModel.KeyUpCommand}" />
 
@@ -79,8 +87,18 @@
 
     <!-- the screen layers: the battle HUD, then (later) the menus over it -->
     <battleHud:BattleHudView Hud="{x:Bind ViewModel.BattleHud}" />
+    <dialogue:DialogueBubblesView Bubbles="{x:Bind ViewModel.DialogueBubbles.Model}" />
+    <skit:SkitStageView Stage="{x:Bind ViewModel.SkitStage}" />
+    <dialogue:DialogueBoxView Box="{x:Bind ViewModel.DialogueWindow.Box}" />
+    <influenceNotes:InfluenceNotesView Notes="{x:Bind ViewModel.InfluenceNotes}" />
+    <skit:SkitPromptView Prompt="{x:Bind ViewModel.SkitPrompt}" />
+    <dialogue:DialogueBacklogView Backlog="{x:Bind ViewModel.DialogueWindow.Backlog}" />
+    <talkMenu:TalkMenuView Menu="{x:Bind ViewModel.TalkMenu}" />
+    <talkCheck:TalkCheckView Check="{x:Bind ViewModel.TalkCheck}" />
     <victoryScreen:VictoryScreenView Screen="{x:Bind ViewModel.VictoryScreen}" />
     <gameOverScreen:GameOverScreenView Screen="{x:Bind ViewModel.GameOverScreen}" />
+    <titleScreen:TitleScreenView Screen="{x:Bind ViewModel.TitleScreen}" />
+    <saveSlotScreen:SaveSlotScreenView Screen="{x:Bind ViewModel.SaveSlotScreen}" />
 
     <!-- a lightning flash, under the fade so a black screen stays black -->
     <Rectangle Fill="White"

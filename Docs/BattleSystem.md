@@ -260,6 +260,13 @@ big area often falls outside the walls and hits nobody. Big areas are fine on th
     boss) proposed on top.
   - **When the party is ambushed** (caught from behind), the transition gets a **red tint**, and the party starts the
     fight stunned for a while.
+  - **Built (2026-12-03):** all eight are in (Shatter, Sun Flare, Swirl, Mosaic, Zoom Blur, Slash, Ink Bleed, Fade),
+    drawn by `ScreenTransition` in MercuryLibrary 1.0.26. Settings > Terms has a **Starting a Battle** card: the
+    game's transition (Shatter by default), its length in seconds, and **Red When Ambushed**. Each troop has a
+    **Transition** dropdown on the Troops page, defaulting to the game's (user confirmed per troop, no Initiate Battle
+    override). The transition starts halfway between the player and the entity whose page started the fight. The
+    party counts as ambushed when that page was a touch trigger and the entity is behind the way the player faces;
+    the screen then turns red over the first fifth of the transition. The Ambushed stun itself isn't built yet.
 - **Random troops are weighted (user, 2026-11-20):** each troop an enemy can lead to has a weight (50% troop 1, 30%
   troop 7, 20% troop 23), so **rare encounters** are possible.
 - **A General page in Settings (user, 2026-11-20)** for game-wide odds and ends like the battle transition and the

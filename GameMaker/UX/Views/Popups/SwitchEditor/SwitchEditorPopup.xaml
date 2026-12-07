@@ -1,0 +1,73 @@
+﻿<UserControl x:Class="GameMaker.UX.Views.Popups.SwitchEditor.SwitchEditorPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:switchEditor="using:GameMaker.UX.ViewModels.Popups.SwitchEditor"
+             mc:Ignorable="d">
+  <popup:PopupShell Title="Switch"
+                    PrimaryButtonText="Done"
+                    SecondaryButtonText="Cancel">
+    <StackPanel Width="520" Spacing="12">
+      <ComboBox Header="Variable"
+                PlaceholderText="Type or pick a variable"
+                HorizontalAlignment="Stretch"
+                IsEditable="True"
+                ItemsSource="{x:Bind ViewModel.Variables}"
+                Text="{x:Bind ViewModel.Variable, Mode=TwoWay}" />
+
+      <Button Content="{x:Bind ViewModel.AddFromChoiceText}"
+              Command="{x:Bind ViewModel.AddFromChoiceCommand}"
+              Visibility="{x:Bind ViewModel.CanAddFromChoice, Mode=OneWay}" />
+
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Cases" FontWeight="Bold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Add Case" Command="{x:Bind ViewModel.AddCaseCommand}" />
+        <Button Grid.Column="2"
+                Content="Remove"
+                Command="{x:Bind ViewModel.RemoveCaseCommand}"
+                IsEnabled="{x:Bind ViewModel.HasSelectedCase, Mode=OneWay}" />
+      </Grid>
+
+      <TextBlock Text="A case runs when the variable holds one of its values. Write several as 1, 3. Removing a case deletes its actions."
+                 TextWrapping="Wrap"
+                 Opacity="0.7" />
+
+      <ListView MaxHeight="360"
+                ItemsSource="{x:Bind ViewModel.Cases}"
+                SelectedIndex="{x:Bind ViewModel.SelectedCaseIndex, Mode=TwoWay}"
+                CanReorderItems="True"
+                AllowDrop="True">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="switchEditor:SwitchCaseRow">
+            <Grid ColumnSpacing="8" Padding="0,6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBox PlaceholderText="Values"
+                       Text="{x:Bind ValuesText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBox Grid.Column="1"
+                       PlaceholderText="Label (shown in the page list)"
+                       Text="{x:Bind Label, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBlock Grid.Column="2"
+                         Text="{x:Bind ActionsText}"
+                         Opacity="0.7"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+
+      <CheckBox Content="Has Otherwise (runs when no case matches)"
+                IsChecked="{x:Bind ViewModel.HasOtherwise, Mode=TwoWay}" />
+    </StackPanel>
+  </popup:PopupShell>
+</UserControl>

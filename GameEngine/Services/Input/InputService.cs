@@ -84,6 +84,15 @@ public class InputService : IInputService
         }
     }
 
+    public void ReleaseAll()
+    {
+        lock (_lock)
+        {
+            _directions.Clear();
+            _keys.Clear();
+        }
+    }
+
     #endregion
 
     #region Private Methods

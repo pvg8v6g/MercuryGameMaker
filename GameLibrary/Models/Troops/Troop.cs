@@ -60,5 +60,12 @@ public partial class Troop : BaseModel
         set => SetField(ref field, value);
     }
 
+    // how the screen goes when this battle starts, none uses the game's (GameSettings.BattleTransition)
+    public BattleTransition? Transition
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     #endregion
 }

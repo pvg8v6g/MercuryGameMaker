@@ -120,7 +120,7 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
     public string CursorText(Point world)
     {
         var cell = Cell(world);
-        return $"Cell {(int) (cell.X / GridSize)}, {(int) (cell.Y / GridSize)}";
+        return $"Cell {(int) (cell.X / GridSize)}, {(int) (cell.Y / GridSize)}  ({(int) cell.X}, {(int) cell.Y} px)";
     }
 
     #endregion

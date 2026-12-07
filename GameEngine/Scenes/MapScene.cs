@@ -8,17 +8,21 @@ using GameEngine.Pages;
 using GameEngine.Services.GameState;
 using GameEngine.Services.Input;
 using GameEngine.Services.Party;
+using GameEngine.Services.Talk;
 using GameEngine.Systems;
 using GameLibrary.Enumerations;
 using GameLibrary.Models;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Media;
 using GameLibrary.Models.Areas;
+using GameLibrary.Models.GameData;
 using GameLibrary.Models.Modules;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
+using GameLibrary.Services.Media;
+using MercuryLibrary.Enumerations;
 using MercuryLibrary.ImageComponents;
 using GameLibrary.Utilities.Collections;
 
@@ -54,6 +58,13 @@ public class MapScene(
     BattleRunner battleRunner,
     PartyStates partyStates,
     BattleDrops battleDrops,
+    MapShadow mapShadow,
+    TalkBoardService talkBoardService,
+    TalkBalloons talkBalloons,
+    TalkMenu talkMenu,
+    TalkCheck talkCheck,
+    SkitService skitService,
+    IAudioService audioService,
     Renderer renderer)
 {
     #region Constants
@@ -69,6 +80,7 @@ public class MapScene(
     private readonly IEntitySystem[] _systems = [.. systems];
     private readonly List<SceneSprite> _mapImages = [];
     private readonly List<EnvironmentAnimation> _environments = [];
+    private readonly LightFlicker _flicker = new();
 
     // changing maps: fade out, load the map while the screen is black, fade back in
     private TransferPhase _phase;
@@ -79,6 +91,19 @@ public class MapScene(
     // a battle starts loading once the screen is black, like a map change
     private bool _battleWaitingForFade;
     private bool _loadBattle;
+
+    // a battle takes the screen away with its transition instead of the fade, over this many updates
+    private ScreenTransition? _transition;
+    private int _fadeOutUpdates = FadeUpdates;
+    private bool _ambushed;
+
+    // the transition's own length (its animation), and its second beat: the update it's reached on, how many updates it
+    // holds still there, and the sound that plays as it carries on (null once played or when there isn't one)
+    private int _transitionUpdates = FadeUpdates;
+    private float? _beat;
+    private int _beatUpdate;
+    private int _pauseUpdates;
+    private AudioFile? _secondSound;
 
     #endregion
 
@@ -98,9 +123,10 @@ public class MapScene(
 
     #region Load
 
-    // the party leader appears on the spawn tile, or exactly at a spot (unscaled map pixels) when one is given.
+    // the party leader appears on the spawn tile, or exactly at a spot (unscaled map pixels) when one is given, or
+    // with the top left of its feet on a pixel (a page's transfer).
     // A battle also brings its fighters (the rest of the party and the enemies) and everyone's battle walking speed
-    public async Task Load(GameMap map, SpawnPoint spawn, Point? at = null, IReadOnlyList<Entity>? fighters = null, int? battleSpeed = null)
+    public async Task Load(GameMap map, SpawnPoint spawn, Point? at = null, IReadOnlyList<Entity>? fighters = null, int? battleSpeed = null, Point? feet = null)
     {
         lock (_lock) gameStateService.IsTransferring = true;
         RememberPlaces();
@@ -112,12 +138,13 @@ public class MapScene(
             .Where(x => !gameStateService.DepartedEntities.Contains((map.Guid, x.Guid)) && visitors.All(visitor => visitor.Entity.Guid != x.Guid))
             .Select(x => new MapEntity(jsonService.Copy(x)!))
             .ToList();
+        foreach (var entity in entities) await StandOnPlacedTiles(entity);
         foreach (var visitor in visitors) entities.Add(await Arrive(visitor));
         var battleBodies = fighters?.Select(x => new MapEntity(x)).ToList() ?? [];
         entities.AddRange(battleBodies);
         foreach (var entity in entities) ScalePositions(entity);
         foreach (var entity in entities) PutBack(map, entity);
-        var player = await playerSpawner.Create(spawn, at) is { } leader ? new MapEntity(leader) : null;
+        var player = await playerSpawner.Create(spawn, at, feet) is { } leader ? new MapEntity(leader) : null;
         if (player is not null)
         {
             ScalePositions(player);
@@ -135,6 +162,7 @@ public class MapScene(
         if (endedBattle is not null && player is not null) SetSpeed(player, endedBattle.StorySpeed);
 
         var mapImages = await LoadMapImages(map);
+        await mapShadow.Load(map);
         var (propSprites, footprints) = await LoadProps(map);
         mapImages.AddRange(propSprites);
         var environments = await LoadEnvironments(map);
@@ -159,7 +187,7 @@ public class MapScene(
                 gameStateService.Battle = null;
 
                 // a lost fight set to Retry starts again once the map has faded in, the page that began it is still waiting
-                if (endedBattle.Retry) gameStateService.BattleRequest = endedBattle.Request;
+                if (endedBattle.Retry) gameStateService.BattleRequest = endedBattle.Request with { Toucher = null, Touched = false };
             }
             gameStateService.MapEntities.Clear();
             gameStateService.MapEntities.AddRange(entities);
@@ -168,11 +196,13 @@ public class MapScene(
             gameStateService.MapAreas.AddRange(footprints);
 
             pageRunner.Clear();
+            talkBoardService.MapChanged();
 
             // a spawn or an edge transfer onto a raised platform starts the player on the platform's level
             if (player is not null) hitboxSystem.StandOnSurface(player);
             _mapImages.Clear();
             _mapImages.AddRange(mapImages);
+            _flicker.Set(mapImages.Where(x => FlickeringPaths(map).Contains(x.Picture.ImagePath)).Select(x => x.Picture));
             _environments.Clear();
             _environments.AddRange(environments);
             Camera.Follow(null);
@@ -208,7 +238,24 @@ public class MapScene(
         partyService.LeaderChanged += (_, _) => playerSpawner.Refresh(gameStateService.Player);
     }
 
-    // an entity a page sent to this map, standing on the tile it was sent to (unscaled, the scene scales it)
+    // the editor is the source of truth: it saves where an entity was placed (the top left of its tile) and draws its
+    // picture standing on that tile, centred across it with its bottom on the tile's bottom (a door or a tall character
+    // reaches up over the tile above). The game draws a picture from its top left, so each page's position becomes
+    // that same spot for the page's own picture, and an entity shows up in the game exactly where it was placed
+    private async Task StandOnPlacedTiles(MapEntity entity)
+    {
+        foreach (var page in entity.Entity.Pages)
+        {
+            if (page.Modules.OfType<PositionModule>().FirstOrDefault() is not { } position) continue;
+
+            var image = page.Modules.OfType<CharacterImageModule>().FirstOrDefault();
+            var (x, y) = await playerSpawner.StandAt(image?.ImageName, position.X, position.Y);
+            position.X = x;
+            position.Y = y;
+        }
+    }
+
+    // an entity a page sent to this map, its feet on the pixel it was sent to (unscaled, the scene scales it)
     private async Task<MapEntity> Arrive(VisitingEntity visitor)
     {
         var entity = jsonService.Copy(visitor.Entity)!;
@@ -216,12 +263,9 @@ public class MapScene(
         {
             if (page.Modules.OfType<PositionModule>().FirstOrDefault() is not { } position) continue;
 
-            var image = page.Modules.OfType<CharacterImageModule>().FirstOrDefault();
-            var (x, y) = await playerSpawner.StandOnTile(image?.ImageName, visitor.TileX, visitor.TileY);
-            position.X = x;
-            position.Y = y;
             // the saved direction's row says which character on the sheet it is, only the way it faces changes
             if (visitor.Direction is not Direction.None) position.Direction = (Direction) ((int) position.Direction / 4 * 4 + (int) visitor.Direction);
+            await playerSpawner.PlaceFeet(page, visitor.X, visitor.Y);
         }
 
         return new MapEntity(entity);
@@ -361,6 +405,15 @@ public class MapScene(
         }
     }
 
+    // the image paths of the map's layers that flicker (the Light layer)
+    private HashSet<string> FlickeringPaths(GameMap map)
+    {
+        return Enum.GetValues<MapLayerType>()
+            .Where(type => MapLayer.Defaults(type).Flickers)
+            .Select(type => new MapLayer(type).ImagePath(locationService.GraphicsDirectory!, map.Id))
+            .ToHashSet();
+    }
+
     // a layer is drawn when its image exists for the map id, the map's layer options change its defaults
     private async Task<List<SceneSprite>> LoadMapImages(GameMap map)
     {
@@ -453,7 +506,7 @@ public class MapScene(
         lock (_lock)
         {
             transfer = UpdateFade();
-            if (gameStateService.ActiveMap is { } map) UpdateMap(map, gameStateService.IsTransferring || screenLayers.IsPaused);
+            if (gameStateService.ActiveMap is { } map) UpdateMap(map, gameStateService.IsTransferring || screenLayers.IsPaused || skitService.IsPlaying);
         }
 
         // loaded outside the lock, the load takes the lock itself once the map is ready
@@ -467,8 +520,13 @@ public class MapScene(
 
     private void UpdateMap(GameMap map, bool paused)
     {
+        // a won battle's Victory banner freezes the map: nobody moves and no page runs, but the fight carries on to
+        // its victory screen and the banner plays
+        var frozen = gameStateService.IsFrozen;
+        gameStateService.PlayTime += TimeSpan.FromMilliseconds(gameDataService.FrameRate);
+
         navigationService.NewUpdate();
-        foreach (var system in _systems.Where(x => !paused || x.RunsWhilePaused))
+        foreach (var system in _systems.Where(x => !(paused || frozen) || x.RunsWhilePaused))
         {
             foreach (var entity in gameStateService.MapEntities) system.Update(entity);
         }
@@ -478,12 +536,25 @@ public class MapScene(
         // pages start after the systems picked the active pages and movement found what was touched, then the fight
         if (!paused)
         {
-            pageRunner.Update();
+            if (!frozen)
+            {
+                pageRunner.Update();
+
+                // party members at camp show a balloon when they have something new; T opens the talk menu, and in a
+                // test play F2 opens the Talk Check
+                talkBalloons.Update();
+                talkMenu.TryOpen();
+                talkCheck.TryOpen();
+            }
+
             battleRunner.Update();
 
             // the party's states keep their clock on the story map (a fight keeps it for the fighters in it)
             if (gameStateService.Battle is null) partyStates.Tick();
         }
+
+        // skits are offered while the player is free, and a playing one runs on while the field stands still for it
+        if (!frozen) skitService.Update(paused);
         UpdateCamera(map);
         if (!paused) animationSystem.UpdateScreen(Camera);
         mapWeather.Update(Camera);
@@ -492,6 +563,9 @@ public class MapScene(
         {
             foreach (var environment in _environments) environment.Update();
         }
+
+        // firelight keeps moving even while the map is paused
+        _flicker.Update();
 
         renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapWeather.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(BalloonSprites()), Camera);
         debugOverlay.Update(map, Camera);
@@ -526,13 +600,21 @@ public class MapScene(
         switch (_phase)
         {
             case TransferPhase.FadingOut:
-                if (++_fadeTimer < FadeUpdates) break;
+                ++_fadeTimer;
+                UpdateTransition();
+                if (_fadeTimer < _fadeOutUpdates) break;
 
                 transfer = _transfer;
                 _transfer = null;
                 _loadBattle = _battleWaitingForFade;
                 _battleWaitingForFade = false;
                 _phase = TransferPhase.Loading;
+
+                // the transition has left the screen black, the black fade takes over and fades the new map in
+                _fadeTimer = FadeUpdates;
+                _fadeOutUpdates = FadeUpdates;
+                _transition = null;
+                renderer.SetTransition(null);
                 break;
 
             // the new map is drawn paused while it fades in, then everything carries on
@@ -544,7 +626,8 @@ public class MapScene(
                 break;
         }
 
-        var transferFade = _phase == TransferPhase.None ? 0.0 : (double) _fadeTimer / FadeUpdates;
+        // while a battle transition plays it does the darkening itself
+        var transferFade = _phase == TransferPhase.None || _transition is not null ? 0.0 : (double) _fadeTimer / FadeUpdates;
         renderer.SetFade(Math.Max(transferFade, screenFade.Level));
         return transfer;
     }
@@ -554,7 +637,7 @@ public class MapScene(
     {
         try
         {
-            if (transfer.OnTile) await Load(transfer.Map, new SpawnPoint { TileX = (int) transfer.X, TileY = (int) transfer.Y, Direction = transfer.Direction });
+            if (transfer.AtFeet) await Load(transfer.Map, new SpawnPoint { Direction = transfer.Direction }, feet: new Point(transfer.X, transfer.Y));
             else await Load(transfer.Map, new SpawnPoint { Direction = transfer.Direction }, new Point(transfer.X, transfer.Y));
         }
         catch
@@ -582,8 +665,100 @@ public class MapScene(
         _battleWaitingForFade = true;
         _phase = TransferPhase.FadingOut;
         _fadeTimer = 0;
-        mapAudio.Leave(request.BattleMap, FadeSeconds, true, request.Troop.Bgm);
+        StartTransition(request);
+        mapAudio.Leave(request.BattleMap, _fadeOutUpdates * gameDataService.FrameRate / 1000.0, true, request.Troop.Bgm);
     }
+
+    // the troop's transition, or the game's, from where the player and the entity that started the fight touched. Red
+    // when that entity caught the party from behind
+    private void StartTransition(BattleRequest request)
+    {
+        var settings = gameDataService.GameSettings;
+        var player = gameStateService.Player;
+        var playerCentre = player is null ? null : Center(player);
+        var toucherCentre = request.Toucher is { } toucher && toucher != player ? Center(toucher) : null;
+
+        var contact = new Point(gameDataService.GameWidth / 2.0 + Camera.X, gameDataService.GameHeight / 2.0 + Camera.Y);
+        if (playerCentre is { } from) contact = toucherCentre is { } to ? new Point((from.X + to.X) / 2.0, (from.Y + to.Y) / 2.0) : from;
+
+        var ambushed = request.Touched && settings.AmbushTint && playerCentre is { } at && toucherCentre is { } enemy &&
+                       IsBehind(player!.GetModule<PositionModule>()?.Direction ?? Direction.Down, at, enemy);
+
+        var style = request.Troop.Transition ?? settings.BattleTransition;
+        var sounds = settings.SoundsOf(style);
+        _transitionUpdates = Math.Max(1, settings.BattleTransitionLength);
+        _beat = BattleTransitionSounds.BeatOf(style);
+        _beatUpdate = _beat is { } beat ? (int) Math.Round(beat * _transitionUpdates) : 0;
+        _pauseUpdates = _beat is null || sounds is null || gameDataService.FrameRate <= 0 ? 0 : (int) Math.Round(sounds.Pause / gameDataService.FrameRate);
+        _secondSound = _beat is null ? null : sounds?.SecondSound;
+        _fadeOutUpdates = _transitionUpdates + _pauseUpdates;
+        PlaySound(sounds?.Sound);
+
+        _transition = new ScreenTransition
+        {
+            Style = StyleOf(style),
+            X = (int) Math.Round(contact.X - Camera.X),
+            Y = (int) Math.Round(contact.Y - Camera.Y),
+            Seed = Random.Shared.Next(),
+            TintColor = Windows.UI.Color.FromArgb(255, 255, 40, 30),
+            TintStrength = 0.0f
+        };
+        _ambushed = ambushed;
+        renderer.SetTransition(_transition);
+    }
+
+    // moves the battle transition along with the fade timer, an ambush turns red over its first fifth. A transition with
+    // a second beat holds still on it for the pause, then plays its second sound and carries on
+    private void UpdateTransition()
+    {
+        if (_transition is null) return;
+
+        float progress;
+        if (_beat is not { } beat || _fadeTimer < _beatUpdate) progress = (float) _fadeTimer / _transitionUpdates;
+        else if (_fadeTimer < _beatUpdate + _pauseUpdates) progress = beat;
+        else
+        {
+            progress = (float) (_fadeTimer - _pauseUpdates) / _transitionUpdates;
+            PlaySound(_secondSound);
+            _secondSound = null;
+        }
+
+        _transition.Progress = Math.Min(1.0f, progress);
+        if (_ambushed) _transition.TintStrength = Math.Min(1.0f, _transition.Progress / 0.2f) * 0.85f;
+    }
+
+    private void PlaySound(AudioFile? sound)
+    {
+        if (sound is { Name: { Length: > 0 } name }) audioService.PlaySfx(name, sound.Volume, sound.Pitch);
+    }
+
+    // the entity at "other" is behind someone facing that way: more behind them than to the side
+    private static bool IsBehind(Direction facing, Point at, Point other)
+    {
+        var (x, y) = ((int) facing % 4) switch
+        {
+            (int) Direction.Left => (-1.0, 0.0),
+            (int) Direction.Right => (1.0, 0.0),
+            (int) Direction.Up => (0.0, -1.0),
+            _ => (0.0, 1.0)
+        };
+        var dx = other.X - at.X;
+        var dy = other.Y - at.Y;
+        var length = Math.Sqrt((dx * dx) + (dy * dy));
+        return length > 0 && ((dx * x) + (dy * y)) / length < -0.35;
+    }
+
+    private static TransitionStyle StyleOf(BattleTransition transition) => transition switch
+    {
+        BattleTransition.Shatter => TransitionStyle.Shatter,
+        BattleTransition.SunFlare => TransitionStyle.SunFlare,
+        BattleTransition.Swirl => TransitionStyle.Swirl,
+        BattleTransition.Mosaic => TransitionStyle.Mosaic,
+        BattleTransition.ZoomBlur => TransitionStyle.ZoomBlur,
+        BattleTransition.Slash => TransitionStyle.Slash,
+        BattleTransition.InkBleed => TransitionStyle.InkBleed,
+        _ => TransitionStyle.Fade
+    };
 
     // the battle map with the party on its spawn points and the troop's enemies on theirs. A battle that fails to load
     // fades back in on the story map instead of freezing the game

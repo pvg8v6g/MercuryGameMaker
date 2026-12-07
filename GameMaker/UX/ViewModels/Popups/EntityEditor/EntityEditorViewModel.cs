@@ -6,6 +6,7 @@ using GameLibrary.Models;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.Movements;
 using GameLibrary.Models.Conditions;
+using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Modules;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
@@ -22,7 +23,10 @@ using GameMaker.UX.Utilities;
 using GameMaker.UX.ViewModels.Popups.ActionEditor;
 using GameMaker.UX.ViewModels.Popups.BranchActionEditor;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
+using GameMaker.UX.ViewModels.Popups.DialogueEditor;
 using GameMaker.UX.ViewModels.Popups.MovementRouteEditor;
+using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
+using GameMaker.UX.ViewModels.Popups.SwitchEditor;
 using Microsoft.UI.Xaml.Media;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
 using GameLibrary.Utilities.Collections;
@@ -51,8 +55,9 @@ public class EntityEditorViewModel : BaseViewModel<Page>
     /// </summary>
     public static ActionColor? ColorForAction(PageAction action) => action switch
     {
-        ShowTextAction or ShowChoicesAction or InputNumberAction or SelectItemAction => ActionColor.Message,
-        FlowAction or BranchAction or ExitProcessingAction => ActionColor.Flow,
+        DialogueAction or PlayConversationAction or ChangeInfluenceAction or SetInfluenceAction or TalkAction
+            or RefreshTalkBoardAction or LocationTagAction or RandomLineAction => ActionColor.Message,
+        FlowAction or BranchAction or SwitchAction or ExitProcessingAction => ActionColor.Flow,
         MoneyAction or ChangeItemAction or PartyAction or RecoverAction => ActionColor.Party,
         ActorNameAction or ActorDescriptionAction or ActorImageAction or ActorAttributeAction
             or ActorLifeAction or ActorManaAction or ActorExperienceAction or ActorLevelAction
@@ -71,12 +76,17 @@ public class EntityEditorViewModel : BaseViewModel<Page>
     private readonly IGameDataService _gameDataService;
     private readonly IGraphicsService _graphicsService;
     private readonly INavigationService _navigationService;
+    private readonly ILocationService _locationService;
     private bool _insertAbove;
     private const string NoneText = "None";
     private readonly string[] _pathNames;
     private readonly string[] _zoneNames;
     private readonly NamedChoice[] _balloonChoices;
     private readonly IReadOnlyList<Entity> _mapEntities;
+
+    // the entity's own map and the graphics folder, for the transfer's map preview
+    private readonly GameMap? _map;
+    private readonly string _graphicsDirectory;
 
     // the BGS folder's sounds, for weather
     private readonly string[] _bgsFiles;
@@ -107,12 +117,15 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         NameHeader = $"{kind} Name";
         _gameDataService = gameDataService;
         _navigationService = navigationService;
+        _locationService = locationService;
         // the patrol picks from the paths and named areas on the entity's own map, None first
         var map = gameDataService.GameMaps.ById(entity.MapId);
         _pathNames = [NoneText, .. map?.PatrolPaths.Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct() ?? []];
         _zoneNames = [NoneText, .. map?.Areas.Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct() ?? []];
         _balloonChoices = NamedChoice.List(NoneText, gameDataService.BalloonIcons.AsEnumerable().OrderBy(x => x.Id));
         _mapEntities = [.. map?.Entities ?? []];
+        _map = map;
+        _graphicsDirectory = locationService.GraphicsDirectory!;
 
         if (Entity.Pages.Count == 0)
         {
@@ -149,14 +162,16 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         }
     }
 
-    // every page shares one z so the entity doesn't jump layers when its page changes
+    // the draw order (the game draws an entity at its sort z: below 0 under everyone standing, like a floorboard or a
+    // trapdoor, above 0 over them). Not the position's z, which the game uses as the level the entity stands on and works
+    // out from the ground under it. Every page shares one so the entity doesn't jump layers when its page changes
     public double EntityZ
     {
-        get => Positions.FirstOrDefault()?.Z ?? 0;
+        get => Positions.FirstOrDefault()?.SortZ ?? 0;
         set
         {
             if (double.IsNaN(value) || EntityZ == value) return;
-            foreach (var position in Positions) position.Z = value;
+            foreach (var position in Positions) position.SortZ = value;
             OnPropertyChanged();
         }
     }
@@ -171,6 +186,9 @@ public class EntityEditorViewModel : BaseViewModel<Page>
     private IEnumerable<PositionModule> Positions => Entity.Pages.SelectMany(x => x.Modules).OfType<PositionModule>();
 
     public PageTrigger[] Triggers { get; } = Enum.GetValues<PageTrigger>();
+
+    // the animations a page can loop on the entity (Looping Animation)
+    public ObservableCollection<GameLibrary.Models.Animations.Animation> Animations => _gameDataService.Animations;
 
     // projectile settings only show when the editor is editing an arte projectile
     public bool IsProjectile => _isProjectile;
@@ -325,7 +343,11 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         new() { Text = "Switch", Command = AddConditionCommand, CommandParameter = "Switch" },
         new() { Text = "Variable", Command = AddConditionCommand, CommandParameter = "Variable" },
         new() { Text = "Item", Command = AddConditionCommand, CommandParameter = "Item" },
-        new() { Text = "Actor", Command = AddConditionCommand, CommandParameter = "Actor" }
+        new() { Text = "Actor", Command = AddConditionCommand, CommandParameter = "Actor" },
+        new() { Text = "Conversation Seen", Command = AddConditionCommand, CommandParameter = "Seen" },
+        new() { Text = "Influence", Command = AddConditionCommand, CommandParameter = "Influence" },
+        new() { Text = "Influence Tier", Command = AddConditionCommand, CommandParameter = "Tier" },
+        new() { Text = "Location Tag", Command = AddConditionCommand, CommandParameter = "Location" }
     ];
 
     public ObservableCollection<PageAction>? SelectedActions => SelectedPage?.Actions;
@@ -340,10 +362,14 @@ public class EntityEditorViewModel : BaseViewModel<Page>
             Foreground = MessageBrush,
             Children =
             [
-                new() { Text = "Show Text", Command = AddActionCommand, CommandParameter = "ShowText" },
-                new() { Text = "Show Choices", Command = AddActionCommand, CommandParameter = "ShowChoices" },
-                new() { Text = "Input Number", Command = AddActionCommand, CommandParameter = "InputNumber" },
-                new() { Text = "Select Item", Command = AddActionCommand, CommandParameter = "SelectItem" }
+                new() { Text = "Dialogue", Command = AddActionCommand, CommandParameter = "Dialogue" },
+                new() { Text = "Play Conversation", Command = AddActionCommand, CommandParameter = "PlayConversation" },
+                new() { Text = "Change Influence", Command = AddActionCommand, CommandParameter = "ChangeInfluence" },
+                new() { Text = "Set Influence", Command = AddActionCommand, CommandParameter = "SetInfluence" },
+                new() { Text = "Talk", Command = AddActionCommand, CommandParameter = "Talk" },
+                new() { Text = "Random Line", Command = AddActionCommand, CommandParameter = "RandomLine" },
+                new() { Text = "Refresh Talk Board", Command = AddActionCommand, CommandParameter = "RefreshTalkBoard" },
+                new() { Text = "Location Tag", Command = AddActionCommand, CommandParameter = "LocationTag" }
             ]
         },
         new()
@@ -352,8 +378,9 @@ public class EntityEditorViewModel : BaseViewModel<Page>
             Foreground = FlowBrush,
             Children =
             [
-                new() { Text = "Condition Control", Command = AddActionCommand, CommandParameter = "Flow" },
-                new() { Text = "Branch Flow", Command = AddActionCommand, CommandParameter = "Branch" },
+                new() { Text = "Set Switch / Variable", Command = AddActionCommand, CommandParameter = "Flow" },
+                new() { Text = "If", Command = AddActionCommand, CommandParameter = "Branch" },
+                new() { Text = "Switch", Command = AddActionCommand, CommandParameter = "Switch" },
                 new() { Text = "Exit Page Actions", Command = AddActionCommand, CommandParameter = "ExitProcessing" }
             ]
         },
@@ -563,7 +590,7 @@ public class EntityEditorViewModel : BaseViewModel<Page>
 
         // hitboxes are drawn against the character, so a page only gets them once it has one
         var hitboxes = CharacterName is { Length: > 0 } ? PageHitboxes() : PageHitbox;
-        _ = Hitboxes.Show(hitboxes?.Hitboxes, CharacterName, image?.Index ?? 0);
+        _ = Hitboxes.Show(hitboxes?.Hitboxes, CharacterName, image?.Index ?? 0, PageDirection);
         OnPropertyChanged(nameof(Collide));
         OnPropertyChanged(nameof(Patrols));
         RefreshPatrol();
@@ -679,13 +706,18 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         return await _navigationService.ShowConditionEditorPopup(viewModel);
     }
 
-    private static Condition? CreateCondition(string key) => key switch
+    // also used by the Random Line editor for a line's condition
+    internal static Condition? CreateCondition(string key) => key switch
     {
         "SelfSwitch" => new SelfSwitchCondition(),
         "Switch" => new SwitchCondition(),
         "Variable" => new VariableCondition(),
         "Item" => new ItemCondition(),
         "Actor" => new ActorCondition(),
+        "Seen" => new SeenCondition(),
+        "Influence" => new InfluenceCondition(),
+        "Tier" => new TierCondition(),
+        "Location" => new LocationCondition(),
         _ => null
     };
 
@@ -701,8 +733,7 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         var row = SelectedRow();
         if (row?.Action is null) return;
 
-        var target = CollectionFor(row);
-        target.Remove(row.Action);
+        CollectionFor(row).Remove(row.Action);
         RebuildActionRows();
     }
 
@@ -733,7 +764,11 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         var action = CreateAction(key);
         if (action is null) return;
 
-        var result = await ShowEditorFor(action);
+        // the action that will sit just above the new one, for a Switch's "Add cases from choice"
+        var (target, index) = InsertPosition();
+        var above = index > 0 ? target[index - 1] : null;
+
+        var result = await ShowEditorFor(action, above);
         if (result != ContentDialogResult.Primary) return;
 
         InsertAction(action);
@@ -741,12 +776,17 @@ public class EntityEditorViewModel : BaseViewModel<Page>
 
     private static PageAction? CreateAction(string key) => key switch
     {
-        "ShowText" => new ShowTextAction(),
-        "ShowChoices" => new ShowChoicesAction(),
-        "InputNumber" => new InputNumberAction(),
-        "SelectItem" => new SelectItemAction(),
+        "Dialogue" => new DialogueAction(),
+        "PlayConversation" => new PlayConversationAction(),
+        "ChangeInfluence" => new ChangeInfluenceAction(),
+        "SetInfluence" => new SetInfluenceAction(),
+        "Talk" => new TalkAction(),
+        "RandomLine" => new RandomLineAction(),
+        "RefreshTalkBoard" => new RefreshTalkBoardAction(),
+        "LocationTag" => new LocationTagAction(),
         "Flow" => new FlowAction(),
         "Branch" => new BranchAction(),
+        "Switch" => new SwitchAction(),
         "ExitProcessing" => new ExitProcessingAction(),
         "Wait" => new WaitAction(),
         "Money" => new MoneyAction(),
@@ -785,15 +825,22 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         _ => null
     };
 
-    private async Task<ContentDialogResult> ShowEditorFor(PageAction action)
+    private async Task<ContentDialogResult> ShowEditorFor(PageAction action, PageAction? above)
     {
         switch (action)
         {
             case GameOverAction:
             case ExitProcessingAction:
+            case RefreshTalkBoardAction:
                 return ContentDialogResult.Primary;
             case BranchAction branch:
                 return await ShowBranchEditor(branch);
+            case DialogueAction dialogue:
+                return await ShowDialogueEditor(dialogue);
+            case SwitchAction @switch:
+                return await ShowSwitchEditor(@switch, above as DialogueAction);
+            case RandomLineAction random:
+                return await ShowRandomLineEditor(random);
             case EntityMovementAction movement:
                 await ShowMovementRoute(movement);
                 return ContentDialogResult.Primary;
@@ -804,7 +851,7 @@ public class EntityEditorViewModel : BaseViewModel<Page>
 
     private async Task<ContentDialogResult> ShowActionEditor(PageAction action)
     {
-        var viewModel = new ActionEditorViewModel(action, _gameDataService, _mapEntities, _bgsFiles, _sfxFiles);
+        var viewModel = new ActionEditorViewModel(action, _gameDataService, _mapEntities, _bgsFiles, _sfxFiles, _graphicsService, _graphicsDirectory, _map);
         return await _navigationService.ShowActionEditorPopup(viewModel);
     }
 
@@ -812,6 +859,32 @@ public class EntityEditorViewModel : BaseViewModel<Page>
     {
         var viewModel = new BranchActionEditorViewModel(branch, _gameDataService, _mapEntities);
         return await _navigationService.ShowBranchActionEditorPopup(viewModel);
+    }
+
+    // the editor works on a copy, Done puts it back on the action
+    private async Task<ContentDialogResult> ShowDialogueEditor(DialogueAction dialogue)
+    {
+        var viewModel = new DialogueEditorViewModel(dialogue, SelectedPage, _gameDataService, _graphicsService, _locationService);
+        var result = await _navigationService.ShowDialogueEditorPopup(viewModel);
+        if (result == ContentDialogResult.Primary) viewModel.Apply();
+        else viewModel.Close();
+        return result;
+    }
+
+    private async Task<ContentDialogResult> ShowSwitchEditor(SwitchAction @switch, DialogueAction? above)
+    {
+        var viewModel = new SwitchEditorViewModel(@switch, above, _gameDataService);
+        var result = await _navigationService.ShowSwitchEditorPopup(viewModel);
+        if (result == ContentDialogResult.Primary) viewModel.Apply();
+        return result;
+    }
+
+    private async Task<ContentDialogResult> ShowRandomLineEditor(RandomLineAction random)
+    {
+        var viewModel = new RandomLineEditorViewModel(random, _gameDataService, _navigationService);
+        var result = await _navigationService.ShowRandomLineEditorPopup(viewModel);
+        if (result == ContentDialogResult.Primary) viewModel.Apply();
+        return result;
     }
 
     private async Task AddMovementRoute()
@@ -831,7 +904,9 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         var row = SelectedRow();
         if (row?.Action is null) return;
 
-        await ShowEditorFor(row.Action);
+        var list = CollectionFor(row);
+        var index = list.IndexOf(row.Action);
+        await ShowEditorFor(row.Action, index > 0 ? list[index - 1] : null);
         RebuildActionRows();
         SelectActionRow(row.Action);
     }
@@ -852,57 +927,46 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         return ActionRows[SelectedActionRowIndex];
     }
 
-    private ObservableCollection<PageAction> CollectionFor(ActionRow row)
-    {
-        if (row.ParentBranch is null) return SelectedPage!.Actions;
-        return row.InElse ? row.ParentBranch.ElseActions : row.ParentBranch.BranchActions;
-    }
+    private ObservableCollection<PageAction> CollectionFor(ActionRow row) => row.List ?? SelectedPage!.Actions;
 
     private void InsertAction(PageAction action)
     {
         if (SelectedPage is null) return;
 
-        var row = SelectedRow();
-        ObservableCollection<PageAction> target;
-        int index;
-
-        if (row is null || row.IsMarker)
-        {
-            target = SelectedPage.Actions;
-            index = target.Count;
-        }
-        else
-        {
-            target = CollectionFor(row);
-            if (row.Kind == ActionRowKind.Blank || row.Action is null)
-            {
-                index = target.Count;
-            }
-            else
-            {
-                var existing = target.IndexOf(row.Action);
-                if (existing < 0)
-                {
-                    index = target.Count;
-                }
-                else
-                {
-                    index = _insertAbove ? existing : existing + 1;
-                }
-            }
-        }
-
+        var (target, index) = InsertPosition();
         _insertAbove = false;
         target.Insert(index, action);
         RebuildActionRows();
         SelectActionRow(action);
     }
 
+    // where a new action goes: after the selected action (above it after a double-tap), at the end of the section of a
+    // selected blank row, at the top of the section a selected Else, Case or Otherwise starts, after the If or Switch a
+    // selected End closes, and at the end of the page when nothing is selected
+    private (ObservableCollection<PageAction> Target, int Index) InsertPosition()
+    {
+        var row = SelectedRow();
+        if (row is null) return (SelectedPage!.Actions, SelectedPage.Actions.Count);
+
+        var target = CollectionFor(row);
+        switch (row.Kind)
+        {
+            case ActionRowKind.Else or ActionRowKind.Case or ActionRowKind.Otherwise:
+                return (target, 0);
+            case ActionRowKind.End:
+                return (target, row.Parent is not null && target.IndexOf(row.Parent) is >= 0 and var parent ? parent + 1 : target.Count);
+            case ActionRowKind.Normal when row.Action is not null && target.IndexOf(row.Action) is >= 0 and var existing:
+                return (target, _insertAbove ? existing : existing + 1);
+            default:
+                return (target, target.Count);
+        }
+    }
+
     // a row was dragged to a new place in the flat list. The action goes wherever the row it now sits above belongs:
-    // above that action in its list, at the end of a branch section when it's above that section's blank row (or its
-    // Else or End), and at the end of the page when it's last. So dragging a row past a branch's End takes it out of the
-    // branch, and dragging it between a branch's rows puts it in. A branch moves with everything inside it. Anything
-    // that isn't a real action, or a branch dropped inside itself, goes back where it was
+    // above that action in its list, at the end of a section when it's above that section's blank row (or the Else,
+    // Case, Otherwise or End after it), and at the end of the page when it's last. So dragging a row past an End takes
+    // it out of the If or Switch, and dragging it between their rows puts it in. An If or Switch moves with everything
+    // inside it. Anything that isn't a real action, or one dropped inside itself, goes back where it was
     private void MoveAction(ActionRow row)
     {
         var newIndex = ActionRows.IndexOf(row);
@@ -914,7 +978,7 @@ public class EntityEditorViewModel : BaseViewModel<Page>
 
         var next = newIndex + 1 < ActionRows.Count ? ActionRows[newIndex + 1] : null;
         var (target, before) = DropTarget(next);
-        if (action is BranchAction branch && (target == branch.BranchActions || target == branch.ElseActions || AllActions(branch.BranchActions.Concat(branch.ElseActions)).OfType<BranchAction>().Any(x => target == x.BranchActions || target == x.ElseActions)))
+        if (PageActions.ListsWithin(action).Contains(target))
         {
             RebuildActionRows();
             SelectActionRow(action);
@@ -931,17 +995,31 @@ public class EntityEditorViewModel : BaseViewModel<Page>
     // the list a row dropped above this one goes into, and the action it goes before (none: the end of that list)
     private (ObservableCollection<PageAction> Target, PageAction? Before) DropTarget(ActionRow? next)
     {
-        return next switch
+        switch (next)
         {
-            null => (SelectedPage!.Actions, null),
-            { Kind: ActionRowKind.Normal, Action: { } action } => (CollectionFor(next), action),
-            { Kind: ActionRowKind.Blank } => (CollectionFor(next), null),
+            case null:
+                return (SelectedPage!.Actions, null);
+            case { Kind: ActionRowKind.Normal, Action: { } action }:
+                return (CollectionFor(next), action);
+            case { Kind: ActionRowKind.Blank }:
+                return (CollectionFor(next), null);
 
-            // just above Else is the end of the branch's first section, just above End the end of its last one
-            { Kind: ActionRowKind.Else, ParentBranch: { } branch } => (branch.BranchActions, null),
-            { Kind: ActionRowKind.End, ParentBranch: { } branch } => (branch.ElseBranch ? branch.ElseActions : branch.BranchActions, null),
-            _ => (SelectedPage!.Actions, null)
-        };
+            // just above a marker is the end of the section before it
+            case { IsMarker: true, PreviousList: { } previous }:
+                return (previous, null);
+
+            // just above a Switch's first case: the top of that case
+            case { Kind: ActionRowKind.Case, List: { } first }:
+                return (first, first.FirstOrDefault());
+
+            // just above the End of a Switch with no sections: straight after the Switch
+            case { Kind: ActionRowKind.End, Parent: { } parent }:
+                var list = CollectionFor(next);
+                var index = list.IndexOf(parent) + 1;
+                return (list, index > 0 && index < list.Count ? list[index] : null);
+            default:
+                return (SelectedPage!.Actions, null);
+        }
     }
 
     private void SelectActionRow(PageAction action)
@@ -961,60 +1039,87 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         ActionRows.Clear();
         if (SelectedPage is null) return;
 
-        BuildInto(SelectedPage.Actions, null, false, 0);
+        BuildInto(SelectedPage.Actions, null, 0);
         ActionRows.Add(new ActionRow { Kind = ActionRowKind.Blank, Indent = 0 });
         OnPropertyChanged(nameof(ShowsDetonateWarning));
     }
 
-    // every action in the list, including the ones inside branches
-    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions)
-    {
-        foreach (var action in actions)
-        {
-            yield return action;
-            if (action is not BranchAction branch) continue;
+    // every action in the list, including the ones inside branches and switch cases
+    private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions) => PageActions.All(actions);
 
-            foreach (var child in AllActions(branch.BranchActions)) yield return child;
-            foreach (var child in AllActions(branch.ElseActions)) yield return child;
-        }
-    }
-
-    private void BuildInto(ObservableCollection<PageAction> list, BranchAction? parent, bool inElse, int indent)
+    // an If shows its two sections, a Switch its cases and Otherwise, each section with an "add here" row at its end.
+    // A Switch's cases are indented under it with their actions under them, like the script reads
+    private void BuildInto(ObservableCollection<PageAction> list, PageAction? parent, int indent)
     {
         foreach (var action in list)
         {
-            ActionRows.Add(new ActionRow
+            ActionRows.Add(new ActionRow { Action = action, Indent = indent, Parent = parent, List = list });
+
+            switch (action)
             {
-                Action = action,
-                Kind = ActionRowKind.Normal,
-                Indent = indent,
-                ParentBranch = parent,
-                InElse = inElse
-            });
+                case BranchAction branch:
+                {
+                    Section(branch.BranchActions, branch, indent + 1);
+                    var previous = branch.BranchActions;
+                    if (branch.ElseBranch)
+                    {
+                        ActionRows.Add(new ActionRow { Kind = ActionRowKind.Else, Indent = indent, Parent = branch, List = branch.ElseActions, PreviousList = previous });
+                        Section(branch.ElseActions, branch, indent + 1);
+                        previous = branch.ElseActions;
+                    }
 
-            if (action is not BranchAction branch) continue;
+                    ActionRows.Add(new ActionRow { Kind = ActionRowKind.End, Indent = indent, Parent = branch, List = list, PreviousList = previous });
+                    break;
+                }
+                case SwitchAction @switch:
+                {
+                    ObservableCollection<PageAction>? previous = null;
+                    foreach (var @case in @switch.Cases)
+                    {
+                        ActionRows.Add(new ActionRow { Kind = ActionRowKind.Case, Indent = indent + 1, Parent = @switch, List = @case.Actions, PreviousList = previous, Case = @case });
+                        Section(@case.Actions, @switch, indent + 2);
+                        previous = @case.Actions;
+                    }
 
-            BuildInto(branch.BranchActions, branch, false, indent + 1);
-            ActionRows.Add(new ActionRow { Kind = ActionRowKind.Blank, Indent = indent + 1, ParentBranch = branch });
+                    if (@switch.HasOtherwise)
+                    {
+                        ActionRows.Add(new ActionRow { Kind = ActionRowKind.Otherwise, Indent = indent + 1, Parent = @switch, List = @switch.OtherwiseActions, PreviousList = previous });
+                        Section(@switch.OtherwiseActions, @switch, indent + 2);
+                        previous = @switch.OtherwiseActions;
+                    }
 
-            if (branch.ElseBranch)
-            {
-                ActionRows.Add(new ActionRow { Kind = ActionRowKind.Else, Indent = indent, ParentBranch = branch });
-                BuildInto(branch.ElseActions, branch, true, indent + 1);
-                ActionRows.Add(new ActionRow { Kind = ActionRowKind.Blank, Indent = indent + 1, ParentBranch = branch, InElse = true });
+                    ActionRows.Add(new ActionRow { Kind = ActionRowKind.End, Indent = indent, Parent = @switch, List = list, PreviousList = previous });
+                    break;
+                }
+                case RandomLineAction random:
+                {
+                    // each line shows like a Switch's case, with its actions under it
+                    ObservableCollection<PageAction>? previous = null;
+                    for (var i = 0; i < random.Lines.Count; i++)
+                    {
+                        var line = random.Lines[i];
+                        ActionRows.Add(new ActionRow { Kind = ActionRowKind.Case, Indent = indent + 1, Parent = random, List = line.Actions, PreviousList = previous, Label = line.Describe(i + 1) });
+                        Section(line.Actions, random, indent + 2);
+                        previous = line.Actions;
+                    }
+
+                    ActionRows.Add(new ActionRow { Kind = ActionRowKind.End, Indent = indent, Parent = random, List = list, PreviousList = previous });
+                    break;
+                }
             }
-
-            ActionRows.Add(new ActionRow { Kind = ActionRowKind.End, Indent = indent, ParentBranch = branch });
         }
+    }
+
+    private void Section(ObservableCollection<PageAction> list, PageAction parent, int indent)
+    {
+        BuildInto(list, parent, indent);
+        ActionRows.Add(new ActionRow { Kind = ActionRowKind.Blank, Indent = indent, Parent = parent, List = list });
     }
 
     private static void ReassignGuids(PageAction action)
     {
         action.Guid = Guid.NewGuid();
-        if (action is not BranchAction branch) return;
-
-        foreach (var child in branch.BranchActions) ReassignGuids(child);
-        foreach (var child in branch.ElseActions) ReassignGuids(child);
+        foreach (var child in PageActions.Lists(action).SelectMany(x => x)) ReassignGuids(child);
     }
 
     #endregion

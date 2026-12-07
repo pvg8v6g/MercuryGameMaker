@@ -51,6 +51,20 @@ public partial class Fighter : BaseModel
         set => SetField(ref field, value);
     }
 
+    // the dialogue faces in order: lines pick one by name (*(eyeroll)*) or by number (*(4)*), the first is the default
+    public ObservableCollection<FaceExpression> FaceExpressions
+    {
+        get;
+        set => SetField(ref field, value);
+    } = [];
+
+    // the typing sound played every few letters while this actor speaks (a file in the SFX folder), none for silent
+    public string? VoiceSfx
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     public Dictionary<Direction, ObservableCollection<Area>> Hitboxes
     {
         get;

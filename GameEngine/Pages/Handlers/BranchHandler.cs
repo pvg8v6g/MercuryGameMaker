@@ -1,16 +1,23 @@
 using GameEngine.Services.GameState;
+using GameEngine.Services.Influence;
 using GameEngine.Services.Party;
+using GameEngine.Services.Talk;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
 using GameLibrary.Models.Modules;
+using GameLibrary.Utilities;
 
 namespace GameEngine.Pages.Handlers;
 
 /// <summary>
-/// Branch Flow: runs the branch's actions when its condition passes, the else actions when it doesn't (if it has an
+/// If: runs the branch's actions when its condition passes, the else actions when it doesn't (if it has an
 /// else). They run as a list of their own and the page carries on after the branch.
 /// </summary>
-public class BranchHandler(IGameStateService gameStateService, PartyService partyService) : ActionHandler<BranchAction>
+public class BranchHandler(
+    IGameStateService gameStateService,
+    PartyService partyService,
+    InfluenceService influenceService,
+    LocationTagService locationTagService) : ActionHandler<BranchAction>
 {
     protected override ActionResult Start(PageRun run, BranchAction action)
     {
@@ -26,7 +33,16 @@ public class BranchHandler(IGameStateService gameStateService, PartyService part
         BranchConditionType.Switch => action.SwitchConditionName is { } name
                                       && gameStateService.Switches.GetValueOrDefault(name) == action.SwitchConditionValue,
         BranchConditionType.Variable => action.VariableConditionName is { } name
-                                        && gameStateService.Variables.GetValueOrDefault(name, string.Empty) == (action.VariableConditionValue ?? string.Empty),
+                                        && ValueComparison.Compare(gameStateService.Variables.GetValueOrDefault(name, string.Empty),
+                                            action.VariableConditionComparison ?? Comparison.Equals, action.VariableConditionValue),
+        BranchConditionType.ConversationSeen => action.SeenConditionKey is { Length: > 0 } key
+                                                && gameStateService.SeenConversations.Contains(key.Trim()) == action.SeenConditionValue,
+        BranchConditionType.Influence => influenceService.Get(action.InfluenceConditionActor) is { } influence
+                                         && Compare(influence, action.InfluenceConditionComparison ?? Comparison.GreaterThanOrEquals, action.InfluenceConditionValue ?? 0),
+        BranchConditionType.InfluenceTier => influenceService.Tier(action.InfluenceConditionActor) is > 0 and var tier
+                                             && Compare(tier, action.InfluenceConditionComparison ?? Comparison.GreaterThanOrEquals, action.InfluenceConditionValue ?? 1),
+        BranchConditionType.Location => !string.IsNullOrWhiteSpace(action.LocationConditionTag)
+                                        && locationTagService.IsOn(action.LocationConditionTag) == action.LocationConditionValue,
         BranchConditionType.SelfSwitch => action.SelfSwitchConditionKey is { } key && gameStateService.Find(run, action.SelfSwitchConditionEntity) is { } entity
                                           && gameStateService.SelfSwitch(entity, key) == action.SelfSwitchConditionValue,
         BranchConditionType.ActorInParty => action.ActorInPartyConditionActor is { } actor
@@ -41,7 +57,7 @@ public class BranchHandler(IGameStateService gameStateService, PartyService part
                                               && actor.Equipment.Values.Any(x => x.Id == equipment) == action.ActorEquipmentConditionValue,
         BranchConditionType.ActorHasState => partyService.Actor(action.ActorHasStateConditionActor) is { } actor && action.ActorHasStateConditionState is { } state
                                              && actor.States.Contains(state) == action.ActorHasStateConditionValue,
-        BranchConditionType.EntityDirection => gameStateService.Find(run, action.EntityDirectionConditionEntity)?.GetModule<PositionModule>() is { } position
+        BranchConditionType.EntityDirection => (action.EntityDirectionConditionPlayer ? gameStateService.Player : gameStateService.Find(run, action.EntityDirectionConditionEntity))?.GetModule<PositionModule>() is { } position
                                                && position.Direction == action.EntityDirectionConditionDirection,
 
         BranchConditionType.PartyHasItem => action.PartyHasItemConditionItem is { } item
@@ -56,6 +72,7 @@ public class BranchHandler(IGameStateService gameStateService, PartyService part
         Comparison.GreaterThanOrEquals => value >= target,
         Comparison.LessThan => value < target,
         Comparison.LessThanOrEquals => value <= target,
+        Comparison.NotEquals => value != target,
         _ => value == target
     };
 }
