@@ -5,6 +5,7 @@ using GameMaker.UX.ViewModels.Popups.BranchActionEditor;
 using GameMaker.UX.ViewModels.Popups.DialogueEditor;
 using GameMaker.UX.ViewModels.Popups.SwitchEditor;
 using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
+using GameMaker.UX.ViewModels.Popups.ConversationPreview;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -53,6 +54,8 @@ public interface INavigationService
     Task<ContentDialogResult> ShowSwitchEditorPopup(SwitchEditorViewModel viewModel);
 
     Task<ContentDialogResult> ShowRandomLineEditorPopup(RandomLineEditorViewModel viewModel);
+
+    Task<ContentDialogResult> ShowConversationPreviewPopup(ConversationPreviewViewModel viewModel);
 
     Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel);
 

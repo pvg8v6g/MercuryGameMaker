@@ -3,6 +3,9 @@ using GameLibrary.Commands;
 using GameLibrary.Models.Fighter;
 using GameLibrary.Models.Balloons;
 using GameLibrary.Models.Relationships;
+using GameLibrary.Models.Skits;
+using GameLibrary.Enumerations;
+using Windows.System;
 using GameLibrary.Services.GameData;
 using GameMaker.UX.Models.RelationshipsPage;
 
@@ -11,7 +14,8 @@ namespace GameMaker.UX.ViewModels.RelationshipsPage;
 /// <summary>
 /// The Relationships page (DialogueSystem.md 3.5, Settings\Relationships.data): influence, how each character feels
 /// about the player. One card for the module (on or off, and the "Rusk approves." notes), then one card per actor with
-/// influence: its range and start, its tiers, the burned bridge and any other tier names used while a switch is on.
+/// influence: its range and start, its tiers, the burned bridge and any other tier names used while a switch is on. The
+/// talk board and skit cards say how party talks and skits are offered.
 /// </summary>
 public class RelationshipsPageViewModel(IGameDataService gameDataService) : BaseViewModel
 {
@@ -19,6 +23,18 @@ public class RelationshipsPageViewModel(IGameDataService gameDataService) : Base
 
     // the settings are replaced when a game loads, so the page reads them fresh each time it opens
     public RelationshipSettings Settings => gameDataService.Relationships;
+
+    // skits: how they're offered (Settings\Skits.data, DialogueSystem.md 11.7); replaced when a game loads too
+    public SkitSettings Skits => gameDataService.Skits;
+
+    // the keys a skit can be played and skipped with: letters, then the usual extra keys
+    public VirtualKey[] SkitKeys { get; } =
+    [
+        .. Enumerable.Range(0, 26).Select(x => VirtualKey.A + x),
+        VirtualKey.Tab, VirtualKey.Space, VirtualKey.Enter, VirtualKey.Escape, VirtualKey.Back
+    ];
+
+    public ScreenCorner[] Corners { get; } = Enum.GetValues<ScreenCorner>();
 
     // the talk balloon is picked from the balloon icons (Balloon Icons page)
     public ObservableCollection<BalloonIcon> BalloonIcons => gameDataService.BalloonIcons;
@@ -52,6 +68,7 @@ public class RelationshipsPageViewModel(IGameDataService gameDataService) : Base
     {
         // a newly loaded game brings new settings, and actors may have been added or renamed since
         OnPropertyChanged(nameof(Settings));
+        OnPropertyChanged(nameof(Skits));
         Rebuild();
         return Task.CompletedTask;
     }

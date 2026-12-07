@@ -55,6 +55,7 @@ public class SaveDataTask(
     private static readonly string GameStartFile = Path.Combine("Settings", "GameStart.data");
     private static readonly string GameSettingsFile = Path.Combine("Settings", "GameSettings.data");
     private static readonly string RelationshipsFile = Path.Combine("Settings", "Relationships.data");
+    private static readonly string SkitsFile = Path.Combine("Settings", "Skits.data");
 
     #endregion
 
@@ -121,6 +122,7 @@ public class SaveDataTask(
             files[Path.Combine(gameDirectory, GameStartFile)] = jsonService.Serialize(gameDataService.GameStart);
             files[Path.Combine(gameDirectory, GameSettingsFile)] = jsonService.Serialize(gameDataService.GameSettings);
             files[Path.Combine(gameDirectory, RelationshipsFile)] = jsonService.Serialize(gameDataService.Relationships);
+            files[Path.Combine(gameDirectory, SkitsFile)] = jsonService.Serialize(gameDataService.Skits);
         }
         catch (Exception exception)
         {
@@ -166,7 +168,7 @@ public class SaveDataTask(
             foreach (var file in Directory.GetFiles(source, $"*{DataExtension}")) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
         }
 
-        foreach (var settingsFile in new[] { GameStartFile, GameSettingsFile, RelationshipsFile })
+        foreach (var settingsFile in new[] { GameStartFile, GameSettingsFile, RelationshipsFile, SkitsFile })
         {
             var source = Path.Combine(gameDirectory, settingsFile);
             if (!File.Exists(source)) continue;

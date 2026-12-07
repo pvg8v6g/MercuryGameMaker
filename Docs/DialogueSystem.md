@@ -11,9 +11,10 @@ Status: step 0, the text system (section 8), is built (2026-12-04), speech bubbl
 (conversation data, Play Conversation, seen tracking, variable comparisons, influence with its Relationships page,
 location tags and the talk board with its menu, balloons and refusals) are built (2026-12-04), and so is step 5, skits
 (section 11, 2026-12-04). Random Line, the If action's Location condition and the Talk Check panel were added on
-2026-12-05. Step 6 is partly built: the Relationships page, and the Conversations page (2026-12-06) with its owner,
-kind and search filters, the plain-language card, when it's ready, the skit settings, the talk and the folded-away expiry,
-requirement and refusal. Step 6's preview and Skit settings page, and step 7 (script import), aren't built yet. The text system was redesigned from
+2026-12-05. Step 6 is built (2026-12-06): the Relationships page (influence, the talk board and the skit settings),
+the Conversations page with its owner, kind and search filters, the plain-language card, when it's ready, the skit
+fields, the talk and the folded-away expiry, requirement and refusal, and its Preview. Step 7 (script import) is design
+only. The text system was redesigned from
 the ground up on 2026-12-03 and replaces the RPG Maker style Show Text, Show Choices, Input Number and Select Item
 actions.
 
@@ -339,8 +340,17 @@ will be the most common question.
 - **Bottom right:** the action list, using the existing event action editor, plus editors for the new actions.
   A Dialogue block shows its lines in the list (`Rusk (eyeroll): You said it was a small cave.`) so a talk reads
   like the script.
-- **Preview:** plays the conversation in a small window with a panel to fake influence, switches and variables,
-  without running the game.
+- **Preview** (built 2026-12-06): plays the conversation from the top in the game's own dialogue box, without
+  running the game. Questions are answered with the keys, and the talk runs on the Dialogue editor's test values
+  (influence, switches, variables, money, renames), which it changes as it plays: Switch, If, Set Switch / Variable,
+  Change and Set Influence, Random Line, Play Conversation and Exit all run. An If the preview can't check (an actor
+  in the party, a seen talk, an item) asks which way to go, and actions that only do something in the game are listed
+  as skipped. A log beside the picture says what happened.
+
+### Skit settings
+
+On the Relationships page, beside the talk board (built 2026-12-06): every setting from 11.7, saved to
+`Settings\Skits.data`.
 
 ### Relationships page
 
@@ -703,7 +713,7 @@ Each step ends with something playable, using Rusk's script as the test.
 | 3 (built) | Relationship settings, InfluenceService, influence actions and conditions, notes | `rusk_02_ships` choices move Rusk's influence; `rusk_07_cradle` extra line appears at 60+ |
 | 4 (built) | Location tags, TalkBoardService, talk menu, balloons, refusals, burn switch | Rusk's quest talks lock at 20/30/40, refuse, and burn at 0 |
 | 5 (built) | Skits (section 11): skit settings, `SkitService`, the corner prompt, mandatory skits, the skit layout, the skit log | An optional skit prompts in the corner and plays on the key; a mandatory one plays by itself; both show in the log |
-| 6 (partly built) | Editor: Conversations page (skits included) and Relationships page built; Skit settings and the preview still to do | Build a talk and a skit by hand in the editor |
+| 6 (built) | Editor: Conversations page (skits included), Relationships page with the Skit settings, preview | Build a talk and a skit by hand in the editor |
 | 7 | Script import (and export) | Import all of `Rusk.md` with no warnings |
 
 ## 10. Open questions

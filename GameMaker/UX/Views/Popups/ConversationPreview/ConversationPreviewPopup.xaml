@@ -1,0 +1,251 @@
+<UserControl x:Class="GameMaker.UX.Views.Popups.ConversationPreview.ConversationPreviewPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:behaviors="using:GameLibrary.Behaviors"
+             xmlns:sharedDialogue="using:GameLibrary.Shared.Dialogue"
+             xmlns:dialogueEditor="using:GameMaker.UX.ViewModels.Popups.DialogueEditor"
+             mc:Ignorable="d">
+  <popup:PopupShell Title="{x:Bind ViewModel.Title}"
+                    PrimaryButtonText="Close">
+    <Grid Width="1240"
+          Height="700"
+          ColumnSpacing="20">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="420" />
+      </Grid.ColumnDefinitions>
+
+      <!-- the game's own dialogue box, playing the talk; a click or Enter steps on like the game -->
+      <Grid RowSpacing="10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ContentControl IsTabStop="True"
+                        UseSystemFocusVisuals="True"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        behaviors:PointerCommandBehavior.FocusOnPressed="True"
+                        behaviors:PointerCommandBehavior.PointerPressedCommand="{x:Bind ViewModel.PreviewClickCommand}"
+                        behaviors:KeyCommandBehavior.KeyDownCommand="{x:Bind ViewModel.PreviewKeyCommand}">
+          <Viewbox Stretch="Uniform">
+            <Grid Width="{x:Bind ViewModel.Preview.GameWidth}"
+                  Height="{x:Bind ViewModel.Preview.GameHeight}">
+              <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                  <GradientStop Color="#FF3A4A3C" Offset="0" />
+                  <GradientStop Color="#FF24302A" Offset="1" />
+                </LinearGradientBrush>
+              </Grid.Background>
+              <!-- a Bubble block: a stand-in for the speaker, with the game's bubble over its head -->
+              <Rectangle Width="{x:Bind ViewModel.Preview.SpeakerWidth}"
+                         Height="{x:Bind ViewModel.Preview.SpeakerHeight}"
+                         HorizontalAlignment="Left"
+                         VerticalAlignment="Top"
+                         Margin="{x:Bind ViewModel.Preview.SpeakerMargin}"
+                         RadiusX="24"
+                         RadiusY="24"
+                         Fill="#40FFFFFF"
+                         Visibility="{x:Bind ViewModel.Preview.IsBubble, Mode=OneWay}" />
+              <sharedDialogue:DialogueBubblesView Bubbles="{x:Bind ViewModel.Preview.Bubbles}" />
+              <sharedDialogue:DialogueBoxView Box="{x:Bind ViewModel.Preview.Box}" />
+            </Grid>
+          </Viewbox>
+        </ContentControl>
+
+        <Grid Grid.Row="1"
+              ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{x:Bind ViewModel.Preview.Status, Mode=OneWay}"
+                     TextWrapping="Wrap" />
+          <Button Grid.Column="1"
+                  Command="{x:Bind ViewModel.RestartCommand}"
+                  ToolTipService.ToolTip="Play the talk again from the top, with the test values as they are now.">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8">
+              <FontIcon Glyph="&#xE72C;"
+                        FontSize="14" />
+              <TextBlock Text="Restart" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!-- an If the preview can't check -->
+        <Border Grid.Row="2"
+                Visibility="{x:Bind ViewModel.IsDeciding, Mode=OneWay}"
+                Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                CornerRadius="6"
+                Padding="12,10">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind ViewModel.Decision, Mode=OneWay}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Content="Yes, it passes"
+                    Command="{x:Bind ViewModel.TakeThenCommand}" />
+            <Button Grid.Column="2"
+                    Content="No"
+                    Command="{x:Bind ViewModel.TakeElseCommand}" />
+          </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="3"
+                   Text="Click the picture or press Enter to step through. Questions take the same keys as the game."
+                   TextWrapping="Wrap"
+                   Opacity="0.6" />
+      </Grid>
+
+      <!-- what happened, and the test values -->
+      <Grid Grid.Column="1"
+            RowSpacing="10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="220" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="What happened"
+                   FontWeight="SemiBold" />
+        <Border Grid.Row="1"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Log}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{x:Bind}"
+                             TextWrapping="Wrap"
+                             Margin="0,0,0,4" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+
+        <ScrollViewer Grid.Row="2"
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="0,0,12,0">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Test values (the preview only, never saved)"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="Shared with the Dialogue editor. The talk changes them as it plays; Restart starts again with them as they are."
+                       TextWrapping="Wrap"
+                       Style="{StaticResource FieldCaptionStyle}" />
+            <NumberBox Header="Money"
+                       Width="160"
+                       HorizontalAlignment="Left"
+                       SpinButtonPlacementMode="Inline"
+                       Minimum="0"
+                       Value="{x:Bind ViewModel.Test.Money, Mode=TwoWay}" />
+
+            <Grid>
+              <TextBlock Text="Influence" VerticalAlignment="Center" />
+              <Button Content="Add" HorizontalAlignment="Right" Command="{x:Bind ViewModel.AddInfluenceCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Test.Influence}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="dialogueEditor:TestInfluence">
+                  <Grid ColumnSpacing="6" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="120" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind Actors}"
+                              DisplayMemberPath="Name"
+                              SelectedItem="{x:Bind Actor, Mode=TwoWay}" />
+                    <NumberBox Grid.Column="1" SpinButtonPlacementMode="Inline" Value="{x:Bind Value, Mode=TwoWay}" />
+                    <Button Grid.Column="2" Content="&#xE711;" FontFamily="Segoe Fluent Icons" Command="{x:Bind RemoveCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid>
+              <TextBlock Text="Variables" VerticalAlignment="Center" />
+              <Button Content="Add" HorizontalAlignment="Right" Command="{x:Bind ViewModel.AddVariableCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Test.Variables}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="dialogueEditor:TestVariable">
+                  <Grid ColumnSpacing="6" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox PlaceholderText="Name" Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox Grid.Column="1" PlaceholderText="Value" Text="{x:Bind Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="2" Content="&#xE711;" FontFamily="Segoe Fluent Icons" Command="{x:Bind RemoveCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid>
+              <TextBlock Text="Switches" VerticalAlignment="Center" />
+              <Button Content="Add" HorizontalAlignment="Right" Command="{x:Bind ViewModel.AddSwitchCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Test.Switches}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="dialogueEditor:TestSwitch">
+                  <Grid ColumnSpacing="6" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox PlaceholderText="Name" Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <CheckBox Grid.Column="1" Content="On" MinWidth="0" IsChecked="{x:Bind On, Mode=TwoWay}" />
+                    <Button Grid.Column="2" Content="&#xE711;" FontFamily="Segoe Fluent Icons" Command="{x:Bind RemoveCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid>
+              <TextBlock Text="Renamed actors" VerticalAlignment="Center" />
+              <Button Content="Add" HorizontalAlignment="Right" Command="{x:Bind ViewModel.AddRenameCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Test.Renames}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="dialogueEditor:TestRename">
+                  <Grid ColumnSpacing="6" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind Actors}"
+                              DisplayMemberPath="Name"
+                              SelectedItem="{x:Bind Actor, Mode=TwoWay}" />
+                    <TextBox Grid.Column="1" PlaceholderText="New name" Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="2" Content="&#xE711;" FontFamily="Segoe Fluent Icons" Command="{x:Bind RemoveCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </popup:PopupShell>
+</UserControl>

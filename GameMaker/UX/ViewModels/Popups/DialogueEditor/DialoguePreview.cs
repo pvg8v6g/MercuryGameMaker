@@ -97,6 +97,10 @@ public class DialoguePreview(
 
     public double GameHeight => ViewHeight;
 
+    // the Conversation preview plays blocks one after another: at the end of a block (or once its question is answered)
+    // the preview says so with Finished instead of starting the block again
+    public bool Plays { get; init; }
+
     // where the preview is in the block, under the picture
     public string Status
     {
@@ -106,7 +110,27 @@ public class DialoguePreview(
 
     #endregion
 
+    #region Events
+
+    /// <summary>A played block reached its end (see <see cref="Plays"/>).</summary>
+    public event Action? Finished;
+
+    #endregion
+
     #region Methods
+
+    /// <summary>Clears the picture, with a note under it, when nothing is being shown.</summary>
+    public void Hide(string status)
+    {
+        ++_session;
+        _script = new DialogueScript();
+        _asking = false;
+        _answer = null;
+        Box.ClearAsk();
+        Box.IsOpen = false;
+        Bubbles.Bubbles.Clear();
+        Status = status;
+    }
 
     /// <summary>Shows the box holding the line (counting from 1), or the question when the line is in it.</summary>
     public void ShowLine(DialogueScript script, DialoguePosition position, DialogueBackground background, DialogueFaceSide faceSide, Page? page, int line)
@@ -178,6 +202,12 @@ public class DialoguePreview(
         if (_script.Question is not null)
         {
             StartQuestion();
+            return;
+        }
+
+        if (Plays)
+        {
+            Finished?.Invoke();
             return;
         }
 
@@ -508,7 +538,23 @@ public class DialoguePreview(
     {
         if (_script.Question?.Variable is not { Length: > 0 } variable)
         {
+            if (Plays)
+            {
+                _asking = false;
+                Finished?.Invoke();
+                return;
+            }
+
             Status = $"Answered {(value.Length > 0 ? value : "nothing")}, but the question has no variable to keep it in.";
+            return;
+        }
+
+        // a played block carries on to whatever reads the answer
+        if (Plays)
+        {
+            _asking = false;
+            test.SetVariable(variable, value);
+            Finished?.Invoke();
             return;
         }
 

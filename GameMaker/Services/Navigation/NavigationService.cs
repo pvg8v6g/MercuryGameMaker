@@ -7,6 +7,7 @@ using GameMaker.UX.ViewModels.Popups.BranchActionEditor;
 using GameMaker.UX.ViewModels.Popups.DialogueEditor;
 using GameMaker.UX.ViewModels.Popups.SwitchEditor;
 using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
+using GameMaker.UX.ViewModels.Popups.ConversationPreview;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -27,6 +28,7 @@ using GameMaker.UX.Views.Popups.BranchActionEditor;
 using GameMaker.UX.Views.Popups.DialogueEditor;
 using GameMaker.UX.Views.Popups.SwitchEditor;
 using GameMaker.UX.Views.Popups.RandomLineEditor;
+using GameMaker.UX.Views.Popups.ConversationPreview;
 using GameMaker.UX.Views.Popups.AnimationEffects;
 using GameMaker.UX.Views.Popups.ConditionEditor;
 using GameMaker.UX.Views.Popups.EnemyArteEditor;
@@ -174,6 +176,12 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
     {
         if (PopupHost.Current is null) return ContentDialogResult.None;
         return await PopupHost.Current.ShowAsync(new RandomLineEditorPopup(viewModel));
+    }
+
+    public async Task<ContentDialogResult> ShowConversationPreviewPopup(ConversationPreviewViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return ContentDialogResult.None;
+        return await PopupHost.Current.ShowAsync(new ConversationPreviewPopup(viewModel));
     }
 
     public async Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel)

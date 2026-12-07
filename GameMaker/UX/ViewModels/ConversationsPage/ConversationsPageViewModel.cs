@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using GameLibrary.Commands;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Conversations;
 using GameLibrary.Models.Fighter;
@@ -11,6 +12,8 @@ using GameLibrary.Utilities.Calculations;
 using GameMaker.Services.Navigation;
 using GameMaker.UX.Models.Choices;
 using GameMaker.UX.ViewModels.ActionLists;
+using GameMaker.UX.ViewModels.Fields;
+using GameMaker.UX.ViewModels.Popups.ConversationPreview;
 using GameMaker.UX.ViewModels.Rows;
 
 namespace GameMaker.UX.ViewModels.ConversationsPage;
@@ -26,11 +29,23 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
 {
     #region Fields
 
+    private static readonly SectionItem[] CommonSections =
+    [
+        new("The talk", "\uE8BD"),
+        new("When it's ready", "\uE823"),
+        new("Expiry & refusal", "\uE72E")
+    ];
+
+    private static readonly SectionItem SkitSection = new("Skit", "\uE8F2");
+
     private const string Everyone = "Everyone";
     private const string NoOwner = "No owner (scenes)";
     private const string AllKinds = "All kinds";
 
     private readonly IGameDataService _gameDataService;
+    private readonly IGraphicsService _graphicsService;
+    private readonly ILocationService _locationService;
+    private readonly INavigationService _navigationService;
 
     // the talk the cards are watching, to describe it again as it's edited
     private Conversation? _watched;
@@ -47,6 +62,9 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
         INavigationService navigationService) : base(jsonService)
     {
         _gameDataService = gameDataService;
+        _graphicsService = graphicsService;
+        _locationService = locationService;
+        _navigationService = navigationService;
 
         // a conversation has no entity of its own, so it can't check a self switch or show a page's face
         Conditions = new ConditionListEditor(gameDataService, navigationService, false);
@@ -169,11 +187,39 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
             talk.Kind = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSkit));
+            RefreshSections();
             RefreshInsights();
         }
     }
 
     public bool IsSkit => SelectedEntity?.Kind == ConversationKind.Skit;
+
+    // the tabs under the card; the Skit tab is only there for a skit
+    public ObservableCollection<SectionItem> Sections { get; } = [.. CommonSections];
+
+    public int SectionIndex
+    {
+        get;
+        set
+        {
+            // switching tabs passes through "nothing picked" (-1), which is ignored so a tab always shows
+            if (value < 0) return;
+
+            SetField(ref field, value);
+            OnPropertyChanged(nameof(ShowsTalk));
+            OnPropertyChanged(nameof(ShowsReady));
+            OnPropertyChanged(nameof(ShowsRules));
+            OnPropertyChanged(nameof(ShowsSkit));
+        }
+    }
+
+    public bool ShowsTalk => SectionIndex == 0;
+
+    public bool ShowsReady => SectionIndex == 1;
+
+    public bool ShowsRules => SectionIndex == 2;
+
+    public bool ShowsSkit => SectionIndex == 3 && IsSkit;
 
     public LocationRuleMode WhereMode
     {
@@ -217,6 +263,13 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
 
     #endregion
 
+    #region Commands
+
+    // plays the picked talk in the game's dialogue box, with test values standing in for the game
+    public AsyncRelayCommand PreviewCommand => field ??= new AsyncRelayCommand(ShowPreview);
+
+    #endregion
+
     #region Actions
 
     // talks, actors and maps may have changed on other pages (or a game was loaded) since the page was last shown
@@ -243,6 +296,7 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
         OnPropertyChanged(nameof(Owner));
         OnPropertyChanged(nameof(Kind));
         OnPropertyChanged(nameof(IsSkit));
+        RefreshSections();
         OnPropertyChanged(nameof(WhereMode));
         OnPropertyChanged(nameof(HasWhereTags));
         RefreshInsights();
@@ -290,6 +344,24 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
     #endregion
 
     #region Private Methods
+
+    private async Task ShowPreview()
+    {
+        if (SelectedEntity is not { } talk) return;
+
+        await _navigationService.ShowConversationPreviewPopup(new ConversationPreviewViewModel(talk, _gameDataService, _graphicsService, _locationService));
+    }
+
+    // the Skit tab comes and goes with the kind; a talk that stops being a skit leaves its tab for the first one
+    private void RefreshSections()
+    {
+        var hasSkit = Sections.Contains(SkitSection);
+        if (IsSkit && !hasSkit) Sections.Add(SkitSection);
+        else if (!IsSkit && hasSkit) Sections.Remove(SkitSection);
+
+        if (SectionIndex >= Sections.Count) SectionIndex = 0;
+        OnPropertyChanged(nameof(ShowsSkit));
+    }
 
     private void Add(Conversation talk)
     {

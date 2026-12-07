@@ -122,6 +122,65 @@
         </StackPanel>
       </Border>
 
+      <!-- skits: short party chats offered in a corner of the screen -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Skits" FontSize="17" FontWeight="SemiBold" />
+            <TextBlock Text="A skit is a conversation of the Skit kind. While one is ready, a prompt shows in a corner of the screen and the player plays it with a key, or keeps walking and ignores it. A mandatory skit plays by itself at the first safe moment."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <ToggleSwitch Header="Use skits in this game"
+                        IsOn="{x:Bind ViewModel.Skits.Enabled, Mode=TwoWay}" />
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <ComboBox Header="Play key"
+                      Width="160"
+                      ItemsSource="{x:Bind ViewModel.SkitKeys}"
+                      SelectedItem="{x:Bind ViewModel.Skits.PromptKey, Mode=TwoWay}"
+                      ToolTipService.ToolTip="Plays the skit the prompt offers." />
+            <ComboBox Header="Skip key"
+                      Width="160"
+                      ItemsSource="{x:Bind ViewModel.SkitKeys}"
+                      SelectedItem="{x:Bind ViewModel.Skits.SkipKey, Mode=TwoWay}"
+                      ToolTipService.ToolTip="Ends a skit early. Its actions (influence, switches) still run, so the story stays the same." />
+            <TextBox Header="Word on the prompt"
+                     Width="200"
+                     PlaceholderText="Skit"
+                     Text="{x:Bind ViewModel.Skits.Word, Mode=TwoWay}"
+                     ToolTipService.ToolTip="Shown on the prompt and on the banner a skit opens with." />
+            <ComboBox Header="Prompt corner"
+                      Width="160"
+                      ItemsSource="{x:Bind ViewModel.Corners}"
+                      SelectedItem="{x:Bind ViewModel.Skits.PromptCorner, Mode=TwoWay}"
+                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <NumberBox Header="Prompt stays (seconds)"
+                       Width="200"
+                       Minimum="1"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Skits.PromptSeconds, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How long an optional prompt stays, when the skit doesn't set its own time." />
+            <NumberBox Header="Seconds between skits"
+                       Width="200"
+                       Minimum="0"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Skits.CooldownSeconds, Mode=TwoWay}"
+                       ToolTipService.ToolTip="Counted while the player is free on the field, from one skit ending (or its prompt going away) to the next prompt." />
+            <TextBox Header="No-skit tag"
+                     Width="200"
+                     PlaceholderText="no_skit"
+                     Text="{x:Bind ViewModel.Skits.NoSkitTag, Mode=TwoWay}"
+                     ToolTipService.ToolTip="Where this location tag is on, no skit is offered. Talking can still be allowed there." />
+          </StackPanel>
+          <CheckBox Content="A skit can be skipped the first time it's seen"
+                    IsChecked="{x:Bind ViewModel.Skits.AllowSkip, Mode=TwoWay}"
+                    ToolTipService.ToolTip="Off: only a skit the player has seen before can be skipped." />
+          <CheckBox Content="The game's menu has a Skits page to watch seen skits again"
+                    IsChecked="{x:Bind ViewModel.Skits.ShowLogMenu, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
+
       <!-- add a character -->
       <Border Style="{StaticResource FieldCardStyle}" Visibility="{x:Bind ViewModel.HasAddableActors, Mode=OneWay}">
         <StackPanel Orientation="Horizontal" Spacing="12">
