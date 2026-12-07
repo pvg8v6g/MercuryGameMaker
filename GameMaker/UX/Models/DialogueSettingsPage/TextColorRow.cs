@@ -4,10 +4,10 @@ using Microsoft.UI.Xaml.Media;
 using MercuryLibrary.WinUI3Components;
 using Windows.UI;
 
-namespace GameMaker.UX.Models.TermsPage;
+namespace GameMaker.UX.Models.DialogueSettingsPage;
 
 /// <summary>
-/// One of the game's named text colours on the Terms page: the name a line writes ({color:red}) and the colour.
+/// One of the game's named text colours on the Dialogue page: the name a line writes ({color:red}) and the colour.
 /// Every change is handed back so the settings are rebuilt from the rows.
 /// </summary>
 public partial class TextColorRow(string name, string hex, Action changed, Action<TextColorRow> remove) : PropertyChangedUpdater

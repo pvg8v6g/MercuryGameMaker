@@ -1,0 +1,79 @@
+<Page x:Class="GameMaker.UX.Views.SystemPage.SystemPage"
+      NavigationCacheMode="Required"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:vm="using:GameMaker.UX.ViewModels.SystemPage"
+      xmlns:behaviors="using:GameLibrary.Behaviors"
+      xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance vm:SystemPageViewModel}"
+      behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
+  <!-- The game as a whole: its title, its save slots, and the volume and pitch new sounds start with -->
+  <ScrollViewer Padding="5,5,19,5">
+    <StackPanel Spacing="12"
+                MaxWidth="1100"
+                HorizontalAlignment="Left"
+                Padding="0,0,0,24">
+      <!-- the title screen's name and how many save slots the player gets -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Title and saving"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="The name on the title screen, and how many save slots the player has. Saving happens at save points (the Save Game action)."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      Spacing="32">
+            <TextBox Header="Game title"
+                     Width="300"
+                     PlaceholderText="The game folder's name"
+                     Text="{x:Bind ViewModel.Settings.GameTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <NumberBox Header="Save slots"
+                       Width="160"
+                       Minimum="1"
+                       Maximum="99"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.SaveSlots, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- the volume and pitch a new sound starts with -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="New Sounds"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="The volume and pitch every sound starts with when you pick it anywhere in the editor. Sounds you've already set keep their own."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      Spacing="24">
+            <NumberBox Header="Volume (0 to 1)"
+                       Width="180"
+                       Minimum="0"
+                       Maximum="1"
+                       SmallChange="0.1"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Settings.DefaultVolume, Mode=TwoWay}" />
+            <NumberBox Header="Pitch (1 is normal)"
+                       Width="180"
+                       Minimum="0.1"
+                       Maximum="4"
+                       SmallChange="0.1"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Settings.DefaultPitch, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

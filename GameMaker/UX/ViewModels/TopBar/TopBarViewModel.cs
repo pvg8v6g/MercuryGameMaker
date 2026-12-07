@@ -139,7 +139,10 @@ public class TopBarViewModel(
                     new MenuItemModel { Header = "Elements", CommandIndex = "10.2" },
                     new MenuItemModel { Header = "Growths", CommandIndex = "10.3" },
                     new MenuItemModel { Header = "Balloon Icons", CommandIndex = "10.4" },
+                    new MenuItemModel { Header = "System", CommandIndex = "10.7" },
                     new MenuItemModel { Header = "Terms", CommandIndex = "10.5" },
+                    new MenuItemModel { Header = "Battle", CommandIndex = "10.8" },
+                    new MenuItemModel { Header = "Dialogue", CommandIndex = "10.9" },
                     new MenuItemModel { Header = "Relationships", CommandIndex = "10.6" },
                 ]
             }
@@ -231,6 +234,18 @@ public class TopBarViewModel(
             case "10.6": // relationships
                 EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
                 navigationService.NavigateTo<Views.RelationshipsPage.RelationshipsPage>();
+                break;
+            case "10.7": // system
+                EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
+                navigationService.NavigateTo<Views.SystemPage.SystemPage>();
+                break;
+            case "10.8": // battle
+                EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
+                navigationService.NavigateTo<Views.BattleSettingsPage.BattleSettingsPage>();
+                break;
+            case "10.9": // dialogue
+                EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
+                navigationService.NavigateTo<Views.DialogueSettingsPage.DialogueSettingsPage>();
                 break;
             case "11": // media
                 navigationService.NavigateTo<Views.MediaPlayerPage.MediaPlayerPage>();

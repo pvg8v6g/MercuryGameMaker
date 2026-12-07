@@ -5,10 +5,10 @@ using GameLibrary.Models.Media;
 using GameLibrary.Utilities;
 using MercuryLibrary.WinUI3Components;
 
-namespace GameMaker.UX.Models.TermsPage;
+namespace GameMaker.UX.Models.BattleSettingsPage;
 
 /// <summary>
-/// One battle transition's sounds on the Terms page: the sound it starts with and, for one with a second beat (Shatter's
+/// One battle transition's sounds on the Battle page: the sound it starts with and, for one with a second beat (Shatter's
 /// break, Slash's split), how long it holds on that beat and the sound it carries on with. The settings get an entry
 /// for the transition the first time something is picked, and changes go straight into it.
 /// </summary>

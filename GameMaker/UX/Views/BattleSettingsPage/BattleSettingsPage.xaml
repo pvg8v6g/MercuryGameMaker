@@ -1,0 +1,331 @@
+<Page x:Class="GameMaker.UX.Views.BattleSettingsPage.BattleSettingsPage"
+      NavigationCacheMode="Required"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:vm="using:GameMaker.UX.ViewModels.BattleSettingsPage"
+      xmlns:behaviors="using:GameLibrary.Behaviors"
+      xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
+      xmlns:models="using:GameMaker.UX.Models.BattleSettingsPage"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance vm:BattleSettingsPageViewModel}"
+      behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
+  <!-- Everything around the fighting: the cast animation, how a battle starts, and how it ends. Each card says, step by step, what the player will see -->
+  <ScrollViewer Padding="5,5,19,5">
+    <StackPanel Spacing="12"
+                MaxWidth="1100"
+                HorizontalAlignment="Left"
+                Padding="0,0,0,24">
+      <!-- what plays on anyone casting an arte -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Casting"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="The generic animation that loops on a fighter for as long as it casts an arte, and stops when the cast goes off or is broken. Each element can have its own on the Elements page, and an arte can have its own on its Area &amp; Look tab; this one plays when neither does. It plays a lot, so a quiet glow works best."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <enginePicker:EnginePicker Header="Generic Cast Animation"
+                                     IsClearable="True"
+                                     PlaceholderText="None"
+                                     Width="360"
+                                     HorizontalAlignment="Left"
+                                     ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                     SelectedValue="{x:Bind ViewModel.Settings.CastAnimation, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
+
+      <!-- how the screen goes when a battle starts, and the red of an ambush -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Starting a Battle"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="{x:Bind ViewModel.BattleStartStory, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal"
+                      Spacing="24">
+            <ComboBox Header="Transition"
+                      Width="220"
+                      ItemsSource="{extensions:EnumValues EnumType=enums:BattleTransition}"
+                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                      SelectedItem="{x:Bind ViewModel.BattleTransition, Mode=TwoWay}"
+                      ToolTipService.ToolTip="How the screen goes when a battle starts. Every troop uses this unless it picks its own." />
+            <NumberBox Header="Length (ms)"
+                       Width="180"
+                       Minimum="200"
+                       Maximum="5000"
+                       SmallChange="100"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.BattleTransitionMilliseconds, Mode=TwoWay}" />
+            <CheckBox VerticalAlignment="Bottom"
+                      IsChecked="{x:Bind ViewModel.Settings.AmbushTint, Mode=TwoWay}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="When an enemy catches the party from behind, the transition is tinted red.">
+              Red When Ambushed
+            </CheckBox>
+          </StackPanel>
+
+          <!-- each transition's sounds, in the order they happen: the first sound, the pause on the second beat, the second sound -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Transition Sounds" />
+            <TextBlock Text="Sound effects from the SFX folder for each transition, used by every troop that has it. Shatter and Slash have a second beat: they can hold still on it (the cracked glass, the cut) for a pause in milliseconds, then play their second sound as the glass breaks or the halves slide apart. The pause is added to the length."
+                       TextWrapping="Wrap"
+                       Style="{StaticResource FieldCaptionStyle}" />
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.TransitionSounds}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="10" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="models:TransitionSoundRow">
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10">
+                      <TextBlock Text="{x:Bind Name}"
+                                 Width="90"
+                                 VerticalAlignment="Bottom"
+                                 Margin="0,0,0,6"
+                                 FontWeight="SemiBold" />
+                      <ComboBox Header="{x:Bind FirstHeader}"
+                                Width="220"
+                                ItemsSource="{x:Bind SfxFiles, Mode=OneWay}"
+                                SelectedItem="{x:Bind SelectedSound, Mode=TwoWay}"
+                                ToolTipService.ToolTip="Plays the moment the transition starts." />
+                      <NumberBox Header="Volume"
+                                 Width="170"
+                                 Minimum="0"
+                                 SmallChange="0.1"
+                                 SpinButtonPlacementMode="Inline"
+                                 IsEnabled="{x:Bind IsSoundSelected, Mode=OneWay}"
+                                 Value="{x:Bind SoundVolume, Mode=TwoWay}" />
+                      <NumberBox Header="Pitch"
+                                 Width="170"
+                                 Minimum="0.1"
+                                 Maximum="4"
+                                 SmallChange="0.1"
+                                 SpinButtonPlacementMode="Inline"
+                                 IsEnabled="{x:Bind IsSoundSelected, Mode=OneWay}"
+                                 Value="{x:Bind SoundPitch, Mode=TwoWay}" />
+                      <Button VerticalAlignment="Bottom"
+                              Command="{x:Bind PlaySoundCommand}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Play">
+                        <SymbolIcon Symbol="Play" />
+                      </Button>
+                    </StackPanel>
+
+                    <!-- the second beat: the pause, then the second sound -->
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                Margin="100,0,0,0"
+                                Visibility="{x:Bind HasBeat}">
+                      <ComboBox Header="{x:Bind SecondHeader}"
+                                Width="220"
+                                ItemsSource="{x:Bind SfxFiles, Mode=OneWay}"
+                                SelectedItem="{x:Bind SelectedSecondSound, Mode=TwoWay}"
+                                ToolTipService.ToolTip="Plays as the transition carries on after the pause." />
+                      <NumberBox Header="Volume"
+                                 Width="170"
+                                 Minimum="0"
+                                 SmallChange="0.1"
+                                 SpinButtonPlacementMode="Inline"
+                                 IsEnabled="{x:Bind IsSecondSoundSelected, Mode=OneWay}"
+                                 Value="{x:Bind SecondSoundVolume, Mode=TwoWay}" />
+                      <NumberBox Header="Pitch"
+                                 Width="170"
+                                 Minimum="0.1"
+                                 Maximum="4"
+                                 SmallChange="0.1"
+                                 SpinButtonPlacementMode="Inline"
+                                 IsEnabled="{x:Bind IsSecondSoundSelected, Mode=OneWay}"
+                                 Value="{x:Bind SecondSoundPitch, Mode=TwoWay}" />
+                      <Button VerticalAlignment="Bottom"
+                              Command="{x:Bind PlaySecondSoundCommand}"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="Play">
+                        <SymbolIcon Symbol="Play" />
+                      </Button>
+                      <NumberBox Header="Pause before (ms)"
+                                 Width="160"
+                                 Margin="14,0,0,0"
+                                 Minimum="0"
+                                 Maximum="5000"
+                                 SmallChange="50"
+                                 SpinButtonPlacementMode="Inline"
+                                 Value="{x:Bind Pause, Mode=TwoWay}"
+                                 ToolTipService.ToolTip="How long the transition holds still on its second beat before this sound plays and it carries on." />
+                    </StackPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- the banner played after the pickup time, and the sound effect the victory screen plays when it opens -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Winning a Battle"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="{x:Bind ViewModel.VictoryStory, Mode=OneWay}"
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+
+            <enginePicker:EnginePicker Header="Banner"
+                                       IsClearable="True"
+                                       PlaceholderText="None"
+                                       HorizontalAlignment="Stretch"
+                                       ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                       SelectedValue="{x:Bind ViewModel.Settings.VictoryAnimation, Mode=TwoWay}"
+                                       ToolTipService.ToolTip="An animation played in the middle of the screen, such as a VICTORY banner." />
+
+            <ComboBox Header="Victory Screen Sound"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{x:Bind ViewModel.SfxFiles, Mode=OneWay}"
+                      SelectedItem="{x:Bind ViewModel.SelectedVictorySfx, Mode=TwoWay}"
+                      ToolTipService.ToolTip="A sound effect from the SFX folder. The victory screen stays up until it ends." />
+
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Volume"
+                         Minimum="0"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         IsEnabled="{x:Bind ViewModel.IsVictorySfxSelected, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.VictorySfxVolume, Mode=TwoWay}" />
+              <NumberBox Grid.Column="1"
+                         Header="Pitch"
+                         Minimum="0"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         IsEnabled="{x:Bind ViewModel.IsVictorySfxSelected, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.VictorySfxPitch, Mode=TwoWay}" />
+              <StackPanel Grid.Column="2"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          VerticalAlignment="Bottom">
+                <Button Command="{x:Bind ViewModel.PlayVictorySfxCommand}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Play">
+                  <SymbolIcon Symbol="Play" />
+                </Button>
+                <Button Command="{x:Bind ViewModel.StopSfxCommand}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Stop">
+                  <SymbolIcon Symbol="Stop" />
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- what losing a battle does, and the sound effect the game over screen plays when it opens -->
+        <Border Grid.Column="1"
+                Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Losing a Battle"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="{x:Bind ViewModel.DefeatStory, Mode=OneWay}"
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Afterwards" />
+              <RadioButton GroupName="DefeatOutcome"
+                           IsChecked="{x:Bind ViewModel.IsGameOver, Mode=TwoWay}"
+                           behaviors:PointerCursorBehavior.CursorType="Hand">
+                <StackPanel>
+                  <TextBlock Text="Game Over" />
+                  <TextBlock Text="Back to the title or the last save."
+                             Style="{StaticResource FieldCaptionStyle}" />
+                </StackPanel>
+              </RadioButton>
+              <RadioButton GroupName="DefeatOutcome"
+                           IsChecked="{x:Bind ViewModel.IsRetry, Mode=TwoWay}"
+                           behaviors:PointerCursorBehavior.CursorType="Hand">
+                <StackPanel>
+                  <TextBlock Text="Try Again" />
+                  <TextBlock Text="The same battle starts again from the beginning."
+                             Style="{StaticResource FieldCaptionStyle}" />
+                </StackPanel>
+              </RadioButton>
+            </StackPanel>
+
+            <enginePicker:EnginePicker Header="Banner"
+                                       IsClearable="True"
+                                       PlaceholderText="None"
+                                       HorizontalAlignment="Stretch"
+                                       ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
+                                       SelectedValue="{x:Bind ViewModel.Settings.DefeatAnimation, Mode=TwoWay}"
+                                       ToolTipService.ToolTip="An animation played in the middle of the screen, such as a DEFEAT banner. The Game Over screen waits for it to finish." />
+
+            <ComboBox Header="Game Over Screen Sound"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{x:Bind ViewModel.SfxFiles, Mode=OneWay}"
+                      SelectedItem="{x:Bind ViewModel.SelectedDefeatSfx, Mode=TwoWay}"
+                      ToolTipService.ToolTip="A sound effect from the SFX folder, played when the Game Over screen opens." />
+
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Volume"
+                         Minimum="0"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         IsEnabled="{x:Bind ViewModel.IsDefeatSfxSelected, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.DefeatSfxVolume, Mode=TwoWay}" />
+              <NumberBox Grid.Column="1"
+                         Header="Pitch"
+                         Minimum="0"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         IsEnabled="{x:Bind ViewModel.IsDefeatSfxSelected, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.DefeatSfxPitch, Mode=TwoWay}" />
+              <StackPanel Grid.Column="2"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          VerticalAlignment="Bottom">
+                <Button Command="{x:Bind ViewModel.PlayDefeatSfxCommand}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Play">
+                  <SymbolIcon Symbol="Play" />
+                </Button>
+                <Button Command="{x:Bind ViewModel.StopSfxCommand}"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        ToolTipService.ToolTip="Stop">
+                  <SymbolIcon Symbol="Stop" />
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

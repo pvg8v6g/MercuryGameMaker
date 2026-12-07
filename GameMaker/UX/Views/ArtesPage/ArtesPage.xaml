@@ -263,7 +263,7 @@
                                              ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
                                              SelectedValue="{x:Bind ViewModel.SelectedEntity.CastAnimation, Mode=TwoWay, FallbackValue={x:Null}}"
                                              HorizontalAlignment="Stretch"
-                                             ToolTipService.ToolTip="Loops on the user for as long as the cast lasts. Empty plays its first element's cast animation (Elements page), or the generic one (Terms page) if none has one. Only an arte with a cast time is cast." />
+                                             ToolTipService.ToolTip="Loops on the user for as long as the cast lasts. Empty plays its first element's cast animation (Elements page), or the generic one (Battle page) if none has one. Only an arte with a cast time is cast." />
                   <enginePicker:EnginePicker Grid.Column="1"
                                              Header="When It Goes Off"
                                              IsClearable="True"

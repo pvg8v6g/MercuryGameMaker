@@ -107,7 +107,7 @@
                       HorizontalAlignment="Stretch"
                       ItemsSource="{x:Bind ViewModel.TransitionChoices, Mode=OneWay}"
                       SelectedIndex="{x:Bind ViewModel.TransitionIndex, Mode=TwoWay}"
-                      ToolTipService.ToolTip="How the screen goes when this battle starts. Game's uses the one set in Settings > Terms; pick another for a boss or a special fight." />
+                      ToolTipService.ToolTip="How the screen goes when this battle starts. Game's uses the one set in Settings > Battle; pick another for a boss or a special fight." />
 
             <ComboBox Header="Battle Music"
                       HorizontalAlignment="Stretch"

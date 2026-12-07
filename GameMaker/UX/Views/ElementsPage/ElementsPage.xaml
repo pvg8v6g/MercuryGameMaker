@@ -70,7 +70,7 @@
                                        HorizontalAlignment="Left"
                                        ItemsSource="{x:Bind ViewModel.GameDataService.Animations, Mode=OneWay}"
                                        SelectedValue="{x:Bind ViewModel.SelectedEntity.CastAnimation, Mode=TwoWay, FallbackValue={x:Null}}"
-                                       ToolTipService.ToolTip="Loops on a fighter casting an arte of this element. An arte with several elements plays its first element's. Empty plays the generic one from the Terms page." />
+                                       ToolTipService.ToolTip="Loops on a fighter casting an arte of this element. An arte with several elements plays its first element's. Empty plays the generic one from the Battle page." />
           </StackPanel>
         </fields:RecordCard>
 

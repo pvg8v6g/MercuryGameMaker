@@ -32,7 +32,7 @@ public enum DialogueTextSpeed
     Fast
 }
 
-/// <summary>How a run looks and types. Color is a name from the game's palette (Terms page), null for the text colour.</summary>
+/// <summary>How a run looks and types. Color is a name from the game's palette (Dialogue page), null for the text colour.</summary>
 public readonly record struct DialogueTextStyle(
     bool Bold,
     bool Italic,

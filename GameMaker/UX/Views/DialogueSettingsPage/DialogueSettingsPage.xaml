@@ -1,0 +1,147 @@
+<Page x:Class="GameMaker.UX.Views.DialogueSettingsPage.DialogueSettingsPage"
+      NavigationCacheMode="Required"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:enginePicker="using:GameMaker.UX.Components.EnginePicker"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:vm="using:GameMaker.UX.ViewModels.DialogueSettingsPage"
+      xmlns:behaviors="using:GameLibrary.Behaviors"
+      xmlns:iconView="using:GameMaker.UX.Components.IconView"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
+      xmlns:models="using:GameMaker.UX.Models.DialogueSettingsPage"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance vm:DialogueSettingsPageViewModel}"
+      behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
+  <!-- How dialogue types out and the colours it can use -->
+  <ScrollViewer Padding="5,5,19,5">
+    <StackPanel Spacing="12"
+                MaxWidth="1100"
+                HorizontalAlignment="Left"
+                Padding="0,0,0,24">
+      <!-- how dialogue types out, and its colours -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Dialogue"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="{x:Bind ViewModel.TextStory, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal"
+                      Spacing="24">
+            <NumberBox Header="Text Speed (letters a second)"
+                       Width="220"
+                       Minimum="0"
+                       Maximum="500"
+                       SmallChange="5"
+                       SpinButtonPlacementMode="Inline"
+                       IsEnabled="{x:Bind ViewModel.IsTypedText, Mode=OneWay}"
+                       Value="{x:Bind ViewModel.TextSpeed, Mode=TwoWay}" />
+            <CheckBox VerticalAlignment="Bottom"
+                      IsChecked="{x:Bind ViewModel.IsInstantText, Mode=TwoWay}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Each box shows all at once instead of typing out.">
+              Show Text at Once
+            </CheckBox>
+          </StackPanel>
+
+          <!-- the highlight: ==words== and the speaker's name -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Highlight" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="10">
+              <Button Padding="4"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Pick the colour.">
+                <Border Width="40"
+                        Height="24"
+                        CornerRadius="3"
+                        Background="{x:Bind ViewModel.HighlightBrush, Mode=OneWay}" />
+                <Button.Flyout>
+                  <Flyout>
+                    <ColorPicker Color="{x:Bind ViewModel.HighlightColor, Mode=TwoWay}"
+                                 IsAlphaEnabled="False"
+                                 IsHexInputVisible="True" />
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <TextBlock VerticalAlignment="Center"
+                         Style="{StaticResource FieldCaptionStyle}">
+                <Run Text="{x:Bind ViewModel.HighlightHex, Mode=OneWay}" />
+                <Run Text="  The speaker's name, and words written ==like this==." />
+              </TextBlock>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- the named colours -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Text Colours" />
+            <TextBlock Text="The colours a line can use by name, like {color:red}words{/color}, so the whole game keeps one palette. A line can also give a hex value, like {color:#E0605A}."
+                       Style="{StaticResource FieldCaptionStyle}" />
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.TextColors}">
+              <ItemsRepeater.Layout>
+                <UniformGridLayout MinItemWidth="320"
+                                   MinColumnSpacing="16"
+                                   MinRowSpacing="8"
+                                   ItemsStretch="Fill" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="models:TextColorRow">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Padding="4"
+                            VerticalAlignment="Center"
+                            behaviors:PointerCursorBehavior.CursorType="Hand"
+                            ToolTipService.ToolTip="{x:Bind Hex, Mode=OneWay}">
+                      <Border Width="40"
+                              Height="24"
+                              CornerRadius="3"
+                              Background="{x:Bind Brush, Mode=OneWay}" />
+                      <Button.Flyout>
+                        <Flyout>
+                          <ColorPicker Color="{x:Bind Color, Mode=TwoWay}"
+                                       IsAlphaEnabled="False"
+                                       IsHexInputVisible="True" />
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                    <TextBox Grid.Column="1"
+                             Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             PlaceholderText="Name"
+                             VerticalAlignment="Center"
+                             ToolTipService.ToolTip="{x:Bind Sample, Mode=OneWay}" />
+                    <Button Grid.Column="2"
+                            Command="{x:Bind RemoveCommand}"
+                            VerticalAlignment="Center"
+                            behaviors:PointerCursorBehavior.CursorType="Hand"
+                            ToolTipService.ToolTip="Removes this colour. Lines that use it show plain text.">
+                      <SymbolIcon Symbol="Delete" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+            <Button HorizontalAlignment="Left"
+                    Command="{x:Bind ViewModel.AddTextColorCommand}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8">
+                <FontIcon Glyph="&#xE710;"
+                          FontSize="14" />
+                <TextBlock Text="Add a Colour" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

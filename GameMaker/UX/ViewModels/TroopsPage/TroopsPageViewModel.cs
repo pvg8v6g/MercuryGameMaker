@@ -132,7 +132,7 @@ public partial class TroopsPageViewModel(
         }
     }
 
-    // the transitions a troop can pick, the first is the game's own (Settings > Terms)
+    // the transitions a troop can pick, the first is the game's own (Settings > Battle)
     public string[] TransitionChoices
     {
         get;
@@ -374,7 +374,7 @@ public partial class TroopsPageViewModel(
                 .Select(x => new EngineListNewOption { Text = x.Name, Command = AddEnemyCommand, CommandParameter = x })
         ];
 
-        // the game's transition can change on the Terms page
+        // the game's transition can change on the Battle page
         TransitionChoices =
         [
             $"Game's ({gameDataService.GameSettings.BattleTransition.GetDisplayName()})",

@@ -7,7 +7,7 @@ namespace GameEngine.Interface;
 
 /// <summary>
 /// The screen layer shown when the party is defeated in a battle it was allowed to lose nothing in. It stops the game,
-/// plays the game's defeat sound effect (chosen on the Terms page) and says what happens next, which is the game's
+/// plays the game's defeat sound effect (chosen on the Battle page) and says what happens next, which is the game's
 /// defeat setting: the game is over, or the battle is fought again. Enter or Space closes it, and the battle is settled
 /// behind it.
 /// </summary>

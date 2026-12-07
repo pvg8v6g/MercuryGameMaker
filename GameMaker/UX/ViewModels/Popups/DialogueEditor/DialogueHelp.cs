@@ -126,8 +126,8 @@ public static class DialogueHelp
                 [
                     Inline("*italic*", "Italic text."),
                     Inline("**bold**", "Bold text. Bold at the very start of a paragraph is the speaker's name; anywhere else it's just bold."),
-                    Inline("==Cortel==", "Highlights a word in the game's highlight colour, for key names and places. The colour is set on the Terms page."),
-                    Inline("{color:gold}text{/color}", "Colours a part of the text. Use one of the named colours from the Terms page, or a hex value such as {color:#E0605A}."),
+                    Inline("==Cortel==", "Highlights a word in the game's highlight colour, for key names and places. The colour is set on the Dialogue page."),
+                    Inline("{color:gold}text{/color}", "Colours a part of the text. Use one of the named colours from the Dialogue page, or a hex value such as {color:#E0605A}."),
                     Inline("{big}text{/big}", "Bigger text, for shouting."),
                     Inline("{small}text{/small}", "Smaller text, for muttering."),
                     Inline("\\*", "A backslash before a symbol prints it as it is, so \\* shows an asterisk instead of starting italics.")
