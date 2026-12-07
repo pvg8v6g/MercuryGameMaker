@@ -119,7 +119,7 @@ public class RandomLineEditorViewModel : PropertyChangedUpdater
     // a new condition of the kind picked, kept when the condition editor is closed with Done
     private async Task SetCondition(string key)
     {
-        if (SelectedLine() is not { } line || EntityEditorViewModel.CreateCondition(key) is not { } condition) return;
+        if (SelectedLine() is not { } line || ActionLists.ConditionListEditor.CreateCondition(key) is not { } condition) return;
         if (await ShowConditionEditor(condition) != ContentDialogResult.Primary) return;
 
         line.Condition = condition;

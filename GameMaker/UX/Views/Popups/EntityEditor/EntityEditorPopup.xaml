@@ -263,14 +263,14 @@
 
           <TextBlock Text="Conditions" />
           <engineListView:EngineListView Height="200"
-                                         ItemsSource="{x:Bind ViewModel.SelectedConditions, Mode=OneWay}"
-                                         SelectedIndex="{x:Bind ViewModel.SelectedConditionIndex, Mode=TwoWay}"
-                                         NewOptions="{x:Bind ViewModel.ConditionNewOptions}"
-                                         EditCommand="{x:Bind ViewModel.EditConditionCommand}"
-                                         CopyCommand="{x:Bind ViewModel.CopyConditionCommand}"
-                                         PasteCommand="{x:Bind ViewModel.PasteConditionCommand}"
-                                         DeleteCommand="{x:Bind ViewModel.DeleteConditionCommand}"
-                                         CopiedModel="{x:Bind ViewModel.CopiedCondition, Mode=OneWay}">
+                                         ItemsSource="{x:Bind ViewModel.ConditionList.Conditions, Mode=OneWay}"
+                                         SelectedIndex="{x:Bind ViewModel.ConditionList.SelectedIndex, Mode=TwoWay}"
+                                         NewOptions="{x:Bind ViewModel.ConditionList.NewOptions}"
+                                         EditCommand="{x:Bind ViewModel.ConditionList.EditCommand}"
+                                         CopyCommand="{x:Bind ViewModel.ConditionList.CopyCommand}"
+                                         PasteCommand="{x:Bind ViewModel.ConditionList.PasteCommand}"
+                                         DeleteCommand="{x:Bind ViewModel.ConditionList.DeleteCommand}"
+                                         CopiedModel="{x:Bind ViewModel.ConditionList.CopiedCondition, Mode=OneWay}">
             <engineListView:EngineListView.ItemTemplate>
               <DataTemplate x:DataType="conditions:Condition">
                 <TextBlock Text="{x:Bind ToString()}" TextTrimming="CharacterEllipsis" />
@@ -341,17 +341,17 @@
           </Grid.RowDefinitions>
           <TextBlock Grid.Row="0" Text="Event Commands" VerticalAlignment="Center" />
           <engineListView:EngineListView Grid.Row="1"
-                                         ItemsSource="{x:Bind ViewModel.ActionRows, Mode=OneWay}"
-                                         SelectedIndex="{x:Bind ViewModel.SelectedActionRowIndex, Mode=TwoWay}"
+                                         ItemsSource="{x:Bind ViewModel.ActionList.Rows, Mode=OneWay}"
+                                         SelectedIndex="{x:Bind ViewModel.ActionList.SelectedRowIndex, Mode=TwoWay}"
                                          CanReorder="True"
-                                         ReorderedCommand="{x:Bind ViewModel.MoveActionCommand}"
-                                         NewOptions="{x:Bind ViewModel.ActionNewOptions}"
-                                         DoubleTapCommand="{x:Bind ViewModel.DoubleTapActionCommand}"
-                                         EditCommand="{x:Bind ViewModel.EditActionCommand}"
-                                         CopyCommand="{x:Bind ViewModel.CopyActionCommand}"
-                                         PasteCommand="{x:Bind ViewModel.PasteActionCommand}"
-                                         DeleteCommand="{x:Bind ViewModel.DeleteActionCommand}"
-                                         CopiedModel="{x:Bind ViewModel.CopiedAction, Mode=OneWay}">
+                                         ReorderedCommand="{x:Bind ViewModel.ActionList.MoveCommand}"
+                                         NewOptions="{x:Bind ViewModel.ActionList.NewOptions}"
+                                         DoubleTapCommand="{x:Bind ViewModel.ActionList.DoubleTapCommand}"
+                                         EditCommand="{x:Bind ViewModel.ActionList.EditCommand}"
+                                         CopyCommand="{x:Bind ViewModel.ActionList.CopyCommand}"
+                                         PasteCommand="{x:Bind ViewModel.ActionList.PasteCommand}"
+                                         DeleteCommand="{x:Bind ViewModel.ActionList.DeleteCommand}"
+                                         CopiedModel="{x:Bind ViewModel.ActionList.CopiedAction, Mode=OneWay}">
             <engineListView:EngineListView.ItemTemplate>
               <DataTemplate x:DataType="entityEditor:ActionRow">
                 <TextBlock Text="{x:Bind DisplayText}"

@@ -11,7 +11,9 @@ Status: step 0, the text system (section 8), is built (2026-12-04), speech bubbl
 (conversation data, Play Conversation, seen tracking, variable comparisons, influence with its Relationships page,
 location tags and the talk board with its menu, balloons and refusals) are built (2026-12-04), and so is step 5, skits
 (section 11, 2026-12-04). Random Line, the If action's Location condition and the Talk Check panel were added on
-2026-12-05. Steps 6 and 7 (the editor pages and script import) are design only. The text system was redesigned from
+2026-12-05. Step 6 is partly built: the Relationships page, and the Conversations page (2026-12-06) with its owner,
+kind and search filters, the plain-language card, when it's ready, the skit settings, the talk and the folded-away expiry,
+requirement and refusal. Step 6's preview and Skit settings page, and step 7 (script import), aren't built yet. The text system was redesigned from
 the ground up on 2026-12-03 and replaces the RPG Maker style Show Text, Show Choices, Input Number and Select Item
 actions.
 
@@ -88,8 +90,8 @@ All data is JSON, one `.data` file per record, the same as Items and Fighters.
 ### 3.1 Conversation
 
 `Conversation : BaseModel` (so it has Guid, Id, Name, Icon). Everything below is built (steps 1 and 4), and the skit
-fields from 11.1 (step 5). Until the Conversations page (step 6) exists,
-conversations are made outside the editor; the Rusk test's are in the game folder's `Conversations` folder.
+fields from 11.1 (step 5). Conversations are edited on the Conversations page (step 6, built 2026-12-06); the Rusk
+test's are in the game folder's `Conversations` folder.
 
 | Property | Type | Meaning |
 |---|---|---|
@@ -701,7 +703,7 @@ Each step ends with something playable, using Rusk's script as the test.
 | 3 (built) | Relationship settings, InfluenceService, influence actions and conditions, notes | `rusk_02_ships` choices move Rusk's influence; `rusk_07_cradle` extra line appears at 60+ |
 | 4 (built) | Location tags, TalkBoardService, talk menu, balloons, refusals, burn switch | Rusk's quest talks lock at 20/30/40, refuse, and burn at 0 |
 | 5 (built) | Skits (section 11): skit settings, `SkitService`, the corner prompt, mandatory skits, the skit layout, the skit log | An optional skit prompts in the corner and plays on the key; a mandatory one plays by itself; both show in the log |
-| 6 | Editor: Conversations page (skits included), Relationships page, Skit settings, preview | Build a talk and a skit by hand in the editor |
+| 6 (partly built) | Editor: Conversations page (skits included) and Relationships page built; Skit settings and the preview still to do | Build a talk and a skit by hand in the editor |
 | 7 | Script import (and export) | Import all of `Rusk.md` with no warnings |
 
 ## 10. Open questions

@@ -131,6 +131,12 @@ public class TopBarViewModel(
             new()
             {
                 IsChecked = false,
+                CommandIndex = "14",
+                Tooltip = "Conversations"
+            },
+            new()
+            {
+                IsChecked = false,
                 CommandIndex = "10",
                 Tooltip = "Settings",
                 MenuItems =
@@ -148,8 +154,9 @@ public class TopBarViewModel(
             }
         ];
 
-        // the picture of each button in Icons.png, in button order (Props was added later, its picture is 17)
-        int[] iconIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 10];
+        // the picture of each button in Icons.png, in button order (Props and Conversations were added later, their
+        // pictures are 17 and 18)
+        int[] iconIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 10];
         var tasks = buttonIcons
             .Select(async (x, i) =>
             {
@@ -209,6 +216,9 @@ public class TopBarViewModel(
                 break;
             case "13": // props
                 navigationService.NavigateTo<Views.PropsPage.PropsPage>();
+                break;
+            case "14": // conversations
+                navigationService.NavigateTo<Views.ConversationsPage.ConversationsPage>();
                 break;
             case "10": // settings
             case "10.1": // attributes

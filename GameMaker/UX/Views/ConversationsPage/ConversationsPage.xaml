@@ -1,0 +1,362 @@
+<Page x:Class="GameMaker.UX.Views.ConversationsPage.ConversationsPage"
+      NavigationCacheMode="Required"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:conversationsPage="using:GameMaker.UX.ViewModels.ConversationsPage"
+      xmlns:actionLists="using:GameMaker.UX.ViewModels.ActionLists"
+      xmlns:entityEditor="using:GameMaker.UX.ViewModels.Popups.EntityEditor"
+      xmlns:conditions="using:GameLibrary.Models.Conditions"
+      xmlns:conversations="using:GameLibrary.Models.Conversations"
+      xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
+      xmlns:behaviors="using:GameLibrary.Behaviors"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance conversationsPage:ConversationsPageViewModel}"
+      behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
+
+  <Page.Resources>
+    <!-- a list of conditions, the same editor a map page uses -->
+    <DataTemplate x:Key="ConditionListTemplate" x:DataType="actionLists:ConditionListEditor">
+      <engineListView:EngineListView Height="150"
+                                     ItemsSource="{x:Bind Conditions, Mode=OneWay}"
+                                     SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}"
+                                     NewOptions="{x:Bind NewOptions}"
+                                     EditCommand="{x:Bind EditCommand}"
+                                     CopyCommand="{x:Bind CopyCommand}"
+                                     PasteCommand="{x:Bind PasteCommand}"
+                                     DeleteCommand="{x:Bind DeleteCommand}"
+                                     CopiedModel="{x:Bind CopiedCondition, Mode=OneWay}">
+        <engineListView:EngineListView.ItemTemplate>
+          <DataTemplate x:DataType="conditions:Condition">
+            <TextBlock Text="{x:Bind ToString()}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </engineListView:EngineListView.ItemTemplate>
+      </engineListView:EngineListView>
+    </DataTemplate>
+
+    <!-- a list of actions, the same editor a map page uses -->
+    <DataTemplate x:Key="ActionListTemplate" x:DataType="actionLists:ActionListEditor">
+      <engineListView:EngineListView ItemsSource="{x:Bind Rows}"
+                                     SelectedIndex="{x:Bind SelectedRowIndex, Mode=TwoWay}"
+                                     CanReorder="True"
+                                     ReorderedCommand="{x:Bind MoveCommand}"
+                                     NewOptions="{x:Bind NewOptions}"
+                                     DoubleTapCommand="{x:Bind DoubleTapCommand}"
+                                     EditCommand="{x:Bind EditCommand}"
+                                     CopyCommand="{x:Bind CopyCommand}"
+                                     PasteCommand="{x:Bind PasteCommand}"
+                                     DeleteCommand="{x:Bind DeleteCommand}"
+                                     CopiedModel="{x:Bind CopiedAction, Mode=OneWay}">
+        <engineListView:EngineListView.ItemTemplate>
+          <DataTemplate x:DataType="entityEditor:ActionRow">
+            <TextBlock Text="{x:Bind DisplayText}"
+                       Margin="{x:Bind IndentMargin}"
+                       Foreground="{x:Bind Foreground}"
+                       TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </engineListView:EngineListView.ItemTemplate>
+      </engineListView:EngineListView>
+    </DataTemplate>
+  </Page.Resources>
+
+  <Grid ColumnSpacing="16"
+        Padding="5">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="300" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- the talks, filtered by owner, kind and a search -->
+    <Grid Grid.Column="0"
+          RowSpacing="8">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <AutoSuggestBox Grid.Row="0"
+                      PlaceholderText="Search keys and titles"
+                      QueryIcon="Find"
+                      Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+      <Grid Grid.Row="1"
+            ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ComboBox Grid.Column="0"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.OwnerFilters}"
+                  SelectedItem="{x:Bind ViewModel.OwnerFilter, Mode=TwoWay}"
+                  DisplayMemberPath="Name"
+                  ToolTipService.ToolTip="Show only one character's talks, or only scenes" />
+        <ComboBox Grid.Column="1"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.KindFilters}"
+                  SelectedItem="{x:Bind ViewModel.KindFilter, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Show only one kind of talk" />
+      </Grid>
+      <TextBlock Grid.Row="2"
+                 Text="No conversation matches. New makes one for the owner and kind picked above."
+                 TextWrapping="Wrap"
+                 Style="{StaticResource FieldCaptionStyle}"
+                 Visibility="{x:Bind ViewModel.HasNoMatches, Mode=OneWay}" />
+      <engineListView:EngineListView Grid.Row="3"
+                                     ItemsSource="{x:Bind ViewModel.Visible}"
+                                     SelectedIndex="{x:Bind ViewModel.SelectedIndex, Mode=TwoWay}"
+                                     NewCommand="{x:Bind ViewModel.NewEntityCommand}"
+                                     NewCommandParameter="New Conversation"
+                                     CopyCommand="{x:Bind ViewModel.CopyEntityCommand}"
+                                     PasteCommand="{x:Bind ViewModel.PasteEntityCommand}"
+                                     DeleteCommand="{x:Bind ViewModel.DeleteEntityCommand}"
+                                     CopiedModel="{x:Bind ViewModel.CopiedModel, Mode=OneWay}">
+        <engineListView:EngineListView.ItemTemplate>
+          <DataTemplate x:DataType="conversations:Conversation">
+            <StackPanel Padding="0,4">
+              <TextBlock Text="{x:Bind Key, Mode=OneWay}"
+                         FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                         Style="{StaticResource FieldCaptionStyle}"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </engineListView:EngineListView.ItemTemplate>
+      </engineListView:EngineListView>
+    </Grid>
+
+    <!-- nothing picked -->
+    <StackPanel Grid.Column="1"
+                Spacing="8"
+                MaxWidth="520"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
+      <FontIcon Glyph="&#xE8BD;"
+                FontSize="40"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      <TextBlock Text="Pick a conversation on the left, or make a new one."
+                 HorizontalAlignment="Center"
+                 Style="{StaticResource FieldCaptionStyle}"
+                 FontSize="16" />
+      <TextBlock Text="A conversation is a talk the party can have anywhere: a character's story, quest and influence talks on the talk board, their idle lines, skits, and scenes that maps play with Play Conversation."
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 Style="{StaticResource FieldCaptionStyle}"
+                 Visibility="{x:Bind ViewModel.HasNoConversations, Mode=OneWay}" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Column="1"
+                  Padding="0,0,14,0"
+                  Visibility="{x:Bind ViewModel.SelectedEntity, Converter={StaticResource NullToCollapsedConverter}, Mode=OneWay}">
+      <StackPanel Spacing="12"
+                  MaxWidth="1100"
+                  HorizontalAlignment="Left"
+                  Padding="0,0,0,24">
+
+        <!-- the title, key, kind and owner, then what it does in plain words -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="12">
+            <TextBox Text="{x:Bind ViewModel.SelectedEntity.Title, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                     PlaceholderText="Title, shown in the talk log"
+                     FontSize="20"
+                     FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+              <TextBox Header="Key"
+                       Width="260"
+                       PlaceholderText="rusk_05_pits"
+                       Text="{x:Bind ViewModel.SelectedEntity.Key, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                       ToolTipService.ToolTip="The readable id Play Conversation, the Conversation Seen condition and scripts use. Renaming it doesn't update what already uses the old key." />
+              <ComboBox Header="Kind"
+                        Width="160"
+                        ItemsSource="{x:Bind ViewModel.Kinds}"
+                        SelectedItem="{x:Bind ViewModel.Kind, Mode=TwoWay}"
+                        ToolTipService.ToolTip="Story, Quest and Influence talks are offered on the talk board, Idle lines play when the owner has nothing new, Skits play in the corner, and Scenes only play from Play Conversation." />
+              <ComboBox Header="Owner"
+                        Width="220"
+                        ItemsSource="{x:Bind ViewModel.OwnerChoices, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.Owner, Mode=TwoWay}"
+                        DisplayMemberPath="Name"
+                        ToolTipService.ToolTip="The character whose talk this is: talking to them plays it. No one makes it a scene." />
+            </StackPanel>
+
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <FontIcon Glyph="&#xE946;"
+                        FontSize="16"
+                        VerticalAlignment="Top"
+                        Margin="0,2,0,0" />
+              <TextBlock Grid.Column="1"
+                         Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                         TextWrapping="Wrap"
+                         FontSize="15" />
+            </Grid>
+            <Border Visibility="{x:Bind ViewModel.HasProblems, Mode=OneWay}"
+                    Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                    CornerRadius="6"
+                    Padding="12,8">
+              <ItemsControl ItemsSource="{x:Bind ViewModel.Problems, Mode=OneWay}"
+                            ItemTemplate="{StaticResource ProblemTemplate}"
+                            IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </Border>
+            <TextBlock Text="{x:Bind ViewModel.UsedBy, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+        </Border>
+
+        <!-- when it's offered -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="When it's ready" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="It's offered once all its conditions pass, everyone ticked is in the active party, and the player is somewhere it's allowed. When a character has several talks ready, the highest priority plays first."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <Grid ColumnSpacing="24">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="260" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Spacing="6">
+                <TextBlock Text="Conditions" FontWeight="SemiBold" />
+                <ContentControl HorizontalContentAlignment="Stretch"
+                                HorizontalAlignment="Stretch"
+                                Content="{x:Bind ViewModel.Conditions}"
+                                ContentTemplate="{StaticResource ConditionListTemplate}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1"
+                          Spacing="6">
+                <TextBlock Text="Must be in the party" FontWeight="SemiBold" />
+                <ScrollViewer Height="150">
+                  <ItemsRepeater ItemsSource="{x:Bind ViewModel.Participants}"
+                                 ItemTemplate="{StaticResource FieldToggleRowTemplate}" />
+                </ScrollViewer>
+              </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+              <ComboBox Header="Where"
+                        Width="160"
+                        ItemsSource="{x:Bind ViewModel.WhereModes}"
+                        SelectedItem="{x:Bind ViewModel.WhereMode, Mode=TwoWay}"
+                        ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                        ToolTipService.ToolTip="Location tags are set on maps and map areas, and by the Location Tag action." />
+              <TextBox Header="Location tags"
+                       Width="300"
+                       PlaceholderText="camp, inn"
+                       Visibility="{x:Bind ViewModel.HasWhereTags, Mode=OneWay}"
+                       Text="{x:Bind ViewModel.SelectedEntity.Where.TagsText, Mode=TwoWay, FallbackValue=''}"
+                       ToolTipService.ToolTip="Separate tags with commas." />
+              <NumberBox Header="Priority"
+                         Width="140"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedEntity.Priority, Mode=TwoWay, FallbackValue=0}"
+                         ToolTipService.ToolTip="Higher plays first when one character has several talks ready." />
+              <CheckBox Content="Can play again"
+                        VerticalAlignment="Bottom"
+                        IsChecked="{x:Bind ViewModel.SelectedEntity.Repeatable, Mode=TwoWay, FallbackValue=False}"
+                        ToolTipService.ToolTip="Off: once it's been seen it never comes back." />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- a skit's own settings -->
+        <Border Style="{StaticResource FieldCardStyle}"
+                Visibility="{x:Bind ViewModel.IsSkit, Mode=OneWay}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Skit" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="An optional skit is offered in the corner of the screen while it's ready, and the player plays it with the skit key. A mandatory one plays by itself at the first safe moment."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+              <TextBox Header="Prompt"
+                       Width="300"
+                       PlaceholderText="Uses the title"
+                       Text="{x:Bind ViewModel.SelectedEntity.PromptTitle, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                       ToolTipService.ToolTip="The text on the corner prompt and the skit's opening banner." />
+              <NumberBox Header="Prompt stays (seconds)"
+                         Width="200"
+                         Minimum="0"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedEntity.Waits, Mode=TwoWay, FallbackValue=0}"
+                         ToolTipService.ToolTip="How long the prompt stays before it goes away until the next chance. 0 uses the game's setting." />
+            </StackPanel>
+            <CheckBox Content="Mandatory: plays by itself, with no prompt"
+                      IsChecked="{x:Bind ViewModel.SelectedEntity.Mandatory, Mode=TwoWay, FallbackValue=False}" />
+            <CheckBox Content="Keep the busts in the order of the party list above"
+                      IsChecked="{x:Bind ViewModel.SelectedEntity.FixedOrder, Mode=TwoWay, FallbackValue=False}"
+                      ToolTipService.ToolTip="Off: they stand in the order people first speak. On: the owner first, then the ticked people, for two characters who should stand on opposite sides." />
+          </StackPanel>
+        </Border>
+
+        <!-- the talk itself -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Text="The talk" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="What plays, built from the same actions as a map page: Dialogue blocks, choices with a Switch after them, influence changes, and anything else an event can do. Right-click to add; drag to reorder."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <ContentControl Height="420"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            HorizontalAlignment="Stretch"
+                            Content="{x:Bind ViewModel.Talk}"
+                            ContentTemplate="{StaticResource ActionListTemplate}" />
+          </StackPanel>
+        </Border>
+
+        <!-- the rarer rules, folded away -->
+        <Expander HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch"
+                  Header="Expiry, requirement and refusal">
+          <StackPanel Spacing="16">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Gone for good when" FontWeight="SemiBold" />
+              <TextBlock Text="If any of these pass, the talk is never offered again, such as a talk about a place once the party has left it."
+                         Style="{StaticResource FieldCaptionStyle}" />
+              <ContentControl HorizontalContentAlignment="Stretch"
+                              HorizontalAlignment="Stretch"
+                              Content="{x:Bind ViewModel.Expiry}"
+                              ContentTemplate="{StaticResource ConditionListTemplate}" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="Requirement" FontWeight="SemiBold" />
+              <TextBlock Text="Usually an influence gate. A ready talk that fails these plays its refusal instead, or stays hidden when it has none."
+                         Style="{StaticResource FieldCaptionStyle}" />
+              <ContentControl HorizontalContentAlignment="Stretch"
+                              HorizontalAlignment="Stretch"
+                              Content="{x:Bind ViewModel.Requirement}"
+                              ContentTemplate="{StaticResource ConditionListTemplate}" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="Refusal" FontWeight="SemiBold" />
+              <TextBlock Text="What plays when the character won't have this talk yet."
+                         Style="{StaticResource FieldCaptionStyle}" />
+              <ContentControl Height="200"
+                              HorizontalContentAlignment="Stretch"
+                              VerticalContentAlignment="Stretch"
+                              HorizontalAlignment="Stretch"
+                              Content="{x:Bind ViewModel.Refusal}"
+                              ContentTemplate="{StaticResource ActionListTemplate}" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Page>

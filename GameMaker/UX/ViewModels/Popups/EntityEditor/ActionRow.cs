@@ -3,6 +3,7 @@ using GameLibrary.Behaviors;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
 using GameLibrary.Utilities;
+using GameMaker.UX.ViewModels.ActionLists;
 using MercuryLibrary.WinUI3Components;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -59,7 +60,7 @@ public class ActionRow : PropertyChangedUpdater, IContextMenuSuppressible
     /// </summary>
     public Brush Foreground =>
         (Kind == ActionRowKind.Normal && Action is not null
-            ? EntityEditorViewModel.ColorForAction(Action)?.ToDarkenedBrush()
+            ? ActionListEditor.ColorForAction(Action)?.ToDarkenedBrush()
             : IsMarker
                 ? ActionColor.Flow.ToDarkenedBrush()
                 : null)
