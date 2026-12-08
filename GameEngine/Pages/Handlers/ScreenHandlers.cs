@@ -108,6 +108,21 @@ public class FadeMediaHandler(MapAudio mapAudio) : ActionHandler<FadeMediaAction
 }
 
 /// <summary>
+/// Set Time: puts the clock at an hour or moves it forward, and can stop or start it. The tint and the lights fade to
+/// the new time; with wait for completion the page holds until they have.
+/// </summary>
+public class TimeOfDayHandler(IGameDataService gameDataService, MapDayNight mapDayNight) : ActionHandler<TimeOfDayAction>
+{
+    protected override ActionResult Start(PageRun run, TimeOfDayAction action)
+    {
+        mapDayNight.Change(action.Hour + (action.Minute / 60.0), action.MoveForward, action.Clock, gameDataService.Updates(action.FadeTime));
+        return action.WaitForCompletion && mapDayNight.IsChanging ? ActionResult.Busy : ActionResult.Done;
+    }
+
+    protected override ActionResult Update(PageRun run, TimeOfDayAction action) => mapDayNight.IsChanging ? ActionResult.Busy : ActionResult.Done;
+}
+
+/// <summary>
 /// Set Weather: changes the world's weather, the old fades out and the new fades in over the fade time. None clears
 /// it. With wait for completion the page holds until the fade is done.
 /// </summary>

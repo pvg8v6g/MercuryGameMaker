@@ -51,6 +51,10 @@ public class GameStateService : IGameStateService
 
     public Dictionary<Guid, int> Items { get; } = [];
 
+    public List<(Guid Item, int Amount)> ReceivedItems { get; } = [];
+
+    public object? ReceivedBy { get; set; }
+
     public int Money { get; set; }
 
     public List<Guid> ActiveParty { get; } = [];
@@ -70,6 +74,10 @@ public class GameStateService : IGameStateService
     public Dictionary<(Guid Map, Guid Entity), EntityPlace> EntityPlaces { get; } = [];
 
     public WeatherSettings? Weather { get; set; }
+
+    public double? Clock { get; set; }
+
+    public bool ClockStopped { get; set; }
 
     public HashSet<(Guid Map, Guid Entity)> DepartedEntities { get; } = [];
 

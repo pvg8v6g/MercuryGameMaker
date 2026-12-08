@@ -1,10 +1,13 @@
-﻿namespace GameEngine.Models;
+﻿using GameLibrary.Enumerations;
+using MercuryLibrary.ImageComponents;
+
+namespace GameEngine.Models;
 
 /// <summary>
 /// A playing environment (water, lava, fog). Every frame is the same picture tiled over the map,
 /// only the current frame's tiles are drawn.
 /// </summary>
-public class EnvironmentAnimation(SceneSprite[][] frames)
+public class EnvironmentAnimation(SceneSprite[][] frames, LayerShows shows = LayerShows.Always, string? maskPath = null)
 {
     #region Constants
 
@@ -26,6 +29,15 @@ public class EnvironmentAnimation(SceneSprite[][] frames)
 
     // the first tile of every frame, one picture for each image the animation shows
     public IEnumerable<SceneSprite> Frames => frames.Where(x => x.Length > 0).Select(x => x[0]);
+
+    // the map's mask that keeps it to part of the map, null when it covers the whole map
+    public string? MaskPath => maskPath;
+
+    // with day and night on, whether it shows only at night or only by day
+    public LayerShows Shows => shows;
+
+    // every tile of every frame
+    public IEnumerable<PictureBox> Pictures => frames.SelectMany(x => x).Select(x => x.Picture);
 
     #endregion
 

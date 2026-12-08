@@ -822,6 +822,11 @@ public static partial class DialogueParser
                 script.Warnings.Add(new DialogueWarning(line, $"{raw}: items only have .count."));
                 property = null;
             }
+            else if (kind == DialogueTag.Received && property is not ("amount" or "count"))
+            {
+                script.Warnings.Add(new DialogueWarning(line, $"{raw}: {{received}} only has .amount and .count."));
+                property = null;
+            }
         }
 
         var allowed = kind == DialogueTag.Switch ? 2 : 1;

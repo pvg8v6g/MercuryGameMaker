@@ -297,6 +297,12 @@
                                                Glyph="&#xE81E;"
                                                Command="{x:Bind ViewModel.LayersCommand}"
                                                ToolTipService.ToolTip="Layers: z, opacity and blend of the map images, and which environments are on." />
+          <engineGlyphButton:EngineGlyphButton Padding="8,4"
+                                               VerticalAlignment="Center"
+                                               behaviors:PointerCursorBehavior.CursorType="Hand"
+                                               Glyph="&#xE91B;"
+                                               Command="{x:Bind ViewModel.ExportImageCommand}"
+                                               ToolTipService.ToolTip="Export image: saves the map as a PNG at its full size (1008 x 1008 for 21 x 21), with every layer, character and prop the editor is showing. Hide the Light layer in View first to paint new glow over it." />
           <DropDownButton Padding="8,4"
                           VerticalAlignment="Center"
                           behaviors:PointerCursorBehavior.CursorType="Hand"
@@ -338,6 +344,8 @@
                                       IsChecked="{x:Bind ViewModel.TestShowCollisions, Mode=TwoWay}" />
                 <ToggleMenuFlyoutItem Text="Show Arte Hitboxes"
                                       IsChecked="{x:Bind ViewModel.TestShowArteHitboxes, Mode=TwoWay}" />
+                <ToggleMenuFlyoutItem Text="Show Clock"
+                                      IsChecked="{x:Bind ViewModel.TestShowClock, Mode=TwoWay}" />
               </MenuFlyout>
             </SplitButton.Flyout>
           </SplitButton>

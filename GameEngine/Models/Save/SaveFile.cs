@@ -78,6 +78,11 @@ public class SaveFile
 
     public WeatherSettings? Weather { get; set; }
 
+    // the time of day in hours, and whether a Set Time stopped the clock
+    public double? Clock { get; set; }
+
+    public bool ClockStopped { get; set; }
+
     public List<Guid> InspectedEnemies { get; set; } = [];
 
     // the dialogue system's seen talks, by Key, and the talk log in the order they were seen

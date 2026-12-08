@@ -1,4 +1,5 @@
 using GameLibrary.Commands;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
 using MercuryLibrary.Enumerations;
 using MercuryLibrary.WinUI3Components;
@@ -58,12 +59,26 @@ public abstract partial class MapImageModel(MapImageSettings settings) : Propert
         }
     }
 
+    public LayerShows[] ShowsOptions { get; } = Enum.GetValues<LayerShows>();
+
+    // with day and night on: always, only at night or only by day
+    public LayerShows Shows
+    {
+        get => settings.Shows;
+        set
+        {
+            if (settings.Shows == value) return;
+            settings.Shows = value;
+            OnSettingsChanged();
+        }
+    }
+
     public bool IsDefault
     {
         get
         {
             var defaults = settings.DefaultSettings;
-            return settings.Z == defaults.Z && settings.Opacity == defaults.Opacity && settings.MapBlendMode == defaults.MapBlendMode;
+            return settings.Z == defaults.Z && settings.Opacity == defaults.Opacity && settings.MapBlendMode == defaults.MapBlendMode && settings.Shows == LayerShows.Always;
         }
     }
 
@@ -88,6 +103,7 @@ public abstract partial class MapImageModel(MapImageSettings settings) : Propert
         OnPropertyChanged(nameof(Z));
         OnPropertyChanged(nameof(Opacity));
         OnPropertyChanged(nameof(Blend));
+        OnPropertyChanged(nameof(Shows));
         OnPropertyChanged(nameof(IsDefault));
         ResetCommand.RaiseCanExecuteChanged();
     }

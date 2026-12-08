@@ -15,6 +15,7 @@ using GameEngine.Services.Party;
 using GameEngine.Services.Save;
 using GameEngine.Services.Start;
 using GameEngine.Services.Talk;
+using GameEngine.Services.Time;
 using GameEngine.Services.Window;
 using GameEngine.Systems;
 using GameEngine.UX.ViewModels.MainGame;
@@ -129,6 +130,7 @@ public partial class App
         services.AddSingleton<IActionHandler, EntityAnimationHandler>();
         services.AddSingleton<IActionHandler, EntityTintHandler>();
         services.AddSingleton<IActionHandler, WeatherHandler>();
+        services.AddSingleton<IActionHandler, TimeOfDayHandler>();
         services.AddSingleton<IActionHandler, EntityTransferHandler>();
         services.AddSingleton<IActionHandler, InitiateBattleHandler>();
 
@@ -166,6 +168,8 @@ public partial class App
         services.AddSingleton<BattleSpawner>();
         services.AddSingleton<MapAudio>();
         services.AddSingleton<MapWeather>();
+        services.AddSingleton<MapDayNight>();
+        services.AddSingleton<TimeOfDayService>();
         services.AddSingleton<MapShadow>();
         services.AddSingleton<DebugOverlay>();
         services.AddSingleton<MapScene>();
@@ -211,6 +215,7 @@ public partial class App
         services.AddSingleton<BattleWalk>();
         services.AddSingleton<AiController>();
         services.AddSingleton<BattleDrops>();
+        services.AddSingleton<ItemPopups>();
         services.AddSingleton<GameOverSequence>();
         services.AddSingleton<BattleRunner>();
 

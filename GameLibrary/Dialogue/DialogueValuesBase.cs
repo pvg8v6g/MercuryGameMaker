@@ -39,6 +39,9 @@ public abstract class DialogueValuesBase(IGameDataService gameDataService) : IDi
 
     protected virtual DialogueValue? Tier(string? name) => null;
 
+    // {received}: the items the page has given and how many of each, in the order they were given
+    protected virtual IReadOnlyList<(Guid Item, int Amount)> Received => [];
+
     /// <summary>The name an actor goes by now (the editor's preview can pretend they were renamed).</summary>
     public virtual string NameOf(Fighter actor) => actor.Name;
 
@@ -62,6 +65,7 @@ public abstract class DialogueValuesBase(IGameDataService gameDataService) : IDi
         DialogueTag.Map => MapName is { } map ? new DialogueValue(map) : null,
         DialogueTag.Influence => Influence(name),
         DialogueTag.Tier => Tier(name),
+        DialogueTag.Received => ReceivedValue(property),
         _ => null
     };
 
@@ -153,6 +157,53 @@ public abstract class DialogueValuesBase(IGameDataService gameDataService) : IDi
         return property == "count"
             ? new DialogueValue(Number(Count(item.Guid)))
             : new DialogueValue(item.Name, item.Icon);
+    }
+
+    // {received} lists what was given, each with its icon ("a Cherry Gel, a Rope and 2 Healing Herbs"),
+    // {received.amount} is how many were given in all, {received.count} how many of them the party carries now
+    private DialogueValue? ReceivedValue(string? property)
+    {
+        var items = AllItems().ToArray();
+        var received = Received
+            .Select(x => (Item: items.FirstOrDefault(item => item.Guid == x.Item), x.Amount))
+            .Where(x => x.Item is not null)
+            .Select(x => (Item: x.Item!, x.Amount))
+            .ToArray();
+        if (received.Length == 0) return null;
+
+        return property switch
+        {
+            null => ReceivedList(received),
+            "amount" => new DialogueValue(Number(received.Sum(x => x.Amount))),
+            "count" => new DialogueValue(Number(received.Sum(x => Count(x.Item.Guid)))),
+            _ => null
+        };
+    }
+
+    private static DialogueValue ReceivedList(IReadOnlyList<(BaseModel Item, int Amount)> received)
+    {
+        List<DialogueValue> parts = [];
+        for (var i = 0; i < received.Count; i++)
+        {
+            var (item, amount) = received[i];
+            var joint = i == 0 ? string.Empty : i == received.Count - 1 ? " and " : ", ";
+            parts.Add(new DialogueValue(joint + (amount == 1 ? Article(item.Name) : Number(amount)) + " "));
+            parts.Add(new DialogueValue(amount == 1 ? item.Name : Plural(item.Name), item.Icon));
+        }
+
+        return new DialogueValue(string.Concat(parts.Select(x => x.Text)), null, parts);
+    }
+
+    private static string Article(string name) =>
+        name.Length > 0 && "aeiouAEIOU".Contains(name[0]) ? "an" : "a";
+
+    // the plural of an item's name for "2 Healing Herbs": the last word gets -s, -es or -ies, a name already ending in s is left
+    private static string Plural(string name)
+    {
+        if (name.Length == 0 || name.EndsWith('s')) return name;
+        if (name.EndsWith("ch") || name.EndsWith("sh") || name.EndsWith('x') || name.EndsWith('z')) return name + "es";
+        if (name.Length > 1 && name.EndsWith('y') && !"aeiou".Contains(name[^2])) return name[..^1] + "ies";
+        return name + "s";
     }
 
     private static DialogueValue? Named<T>(IEnumerable<T> models, string? name) where T : BaseModel =>

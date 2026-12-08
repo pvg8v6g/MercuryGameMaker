@@ -5,5 +5,8 @@ public enum WeatherType
     None,
     Rain,
     Snow,
-    Ash
+    Ash,
+
+    // only fog, nothing falling (any other weather can have fog too)
+    Fog
 }

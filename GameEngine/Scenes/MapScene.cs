@@ -52,12 +52,14 @@ public class MapScene(
     GameCamera camera,
     ScreenFade screenFade,
     MapWeather mapWeather,
+    MapDayNight mapDayNight,
     PartyService partyService,
     BattleSpawner battleSpawner,
     ScreenLayers screenLayers,
     BattleRunner battleRunner,
     PartyStates partyStates,
     BattleDrops battleDrops,
+    ItemPopups itemPopups,
     MapShadow mapShadow,
     TalkBoardService talkBoardService,
     TalkBalloons talkBalloons,
@@ -169,9 +171,10 @@ public class MapScene(
         foreach (var system in _systems) await system.Load(entities);
 
         // the balloon sheet loads with the map so the first balloon shows straight away
-        var preload = mapImages.Concat(environments.SelectMany(x => x.Frames)).Select(x => x.Picture.ImagePath);
+        var preload = mapImages.Concat(environments.SelectMany(x => x.Frames)).Select(x => x.Picture.ImagePath)
+            .Concat(environments.Select(x => x.MaskPath).OfType<string>());
         if (balloonSystem.SheetPath is { } balloons) preload = preload.Append(balloons);
-        preload = preload.Concat(animationSystem.SheetPaths(entities));
+        preload = preload.Concat(animationSystem.SheetPaths(entities)).Concat(itemPopups.SheetPaths(entities));
 
         // a battle map also gets the sheets its enemies' drops are drawn from
         if (gameStateService.Battle is not null) preload = preload.Concat(battleDrops.SheetPaths());
@@ -196,6 +199,7 @@ public class MapScene(
             gameStateService.MapAreas.AddRange(footprints);
 
             pageRunner.Clear();
+            itemPopups.Clear();
             talkBoardService.MapChanged();
 
             // a spawn or an edge transfer onto a raised platform starts the player on the platform's level
@@ -207,6 +211,7 @@ public class MapScene(
             _environments.AddRange(environments);
             Camera.Follow(null);
             mapWeather.Enter(map);
+            mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
 
             // a transfer stays paused until the new map has faded in, the first map of the game starts straight away
             if (_phase == TransferPhase.Loading) _phase = TransferPhase.FadingIn;
@@ -405,6 +410,23 @@ public class MapScene(
         }
     }
 
+    // every layer and environment picture with when it shows, for day and night
+    private IEnumerable<(PictureBox Picture, LayerShows Shows, bool Flickers)> TimedLayers(GameMap map, IEnumerable<SceneSprite> mapImages,
+        IEnumerable<EnvironmentAnimation> environments)
+    {
+        var flickering = FlickeringPaths(map);
+        var shows = map.LayerOptions.DistinctBy(x => x.Type).ToDictionary(x => x.ImagePath(locationService.GraphicsDirectory!, map.Id), x => x.Shows);
+        foreach (var image in mapImages)
+        {
+            if (shows.TryGetValue(image.Picture.ImagePath, out var when)) yield return (image.Picture, when, flickering.Contains(image.Picture.ImagePath));
+        }
+
+        foreach (var environment in environments)
+        {
+            foreach (var picture in environment.Pictures) yield return (picture, environment.Shows, false);
+        }
+    }
+
     // the image paths of the map's layers that flicker (the Light layer)
     private HashSet<string> FlickeringPaths(GameMap map)
     {
@@ -433,6 +455,7 @@ public class MapScene(
                 Z = (int) (option?.Z ?? defaults.Z),
                 Opacity = (float) (option?.Opacity ?? defaults.Opacity),
                 BlendMode = option is null ? defaults.MapBlendMode : option.MapBlendMode,
+                IsLight = defaults.IsLight,
                 ScaleX = scale,
                 ScaleY = scale
             })
@@ -460,13 +483,15 @@ public class MapScene(
             var (width, height) = await graphicsService.GetImageDimensions(paths[0]);
             if (width <= 0 || height <= 0) continue;
 
-            var frames = paths.Select(path => Tiles(environment, path, width, height)).ToArray();
-            animations.Add(new EnvironmentAnimation(frames));
+            // a map can keep an environment to part of itself (foam along its shore) with a mask the size of its ground
+            var mask = environment.MaskPath(locationService.GraphicsDirectory!, map.Id);
+            var frames = paths.Select(path => Tiles(environment, path, width, height, mask)).ToArray();
+            animations.Add(new EnvironmentAnimation(frames, environment.Shows, mask));
         }
 
         return animations;
 
-        SceneSprite[] Tiles(MapEnvironment environment, string path, double width, double height)
+        SceneSprite[] Tiles(MapEnvironment environment, string path, double width, double height, string? mask)
         {
             var tiles = new List<SceneSprite>();
             for (var y = 0.0; y < mapHeight; y += height * scale)
@@ -480,7 +505,10 @@ public class MapScene(
                         Opacity = (float) environment.Opacity,
                         BlendMode = environment.MapBlendMode,
                         ScaleX = (float) scale,
-                        ScaleY = (float) scale
+                        ScaleY = (float) scale,
+                        // the part of the map this tile covers, in the mask's own (unscaled) pixels
+                        MaskPath = mask,
+                        MaskViewport = mask is null ? null : new Rect(x / scale, y / scale, width, height)
                     })
                     {
                         X = x,
@@ -539,6 +567,7 @@ public class MapScene(
             if (!frozen)
             {
                 pageRunner.Update();
+                itemPopups.Update();
 
                 // party members at camp show a balloon when they have something new; T opens the talk menu, and in a
                 // test play F2 opens the Talk Check
@@ -558,6 +587,9 @@ public class MapScene(
         UpdateCamera(map);
         if (!paused) animationSystem.UpdateScreen(Camera);
         mapWeather.Update(Camera);
+
+        // the clock runs while the player is free on a story map: not in menus, cutscenes or a fight
+        mapDayNight.Update(!paused && !frozen && gameStateService.Battle is null && !gameStateService.IsPlayerBusy);
         screenLayers.Update(Camera);
         if (!paused)
         {
@@ -565,9 +597,9 @@ public class MapScene(
         }
 
         // firelight keeps moving even while the map is paused
-        _flicker.Update();
+        _flicker.Update(mapDayNight.Level);
 
-        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapWeather.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(BalloonSprites()), Camera);
+        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
         debugOverlay.Update(map, Camera);
         if (paused) return;
 

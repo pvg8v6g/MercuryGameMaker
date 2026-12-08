@@ -74,7 +74,7 @@
                  Style="{StaticResource FieldCaptionStyle}"
                  HorizontalAlignment="Center"
                  FontSize="16" />
-      <TextBlock Text="Animations are what plays when an arte hits, an item is used or a map event calls for one: cells from effect sheets frame by frame, with tints, sounds, shockwaves, lightning, heat haze and Effekseer effects on top."
+      <TextBlock Text="Animations are what plays when an arte hits, an item is used or a map event calls for one: cells from effect sheets frame by frame, with tints, sounds, shockwaves, lightning, heat haze, smoke and Effekseer effects on top."
                  Style="{StaticResource FieldCaptionStyle}"
                  TextAlignment="Center" />
     </StackPanel>
@@ -114,7 +114,7 @@
                         ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
                         SelectedItem="{x:Bind ViewModel.SelectedEntity.Anchor, Mode=TwoWay}"
                         HorizontalAlignment="Stretch" />
-              <TextBlock Text="Where on the target its 0,0 sits, for cells, shockwaves, heat, lightning and Effekseer effects alike. Characters differ in height, so a ground slam anchored to the feet lands at the feet of a slime and a hero alike."
+              <TextBlock Text="Where on the target its 0,0 sits, for cells, shockwaves, heat, lightning, smoke and Effekseer effects alike. Characters differ in height, so a ground slam anchored to the feet lands at the feet of a slime and a hero alike."
                          Style="{StaticResource FieldCaptionStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="2"
@@ -125,7 +125,7 @@
                          SmallChange="5"
                          SpinButtonPlacementMode="Inline"
                          Value="{x:Bind ViewModel.SelectedEntity.Tilt, Mode=TwoWay, FallbackValue=0}" />
-              <TextBlock Text="Leans its Effekseer effects back, in degrees, to lay them on the ground for the 3/4 view. The packs are drawn flat-on, so a magic circle faces the screen; 40 lays it under the feet. Things that rise get shorter as it leans. Cells, shockwaves, heat and lightning stay as drawn."
+              <TextBlock Text="Leans its Effekseer effects back, in degrees, to lay them on the ground for the 3/4 view. The packs are drawn flat-on, so a magic circle faces the screen; 40 lays it under the feet. Things that rise get shorter as it leans. Cells, shockwaves, heat, lightning and smoke stay as drawn."
                          Style="{StaticResource FieldCaptionStyle}" />
             </StackPanel>
           </Grid>
@@ -590,6 +590,147 @@
                                        IsColorChannelTextInputVisible="True"
                                        IsHexInputVisible="True"
                                        ToolTipService.ToolTip="The colour of the glow. The core is always white-hot." />
+                        </StackPanel>
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <!-- a cloud of smoke drawn from code -->
+              <Button Style="{StaticResource AnimationToolButtonStyle}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Puff out a cloud of smoke drawn from code, starting on this frame: a smoke bomb, a puff of dust, the smoke of a blast. It needs nothing else, or can sit over cells and Effekseer effects.">
+                <StackPanel Spacing="2">
+                  <FontIcon Glyph="&#xE753;"
+                            FontSize="20" />
+                  <TextBlock Text="Smoke"
+                             FontSize="10"
+                             HorizontalAlignment="Center" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="Left">
+                    <ScrollViewer MaxHeight="640"
+                                  VerticalScrollBarVisibility="Auto">
+                      <StackPanel Width="340"
+                                  Spacing="10">
+                        <CheckBox Content="Start Smoke On This Frame"
+                                  IsChecked="{x:Bind ViewModel.StartsSmoke, Mode=TwoWay}" />
+                        <StackPanel Spacing="10"
+                                    Visibility="{x:Bind ViewModel.StartsSmoke, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                          <TextBlock TextWrapping="Wrap"
+                                     Foreground="{StaticResource LightYellowBrush}"
+                                     Text="The puffs pop out of X, Y, roll outward and slow, hang thick for Hold of its frames, then thin and drift apart. Step through the frames to watch it." />
+                          <Grid ColumnSpacing="10"
+                                RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <NumberBox Header="X"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.X, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="Where it comes out, across from the middle of the target, in pixels." />
+                            <NumberBox Grid.Column="1"
+                                       Header="Y"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Y, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="Where it comes out, up (negative) or down from the middle of the target, in pixels. Around half the target's height puts it at the feet." />
+                            <NumberBox Grid.Row="1"
+                                       Header="Puffs"
+                                       Minimum="1"
+                                       Maximum="200"
+                                       SmallChange="1"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Puffs, Mode=TwoWay, FallbackValue=1}"
+                                       ToolTipService.ToolTip="How many puffs make it up. 8 is a little puff, 24 a smoke bomb, 40 a thick blanket." />
+                            <NumberBox Grid.Row="1"
+                                       Grid.Column="1"
+                                       Header="Puff Size"
+                                       Minimum="4"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.PuffSize, Mode=TwoWay, FallbackValue=1}"
+                                       ToolTipService.ToolTip="How wide one puff is when it's grown, in pixels." />
+                            <NumberBox Grid.Row="2"
+                                       Header="Spread"
+                                       Minimum="0"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Radius, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="How far the puffs roll out from its spot, in pixels." />
+                            <NumberBox Grid.Row="2"
+                                       Grid.Column="1"
+                                       Header="Roundness (%)"
+                                       Minimum="10"
+                                       Maximum="100"
+                                       SmallChange="5"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Roundness, Mode=TwoWay, FallbackValue=60}"
+                                       ToolTipService.ToolTip="How round it spreads. 100 is a ball, 60 sits it on the ground in the 3/4 view." />
+                            <NumberBox Grid.Row="3"
+                                       Header="Rise"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Rise, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="How far the puffs rise over its frames, in pixels." />
+                            <NumberBox Grid.Row="3"
+                                       Grid.Column="1"
+                                       Header="Drift"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Drift, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="How far it drifts sideways over its frames, in pixels, like wind. Negative is left." />
+                            <NumberBox Grid.Row="4"
+                                       Header="Density (%)"
+                                       Minimum="0"
+                                       Maximum="100"
+                                       SmallChange="5"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Density, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="How thick it is. 100 hides what's behind it, 40 is a light haze." />
+                            <NumberBox Grid.Row="4"
+                                       Grid.Column="1"
+                                       Header="Hold (%)"
+                                       Minimum="5"
+                                       Maximum="95"
+                                       SmallChange="5"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Hold, Mode=TwoWay, FallbackValue=45}"
+                                       ToolTipService.ToolTip="How much of its frames it stays thick before it thins and drifts apart." />
+                            <NumberBox Grid.Row="5"
+                                       Header="Churn (%)"
+                                       Minimum="0"
+                                       Maximum="100"
+                                       SmallChange="5"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Churn, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="How much the puffs turn and roll as they go. 0 is still." />
+                            <NumberBox Grid.Row="5"
+                                       Grid.Column="1"
+                                       Header="Frames"
+                                       Minimum="1"
+                                       SmallChange="1"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameSmoke.Frames, Mode=TwoWay, FallbackValue=1}"
+                                       ToolTipService.ToolTip="How many frames it lasts, from popping out to clearing (60 is a second)." />
+                          </Grid>
+                          <ColorPicker Color="{x:Bind ViewModel.SmokeColor, Mode=TwoWay}"
+                                       IsAlphaEnabled="False"
+                                       IsMoreButtonVisible="True"
+                                       IsColorSliderVisible="True"
+                                       IsColorChannelTextInputVisible="True"
+                                       IsHexInputVisible="True"
+                                       ToolTipService.ToolTip="The colour of the smoke. It's shaded lighter on top." />
                         </StackPanel>
                       </StackPanel>
                     </ScrollViewer>

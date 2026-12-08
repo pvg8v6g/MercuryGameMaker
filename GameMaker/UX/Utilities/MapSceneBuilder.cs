@@ -52,7 +52,7 @@ public static class MapSceneBuilder
 
     #region Private Methods
 
-    // the first frame repeated until it covers the whole map
+    // the first frame repeated until it covers the whole map, each tile cut by its part of the map's mask
     private static void AddEnvironment(MapScene scene, MapEnvironmentModel environment, double mapWidth, double mapHeight)
     {
         var (width, height) = environment.FrameSize;
@@ -60,7 +60,12 @@ public static class MapSceneBuilder
 
         for (var y = 0.0; y < mapHeight; y += height)
         {
-            for (var x = 0.0; x < mapWidth; x += width) scene.AddImage(environment.Environment, environment.FramePaths[0], x, y);
+            for (var x = 0.0; x < mapWidth; x += width)
+            {
+                if (scene.AddImage(environment.Environment, environment.FramePaths[0], x, y) is not { } tile || environment.MaskPath is null) continue;
+                tile.MaskPath = environment.MaskPath;
+                tile.MaskViewport = new Rect(x, y, width, height);
+            }
         }
     }
 

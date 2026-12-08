@@ -54,7 +54,7 @@ public sealed class MapScene
             BlendMode = blendMode
         };
 
-        var scene = new SceneSprite(new Point(worldX, worldY), z, sortBottom ?? worldY + (viewport?.Height ?? 0));
+        var scene = new SceneSprite(new Point(worldX, worldY), z, sortBottom ?? worldY + (viewport?.Height ?? 0), opacity);
         _sprites[sprite] = scene;
 
         // insert after everything that sorts before or level with it, so equal sprites keep the order they were added in
@@ -71,6 +71,10 @@ public sealed class MapScene
         _sprites[sprite] = scene with { World = new Point(worldX, worldY) };
         Apply(sprite, camera);
     }
+
+    // every sprite in draw order with where it is on the map and the opacity it was added at (the editor fades the
+    // characters and props of other tools on screen, an exported image shows them as the game does)
+    public IEnumerable<(PictureBox Picture, Point World, float Opacity)> Placed() => Sprites.Select(x => (x, _sprites[x].World, _sprites[x].Opacity));
 
     public void ApplyCamera(EditorCamera camera)
     {
@@ -98,7 +102,7 @@ public sealed class MapScene
 
     #region Types
 
-    private sealed record SceneSprite(Point World, double Z, double Bottom);
+    private sealed record SceneSprite(Point World, double Z, double Bottom, float Opacity);
 
     #endregion
 }

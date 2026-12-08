@@ -75,9 +75,12 @@ public static class DialogueLayout
                     Add(new DialoguePiece("\n", run.Style));
                     break;
                 case DialogueRunKind.Value when run.Tag is { } tag:
-                    var text = DialogueValues.Print(tag, values, out var icon);
-                    if (icon is not null) Add(new DialoguePiece(string.Empty, run.Style, icon));
-                    Add(new DialoguePiece(text, run.Style));
+                    foreach (var (text, icon) in DialogueValues.PrintParts(tag, values))
+                    {
+                        if (icon is not null) Add(new DialoguePiece(string.Empty, run.Style, icon));
+                        Add(new DialoguePiece(text, run.Style));
+                    }
+
                     break;
                 case DialogueRunKind.Pause or DialogueRunKind.Wait:
                     marks.Add(new DialogueMark(length, run.Kind, run.Seconds));

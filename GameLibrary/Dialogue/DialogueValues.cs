@@ -47,6 +47,21 @@ public static class DialogueValues
             : value.Text;
     }
 
+    /// <summary>
+    /// What the player sees for a tag as pieces, each with the icon shown before it: one piece, or a list's parts
+    /// ({received}). A broken reference prints nothing.
+    /// </summary>
+    public static IReadOnlyList<(string Text, GameIcon? Icon)> PrintParts(DialogueTag tag, IDialogueValues values)
+    {
+        if (tag.Kind == DialogueTag.Received && tag.Property is null && Resolve(tag, values) is { Parts: { } parts })
+        {
+            return [.. parts.Select(x => (x.Text, x.Icon is { IsNone: false } ? x.Icon : null))];
+        }
+
+        var text = Print(tag, values, out var icon);
+        return [(text, icon)];
+    }
+
     /// <summary>Whether an option's condition passes.</summary>
     public static bool Test(DialogueCondition condition, IDialogueValues values)
     {
@@ -126,6 +141,7 @@ public static class DialogueValues
         {
             // the thing exists, only the property after the dot doesn't
             _ when tag.Property is not null && Resolve(tag with { Property = null }, values) is not null => $"{tag.Raw}: there's no .{tag.Property}.",
+            DialogueTag.Received => $"{tag.Raw} has nothing to show: there are no items yet.",
             DialogueTag.Influence or DialogueTag.Tier => $"{tag.Raw}: the influence module is off, or {tag.Name} has no influence.",
             DialogueTag.Party or DialogueTag.Leader => $"{tag.Raw}: there's no one at that place in the party.",
             DialogueTag.Money or DialogueTag.Currency or DialogueTag.Map => $"{tag.Raw} has nothing to show.",

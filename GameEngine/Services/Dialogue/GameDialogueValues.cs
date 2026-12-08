@@ -35,6 +35,8 @@ public class GameDialogueValues(
     protected override DialogueValue? Influence(string? name) =>
         Database(name) is { } actor && influenceService.Get(actor.Guid) is { } value ? new DialogueValue(value.ToString()) : null;
 
+    protected override IReadOnlyList<(Guid Item, int Amount)> Received => gameStateService.ReceivedItems;
+
     protected override DialogueValue? Tier(string? name) =>
         Database(name) is { } actor && influenceService.TierName(actor.Guid) is { } tier ? new DialogueValue(tier) : null;
 }

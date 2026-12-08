@@ -60,6 +60,13 @@ public interface IGameStateService
     // how many of each item (consumable or equipment) the party carries, an item it has none of isn't listed
     Dictionary<Guid, int> Items { get; }
 
+    // the items the page running Change Item has given so far and how many of each, for {received} in dialogue. A new
+    // page giving something starts the list again. Not saved: it's read by the same page
+    List<(Guid Item, int Amount)> ReceivedItems { get; }
+
+    // the page the received items belong to
+    object? ReceivedBy { get; set; }
+
     int Money { get; set; }
 
     // the party walking around, in order: the first is the leader the player controls
@@ -87,6 +94,12 @@ public interface IGameStateService
 
     // the world's weather, set by Set Weather and kept from map to map (a map with its own weather shows that instead)
     WeatherSettings? Weather { get; set; }
+
+    // the time of day in hours (0 to 24), null until a new game's clock starts at the System page's start hour
+    double? Clock { get; set; }
+
+    // a Set Time stopped the clock, it stays at this time until another starts it again
+    bool ClockStopped { get; set; }
 
     // entities a page sent away from their own map, by the map they left
     HashSet<(Guid Map, Guid Entity)> DepartedEntities { get; }

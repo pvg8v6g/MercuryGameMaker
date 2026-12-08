@@ -5,7 +5,8 @@ namespace GameEngine.Scenes;
 /// <summary>
 /// Makes the map's flickering light layers (the Light layer: hearths, torches, candles) waver like firelight. The
 /// brightness drifts slowly, wobbles a little faster on top of that, and now and then dips, the way a flame does.
-/// Steady light (the Still layer) isn't touched. Runs once per update on the game loop.
+/// Steady light (the Still layer) isn't touched. Runs once per update on the game loop. Day and night can dim a layer
+/// further (one that shows only at night), the level it hands in multiplies the flicker.
 /// </summary>
 public class LightFlicker
 {
@@ -35,7 +36,7 @@ public class LightFlicker
         _layers = [.. pictures.Select(x => (x, x.Opacity))];
     }
 
-    public void Update()
+    public void Update(Func<PictureBox, float> dayNight)
     {
         if (_layers.Length == 0) return;
 
@@ -52,7 +53,7 @@ public class LightFlicker
 
         var level = Math.Clamp((0.55 * _drift) + (0.45 * wobble) - (0.5 * _dip), 0.0, 1.0);
         var factor = (float) (1.0 - (Depth * (1.0 - level)));
-        foreach (var (picture, opacity) in _layers) picture.Opacity = opacity * factor;
+        foreach (var (picture, opacity) in _layers) picture.Opacity = opacity * factor * dayNight(picture);
     }
 
     #endregion

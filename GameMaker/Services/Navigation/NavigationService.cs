@@ -8,6 +8,7 @@ using GameMaker.UX.ViewModels.Popups.DialogueEditor;
 using GameMaker.UX.ViewModels.Popups.SwitchEditor;
 using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
 using GameMaker.UX.ViewModels.Popups.ConversationPreview;
+using GameMaker.UX.ViewModels.Popups.ScriptImport;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -29,6 +30,7 @@ using GameMaker.UX.Views.Popups.DialogueEditor;
 using GameMaker.UX.Views.Popups.SwitchEditor;
 using GameMaker.UX.Views.Popups.RandomLineEditor;
 using GameMaker.UX.Views.Popups.ConversationPreview;
+using GameMaker.UX.Views.Popups.ScriptImport;
 using GameMaker.UX.Views.Popups.AnimationEffects;
 using GameMaker.UX.Views.Popups.ConditionEditor;
 using GameMaker.UX.Views.Popups.EnemyArteEditor;
@@ -184,6 +186,12 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
         return await PopupHost.Current.ShowAsync(new ConversationPreviewPopup(viewModel));
     }
 
+    public async Task<ContentDialogResult> ShowScriptImportPopup(ScriptImportViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return ContentDialogResult.None;
+        return await PopupHost.Current.ShowAsync(new ScriptImportPopup(viewModel));
+    }
+
     public async Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel)
     {
         if (PopupHost.Current is null) return ContentDialogResult.None;
@@ -250,6 +258,16 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
 
         var files = await picker.PickMultipleFilesAsync();
         return files is null ? [] : [.. files.Select(x => x.Path)];
+    }
+
+    public async Task<string?> PickSaveFile(string suggestedName, string description, string extension)
+    {
+        var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = suggestedName };
+        picker.FileTypeChoices.Add(description, [extension]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.Window));
+
+        var file = await picker.PickSaveFileAsync();
+        return file?.Path;
     }
 
     public async Task<ContentDialogResult> ShowFillPropsPopup(FillPropsViewModel viewModel)

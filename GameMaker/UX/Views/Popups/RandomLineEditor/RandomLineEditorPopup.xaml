@@ -66,6 +66,7 @@
               <MenuFlyoutItem Text="Influence" Command="{x:Bind ViewModel.SetConditionCommand}" CommandParameter="Influence" />
               <MenuFlyoutItem Text="Influence Tier" Command="{x:Bind ViewModel.SetConditionCommand}" CommandParameter="Tier" />
               <MenuFlyoutItem Text="Location Tag" Command="{x:Bind ViewModel.SetConditionCommand}" CommandParameter="Location" />
+              <MenuFlyoutItem Text="Time of Day" Command="{x:Bind ViewModel.SetConditionCommand}" CommandParameter="Time" />
             </MenuFlyout>
           </DropDownButton.Flyout>
         </DropDownButton>

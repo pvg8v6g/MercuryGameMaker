@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using GameLibrary.Attributes;
+using GameLibrary.Enumerations;
 using MercuryLibrary.Enumerations;
 using MercuryLibrary.WinUI3Components;
 
@@ -31,6 +32,13 @@ public abstract partial class MapImageSettings : PropertyChangedUpdater
         set => SetField(ref field, value);
     }
 
+    // with day and night on, a layer can show only at night (lamps, lit windows) or only by day (sunbeams)
+    public LayerShows Shows
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     // what Reset goes back to
     [JsonIgnore]
     public abstract MapLayerAttribute DefaultSettings { get; }
@@ -45,6 +53,7 @@ public abstract partial class MapImageSettings : PropertyChangedUpdater
         Z = defaults.Z;
         Opacity = defaults.Opacity;
         MapBlendMode = defaults.MapBlendMode;
+        Shows = LayerShows.Always;
     }
 
     #endregion

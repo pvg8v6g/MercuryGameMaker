@@ -192,7 +192,7 @@ public partial class BattleHud(
 
         // read on the game loop, shown on the ui thread
         var scale = gameDataService.ScaleFactor;
-        var values = battle.Fighters.Select(x => (x.Stats.Life, x.Stats.MaxLife, x.Stats.Mana, x.Stats.MaxMana, Bar: BarSpot(x.Body, scale), States: StateValues(x))).ToArray();
+        var values = battle.Fighters.Select(x => (x.Stats.Life, x.Stats.MaxLife, x.Stats.Mana, x.Stats.MaxMana, Bar: BarSpot(x.Body, scale), States: StateValues(x), x.IsDown)).ToArray();
         var offsetX = -Math.Round(camera.X);
         var offsetY = -Math.Round(camera.Y);
         var leader = battle.Fighters.FirstOrDefault(x => x.IsLeader);
@@ -326,7 +326,7 @@ public partial class BattleHud(
         IsOpen = false;
     }
 
-    private void Show(ActiveBattle battle, (int life, int maxLife, int mana, int maxMana, Point bar, HudStateValue[] states)[] values, double offsetX, double offsetY)
+    private void Show(ActiveBattle battle, (int life, int maxLife, int mana, int maxMana, Point bar, HudStateValue[] states, bool down)[] values, double offsetX, double offsetY)
     {
         if (_shown != battle || _rows.Length != values.Length) return;
 
@@ -334,8 +334,9 @@ public partial class BattleHud(
         OffsetY = offsetY;
         for (var i = 0; i < values.Length; i++)
         {
-            var (life, maxLife, mana, maxMana, bar, states) = values[i];
+            var (life, maxLife, mana, maxMana, bar, states, down) = values[i];
             _rows[i].row.Set(life, maxLife, mana, maxMana);
+            _rows[i].row.SetDown(down);
             _rows[i].row.MoveBar(bar.X, bar.Y);
             _rows[i].row.SetStates(states, CreateState);
         }

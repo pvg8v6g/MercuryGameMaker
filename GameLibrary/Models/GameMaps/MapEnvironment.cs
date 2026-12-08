@@ -9,6 +9,9 @@ namespace GameLibrary.Models.GameMaps;
 /// An animated image shared by every map (water, lava, fog), tiled over the whole map.
 /// The frames live in Graphics\Maps\Environment as {Name}_0.png, {Name}_1.png ... or a single {Name}.png.
 /// A map draws an environment when it has one in its environments list.
+/// A map can limit where an environment shows with a mask, Graphics\Maps\Environment\Masks\map{Id}_{Name}.png, the
+/// same size as the map's ground: white shows the environment, black or transparent hides it, grey half shows it
+/// (foam along one map's shore, ripples only in its shallows). Without a mask it covers the whole map.
 /// </summary>
 public partial class MapEnvironment(string name) : MapImageSettings
 {
@@ -63,6 +66,13 @@ public partial class MapEnvironment(string name) : MapImageSettings
                 .Distinct()
                 .Order()
         ];
+    }
+
+    // the map's mask for this environment, null when the map has none
+    public string? MaskPath(string graphicsDirectory, int mapId)
+    {
+        var path = Path.Combine(Folder(graphicsDirectory), "Masks", $"map{mapId}_{name}.png");
+        return File.Exists(path) ? path : null;
     }
 
     private static string Folder(string graphicsDirectory) => Path.Combine(graphicsDirectory, "Maps", "Environment");

@@ -119,6 +119,18 @@
                    Opacity="0.7" />
       </StackPanel>
 
+      <!-- Time of Day -->
+      <StackPanel x:Name="TimePanel" x:Load="{x:Bind ViewModel.IsTime}" Spacing="10">
+        <ComboBox Header="Time of day" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:DayPhase}"
+                  SelectedItem="{x:Bind ViewModel.AsTime.Phase, Mode=TwoWay}" />
+        <CheckBox Content="Is (untick for &quot;is not&quot;)"
+                  IsChecked="{x:Bind ViewModel.AsTime.Is, Mode=TwoWay, FallbackValue=True}" />
+        <TextBlock Text="The times of day and the hours they start are set in the System page, Day and Night. With day and night off it is always Day."
+                   TextWrapping="Wrap"
+                   Opacity="0.7" />
+      </StackPanel>
+
       <!-- Item -->
       <StackPanel x:Name="ItemPanel" x:Load="{x:Bind ViewModel.IsItem}" Spacing="10">
         <engineComboBox:EngineComboBox IsClearable="True" Header="Owns Item"

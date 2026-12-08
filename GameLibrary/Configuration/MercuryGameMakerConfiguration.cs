@@ -14,6 +14,9 @@ public class MercuryGameMakerConfiguration
     // an arte's hitboxes flash briefly where it lands in battle
     public bool ShowArteHitboxes { get; set; }
 
+    // the time of day in the corner: the hour, the time of day and whether a Set Time stopped the clock
+    public bool ShowClock { get; set; }
+
     // a test opens in a window unless this is on
     public bool TestFullScreen { get; set; }
 

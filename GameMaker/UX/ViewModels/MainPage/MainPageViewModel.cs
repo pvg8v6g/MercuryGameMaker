@@ -211,7 +211,7 @@ public partial class MainPageViewModel(
 
     public ObservableCollection<MapEntityModel> Entities { get; } = [];
 
-    // the right-click "New Common Entity" menu: the built-in door and chest, then every one saved with "Save as Common Entity"
+    // the right-click "New Common Entity" menu: every one on the Common Entities page (Settings), by name
     public ObservableCollection<GameLibrary.Models.Entity> CommonEntityChoices { get; } = [];
 
     public ObservableCollection<MapAreaModel> Areas { get; } = [];
@@ -301,6 +301,12 @@ public partial class MainPageViewModel(
     {
         get => locationService.Configuration?.ShowArteHitboxes ?? false;
         set => SetTestSetting(value, TestShowArteHitboxes, configuration => configuration.ShowArteHitboxes = value);
+    }
+
+    public bool TestShowClock
+    {
+        get => locationService.Configuration?.ShowClock ?? false;
+        set => SetTestSetting(value, TestShowClock, configuration => configuration.ShowClock = value);
     }
 
     public double HoverX
@@ -445,6 +451,8 @@ public partial class MainPageViewModel(
     public AsyncRelayCommand NewFolderCommand => field ??= new AsyncRelayCommand(() => NewMap(true));
 
     public AsyncRelayCommand EditMapCommand => field ??= new AsyncRelayCommand(EditMap, () => SelectedMap is not null);
+
+    public AsyncRelayCommand ExportImageCommand => field ??= new AsyncRelayCommand(ExportImage, () => IsMapSelected);
 
     public AsyncRelayCommand LayersCommand => field ??= new AsyncRelayCommand(() => navigationService.ShowMapLayersPopup(this), () => IsMapSelected);
 
@@ -644,6 +652,7 @@ public partial class MainPageViewModel(
         RefreshCommonEntityChoices();
         PasteSelectionCommand.RaiseCanExecuteChanged();
         LayersCommand.RaiseCanExecuteChanged();
+        ExportImageCommand.RaiseCanExecuteChanged();
         SetGameStartCommand.RaiseCanExecuteChanged();
         SetTestSpawnCommand.RaiseCanExecuteChanged();
         TestMapCommand.RaiseCanExecuteChanged();
@@ -706,6 +715,24 @@ public partial class MainPageViewModel(
         OnPropertyChanged(nameof(TestShowAreas));
         OnPropertyChanged(nameof(TestShowCollisions));
         OnPropertyChanged(nameof(TestShowArteHitboxes));
+        OnPropertyChanged(nameof(TestShowClock));
+    }
+
+    // the map as the editor shows it (the View menu's layers included or not), at full size, saved as a PNG to paint
+    // light and glow over
+    private async Task ExportImage()
+    {
+        if (SelectedMap is not { } map) return;
+        if (await navigationService.PickSaveFile($"map{map.Id}", "PNG image", ".png") is not { } path) return;
+
+        try
+        {
+            await MapImageExporter.Export(Scene.Placed(), MapPixelWidth, MapPixelHeight, path);
+        }
+        catch (Exception exception)
+        {
+            await navigationService.ShowMessage("Export failed", exception.Message);
+        }
     }
 
     private bool IsLayerShown(MapLayer layer) => layer.Type switch
@@ -913,11 +940,10 @@ public partial class MainPageViewModel(
         FlipSelectionCommand.RaiseCanExecuteChanged();
     }
 
-    // the built-in door and chest first, then the saved ones by name
+    // rebuilt each visit, so ones made or renamed on the Common Entities page show up
     private void RefreshCommonEntityChoices()
     {
         CommonEntityChoices.Clear();
-        foreach (var entity in CommonEntityTemplates.BuiltIn()) CommonEntityChoices.Add(entity);
         foreach (var entity in gameDataService.CommonEntities.OrderBy(x => x.Name)) CommonEntityChoices.Add(entity);
     }
 

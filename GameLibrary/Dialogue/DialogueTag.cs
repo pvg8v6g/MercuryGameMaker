@@ -29,6 +29,7 @@ public sealed record DialogueTag(
     public const string Map = "map";
     public const string Influence = "influence";
     public const string Tier = "tier";
+    public const string Received = "received";
 
     // kinds that need a name after the colon
     public static IReadOnlySet<string> NamedKinds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -39,13 +40,13 @@ public sealed record DialogueTag(
     // kinds written on their own
     public static IReadOnlySet<string> PlainKinds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        Leader, Money, Currency, Map
+        Leader, Money, Currency, Map, Received
     };
 
     // kinds that can be followed by .property ({actor:Rusk.level}, {item:Potion.count})
     public static IReadOnlySet<string> PropertyKinds { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        Actor, Party, Leader, Item
+        Actor, Party, Leader, Item, Received
     };
 
     // the actor properties every game has; any attribute name (.power) is allowed as well

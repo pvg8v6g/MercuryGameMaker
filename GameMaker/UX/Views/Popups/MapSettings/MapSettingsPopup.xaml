@@ -8,6 +8,8 @@
              xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
              xmlns:popup="using:GameMaker.UX.Components.Popup"
              xmlns:weatherEditor="using:GameMaker.UX.Components.WeatherEditor"
+             xmlns:enums="using:GameLibrary.Enumerations"
+             xmlns:extensions="using:GameLibrary.MarkupExtensions"
              mc:Ignorable="d">
   <popup:PopupShell Title="{x:Bind ViewModel.Title}"
                     PrimaryButtonText="{x:Bind ViewModel.PrimaryText}"
@@ -150,6 +152,11 @@
                       ToolTipService.ToolTip="Indoors: the world's rain and snow don't show here, their sound carries on muffled. Ash and the map's own weather still show.">
               Interior
             </CheckBox>
+            <ComboBox Header="Day and night tint"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{extensions:EnumValues EnumType=enums:MapDayTint}"
+                      SelectedItem="{x:Bind ViewModel.Editor.SelectedMap.DayTint, Mode=TwoWay}"
+                      ToolTipService.ToolTip="With day and night on (System page): Auto tints the map unless it is an interior. Layers set to show at night or by day follow the clock either way." />
             <TextBox Header="Location tags"
                      PlaceholderText="camp, town"
                      Text="{x:Bind ViewModel.Editor.SelectedMap.TagsText, Mode=TwoWay, FallbackValue=''}"

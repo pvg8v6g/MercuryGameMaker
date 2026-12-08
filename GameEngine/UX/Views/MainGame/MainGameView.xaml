@@ -85,6 +85,21 @@
       </Canvas>
     </Grid>
 
+    <!-- the time of day while testing with Show Clock on -->
+    <Border HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Margin="12"
+            Padding="10,4"
+            CornerRadius="4"
+            Background="#B0000000"
+            IsHitTestVisible="False"
+            Visibility="{x:Bind ViewModel.DebugOverlay.ShowsClock, Mode=OneWay}">
+      <TextBlock Foreground="White"
+                 FontFamily="Consolas"
+                 FontSize="16"
+                 Text="{x:Bind ViewModel.DebugOverlay.ClockText, Mode=OneWay}" />
+    </Border>
+
     <!-- the screen layers: the battle HUD, then (later) the menus over it -->
     <battleHud:BattleHudView Hud="{x:Bind ViewModel.BattleHud}" />
     <dialogue:DialogueBubblesView Bubbles="{x:Bind ViewModel.DialogueBubbles.Model}" />

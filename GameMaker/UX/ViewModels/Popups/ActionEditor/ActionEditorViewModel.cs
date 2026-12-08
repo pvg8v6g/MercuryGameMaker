@@ -15,6 +15,7 @@ using GameLibrary.Services.Graphics;
 using GameMaker.UX.Models.Choices;
 using GameMaker.UX.Models.MapSpot;
 using GameMaker.UX.Models.Weathers;
+using GameMaker.UX.Utilities;
 using MercuryLibrary.WinUI3Components;
 using Attribute = GameLibrary.Models.Attributes.Attribute;
 
@@ -28,7 +29,8 @@ public class ActionEditorViewModel(
     string[]? sfxFiles = null,
     IGraphicsService? graphicsService = null,
     string? graphicsDirectory = null,
-    GameMap? homeMap = null) : PropertyChangedUpdater
+    GameMap? homeMap = null,
+    string? mediaDirectory = null) : PropertyChangedUpdater
 {
     #region Properties
 
@@ -242,6 +244,10 @@ public class ActionEditorViewModel(
     public bool IsShop => Action is ShopAction;
 
     public bool IsWeather => Action is WeatherAction;
+
+    public TimeOfDayAction? AsTimeOfDay => Action as TimeOfDayAction;
+
+    public bool IsTimeOfDay => Action is TimeOfDayAction;
 
     #endregion
 
@@ -472,6 +478,41 @@ public class ActionEditorViewModel(
 
     // play media: the media folder decides how it plays
     public string[] MediaFolders { get; } = ["BGM", "BGS", "ME", "SFX"];
+
+    public string? MediaFolder
+    {
+        get => AsPlayMedia?.Path;
+        set
+        {
+            if (AsPlayMedia is not { } media || value == media.Path) return;
+            media.Path = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MediaFiles));
+
+            // a name from the old folder isn't in the new one
+            if (media.MediaName is { } name && !MediaFiles.Contains(name)) media.MediaName = null;
+            OnPropertyChanged(nameof(MediaFile));
+        }
+    }
+
+    // the files in the picked folder, "(None)" first
+    public string[] MediaFiles =>
+        mediaDirectory is null || AsPlayMedia?.Path is not { Length: > 0 } folder
+            ? [AudioFiles.None]
+            : [AudioFiles.None, .. AudioFiles.InFolder(Path.Combine(mediaDirectory, folder))];
+
+    public string? MediaFile
+    {
+        get => AsPlayMedia is { } media ? media.MediaName ?? AudioFiles.None : null;
+        set
+        {
+            if (value is null || AsPlayMedia is not { } media) return;
+            var name = value == AudioFiles.None ? null : value;
+            if (name == media.MediaName) return;
+            media.MediaName = name;
+            OnPropertyChanged();
+        }
+    }
 
     // the balloons from the Balloon Icons settings, None first
     public NamedChoice[] BalloonChoices { get; } = NamedChoice.List("None", gameDataService.BalloonIcons.AsEnumerable().OrderBy(x => x.Id));

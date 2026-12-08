@@ -47,6 +47,7 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
         ("party", "a party member by place"),
         ("leader", "the party leader"),
         ("item", "an item's name and icon, or count"),
+        ("received", "the items just given, with their icons"),
         ("money", "the party's money"),
         ("currency", "the money's name"),
         ("arte", "an arte's name and icon"),

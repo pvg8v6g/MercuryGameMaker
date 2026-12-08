@@ -7,6 +7,7 @@ using GameLibrary.Services.Location;
 using GameLibrary.Tasks;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.Services.Dialogue;
+using GameMaker.Services.Maps;
 
 namespace GameMaker.Tasks;
 
@@ -72,6 +73,7 @@ public class LoadDataTask(
         DecryptData(Path.Combine("Props"), gameDataService.Props);
         DecryptData(Path.Combine("FillSets"), gameDataService.FillSets);
         DecryptData(Path.Combine("CommonEntities"), gameDataService.CommonEntities);
+        SeedCommonEntities();
         DecryptData(Path.Combine("Conversations"), gameDataService.Conversations);
 
         var gameStart = Path.Combine(locationService.GameDirectory!, "Settings", "GameStart.data");
@@ -89,6 +91,20 @@ public class LoadDataTask(
         gameDataService.Skits = File.Exists(skits) && jsonService.DecryptFile<GameLibrary.Models.Skits.SkitSettings>(skits) is { } skitSettings
             ? skitSettings
             : new GameLibrary.Models.Skits.SkitSettings();
+    }
+
+    // a game with no common entities starts with the built-in door, stairs and chest as saved ones, so they can be
+    // changed on the Common Entities page like any other
+    private void SeedCommonEntities()
+    {
+        if (gameDataService.CommonEntities.Count > 0) return;
+
+        var id = 1;
+        foreach (var entity in CommonEntityTemplates.BuiltIn())
+        {
+            entity.Id = id++;
+            gameDataService.CommonEntities.Add(entity);
+        }
     }
 
     private void DecryptData<T>(string path, ObservableCollection<T> collection) where T : BaseModel

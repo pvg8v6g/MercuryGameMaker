@@ -75,6 +75,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <AutoSuggestBox Grid.Row="0"
                       PlaceholderText="Search keys and titles"
@@ -125,6 +126,36 @@
           </DataTemplate>
         </engineListView:EngineListView.ItemTemplate>
       </engineListView:EngineListView>
+
+      <!-- talk scripts (PartyTalk.md section 5) in and out -->
+      <Grid Grid.Row="4"
+            ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Button HorizontalAlignment="Stretch"
+                Command="{x:Bind ViewModel.ImportScriptCommand}"
+                ToolTipService.ToolTip="Read a talk script (.md) into the game. You see every talk, its warnings and what it changes before anything comes in.">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8">
+            <FontIcon Glyph="&#xE8B5;"
+                      FontSize="14" />
+            <TextBlock Text="Import Script..." />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                Command="{x:Bind ViewModel.ExportScriptCommand}"
+                ToolTipService.ToolTip="Write the talks the list is showing out as a talk script, to rewrite and import again">
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8">
+            <FontIcon Glyph="&#xEDE1;"
+                      FontSize="14" />
+            <TextBlock Text="Export Script..." />
+          </StackPanel>
+        </Button>
+      </Grid>
     </Grid>
 
     <!-- nothing picked -->

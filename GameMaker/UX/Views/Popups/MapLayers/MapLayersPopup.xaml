@@ -48,7 +48,7 @@
                             Padding="6,2"
                             Content="Reset"
                             Command="{x:Bind ResetCommand}"
-                            ToolTipService.ToolTip="Go back to the default z, opacity and blend." />
+                            ToolTipService.ToolTip="Go back to the default z, opacity, blend and shows." />
                   </Grid>
                   <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -74,6 +74,11 @@
                               ItemsSource="{x:Bind BlendOptions}"
                               SelectedItem="{x:Bind Blend, Mode=TwoWay}" />
                   </Grid>
+                  <ComboBox Header="Shows"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind ShowsOptions}"
+                            SelectedItem="{x:Bind Shows, Mode=TwoWay}"
+                            ToolTipService.ToolTip="With day and night on (System page): AtNight fades in as the light goes (lamps, lit windows), ByDay fades out (sunbeams). Always ignores the time." />
                 </StackPanel>
               </Border>
             </DataTemplate>
@@ -83,7 +88,7 @@
         <TextBlock Text="Environment" FontWeight="Bold" />
         <TextBlock Foreground="{StaticResource LightGreyBrush}"
                    TextWrapping="Wrap"
-                   Text="Animated images from Graphics\Maps\Environment, shared by every map and tiled over the whole map." />
+                   Text="Animated images from Graphics\Maps\Environment, shared by every map and tiled over the whole map. A map can keep one to part of itself with a mask in Environment\Masks (white shows it)." />
         <ItemsControl ItemsSource="{x:Bind ViewModel.Map.Environments, Mode=OneWay}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -145,6 +150,12 @@
                               ItemsSource="{x:Bind BlendOptions}"
                               SelectedItem="{x:Bind Blend, Mode=TwoWay}" />
                   </Grid>
+                  <ComboBox Header="Shows"
+                            Visibility="{x:Bind IsOn, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind ShowsOptions}"
+                            SelectedItem="{x:Bind Shows, Mode=TwoWay}"
+                            ToolTipService.ToolTip="With day and night on (System page): AtNight fades in as the light goes (lamps, lit windows), ByDay fades out (sunbeams). Always ignores the time." />
                 </StackPanel>
               </Border>
             </DataTemplate>

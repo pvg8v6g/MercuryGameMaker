@@ -200,7 +200,8 @@ public class ActionListEditor : PropertyChangedUpdater
                 new() { Text = "Fade Media", Command = AddCommand, CommandParameter = "FadeMedia" },
                 new() { Text = "Scroll Map", Command = AddCommand, CommandParameter = "ScrollMap" },
                 new() { Text = "Screen Fade", Command = AddCommand, CommandParameter = "ScreenFade" },
-                new() { Text = "Weather", Command = AddCommand, CommandParameter = "Weather" }
+                new() { Text = "Weather", Command = AddCommand, CommandParameter = "Weather" },
+                new() { Text = "Set Time", Command = AddCommand, CommandParameter = "TimeOfDay" }
             ]
         },
         new()
@@ -268,7 +269,7 @@ public class ActionListEditor : PropertyChangedUpdater
             or ActorArteAction or ActorEquipmentAction or ActorStateAction => ActionColor.Actor,
         EntityTransferAction or EntityStateAction or EntityMovementAction or EntityEraseAction
             or EntityAnimationAction or EntityBalloonIconAction or EntityOpacityAction => ActionColor.Entity,
-        PlayMediaAction or FadeMediaAction or ScrollMapAction or ScreenFadeAction or WeatherAction => ActionColor.Media,
+        PlayMediaAction or FadeMediaAction or ScrollMapAction or ScreenFadeAction or WeatherAction or TimeOfDayAction => ActionColor.Media,
         WaitAction or MenuAction or MenuAccessAction or ShopAction or SaveAction or GameOverAction
             or InitiateBattleAction => ActionColor.System,
         _ => null
@@ -362,6 +363,7 @@ public class ActionListEditor : PropertyChangedUpdater
         "ScrollMap" => new ScrollMapAction(),
         "ScreenFade" => new ScreenFadeAction(),
         "Weather" => new WeatherAction(),
+        "TimeOfDay" => new TimeOfDayAction(),
         "Menu" => new MenuAction(),
         "MenuAccess" => new MenuAccessAction(),
         "Shop" => new ShopAction(),
@@ -402,7 +404,8 @@ public class ActionListEditor : PropertyChangedUpdater
                 return ContentDialogResult.Primary;
             default:
                 return await _navigationService.ShowActionEditorPopup(
-                    new ActionEditorViewModel(action, _gameDataService, _mapEntities, _bgsFiles, _sfxFiles, _graphicsService, _graphicsDirectory, _map));
+                    new ActionEditorViewModel(action, _gameDataService, _mapEntities, _bgsFiles, _sfxFiles, _graphicsService, _graphicsDirectory, _map,
+                        Path.Combine(_locationService.GameDirectory!, "Media")));
         }
     }
 

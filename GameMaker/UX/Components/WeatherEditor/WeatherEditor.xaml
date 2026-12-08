@@ -5,23 +5,42 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
-  <!-- rain, snow or ash: how much falls and how, the sky under it, its color and its sound -->
+  <!-- rain, snow, ash or fog: how much falls and how, the sky under it, its color, its fog and its sound -->
   <StackPanel Spacing="10">
     <ComboBox Header="Weather"
               HorizontalAlignment="Stretch"
               ItemsSource="{x:Bind Model.Types, Mode=OneWay}"
               SelectedItem="{x:Bind Model.Type, Mode=TwoWay}"
-              ToolTipService.ToolTip="Rain and snow don't show on interior maps (their sound carries on, muffled). Ash drifts in anywhere." />
+              ToolTipService.ToolTip="Rain, snow and fog don't show on interior maps (their sound carries on, muffled). Ash drifts in anywhere. Fog is only fog; any other weather can have fog too." />
     <StackPanel Spacing="10"
                 Visibility="{x:Bind Model.HasWeather, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <NumberBox Header="Wind"
+                   SmallChange="10"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind Model.Settings.Wind, Mode=TwoWay, FallbackValue=0}"
+                   ToolTipService.ToolTip="Pixels a second it's blown sideways, negative blows it left. Fog drifts a quarter as fast, and a little even with no wind." />
+        <NumberBox Grid.Column="1"
+                   Header="Overcast"
+                   Minimum="0"
+                   Maximum="1"
+                   SmallChange="0.05"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind Model.Settings.Overcast, Mode=TwoWay, FallbackValue=0}"
+                   ToolTipService.ToolTip="How much the sky darkens under it, 0 to 1. A storm is about 0.4." />
+      </Grid>
       <Grid ColumnSpacing="10"
-            RowSpacing="10">
+            RowSpacing="10"
+            Visibility="{x:Bind Model.HasParticles, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -39,20 +58,14 @@
                    Value="{x:Bind Model.Settings.Speed, Mode=TwoWay, FallbackValue=0}"
                    ToolTipService.ToolTip="How fast it falls, 1 is normal." />
         <NumberBox Grid.Row="1"
-                   Header="Wind"
-                   SmallChange="10"
-                   SpinButtonPlacementMode="Inline"
-                   Value="{x:Bind Model.Settings.Wind, Mode=TwoWay, FallbackValue=0}"
-                   ToolTipService.ToolTip="Pixels a second it's blown sideways, negative blows it left." />
-        <NumberBox Grid.Row="1"
-                   Grid.Column="1"
                    Header="Size"
                    Minimum="0.1"
                    SmallChange="0.1"
                    SpinButtonPlacementMode="Inline"
                    Value="{x:Bind Model.Settings.Size, Mode=TwoWay, FallbackValue=0}"
                    ToolTipService.ToolTip="How big the particles are, 1 is normal." />
-        <NumberBox Grid.Row="2"
+        <NumberBox Grid.Row="1"
+                   Grid.Column="1"
                    Header="Opacity"
                    Minimum="0"
                    Maximum="1"
@@ -60,15 +73,6 @@
                    SpinButtonPlacementMode="Inline"
                    Value="{x:Bind Model.Settings.Opacity, Mode=TwoWay, FallbackValue=0}"
                    ToolTipService.ToolTip="How solid the particles are at most, 0 to 1." />
-        <NumberBox Grid.Row="2"
-                   Grid.Column="1"
-                   Header="Overcast"
-                   Minimum="0"
-                   Maximum="1"
-                   SmallChange="0.05"
-                   SpinButtonPlacementMode="Inline"
-                   Value="{x:Bind Model.Settings.Overcast, Mode=TwoWay, FallbackValue=0}"
-                   ToolTipService.ToolTip="How much the sky darkens under it, 0 to 1. A storm is about 0.4." />
       </Grid>
       <CheckBox Content="Splashes"
                 IsChecked="{x:Bind Model.Settings.Splashes, Mode=TwoWay, FallbackValue=False}"
@@ -137,7 +141,8 @@
                  Value="{x:Bind Model.Settings.Embers, Mode=TwoWay, FallbackValue=0}"
                  ToolTipService.ToolTip="The share of the ash that's glowing embers rising, 0 to 1." />
       <StackPanel Orientation="Horizontal"
-                  Spacing="10">
+                  Spacing="10"
+                  Visibility="{x:Bind Model.HasParticles, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
         <DropDownButton Content="Color"
                         ToolTipService.ToolTip="The particles' color. Default is the weather's own.">
           <DropDownButton.Flyout>
@@ -153,6 +158,60 @@
         <Button Content="Default Color"
                 Command="{x:Bind Model.DefaultColorCommand, Mode=OneWay}" />
       </StackPanel>
+      <!-- fog: with any weather, or the Fog kind on its own -->
+      <Grid ColumnSpacing="10"
+            RowSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <NumberBox Header="Fog"
+                   Minimum="0"
+                   Maximum="1"
+                   SmallChange="0.05"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind Model.Settings.Fog, Mode=TwoWay, FallbackValue=0}"
+                   ToolTipService.ToolTip="How thick the fog is, 0 to 1. 0 is none, 0.3 a light mist, 0.8 hides most of the map. It's drawn under the night's darkness, so lamps light it." />
+        <NumberBox Grid.Column="1"
+                   Header="Fog Size"
+                   Minimum="16"
+                   SmallChange="20"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind Model.Settings.FogSize, Mode=TwoWay, FallbackValue=480}"
+                   ToolTipService.ToolTip="How big the wisps are, in pixels across. Bigger is slow rolling banks, smaller is busy wisps." />
+        <NumberBox Grid.Row="1"
+                   Header="Fog Patchiness"
+                   Minimum="0"
+                   Maximum="1"
+                   SmallChange="0.05"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind Model.Settings.FogPatchiness, Mode=TwoWay, FallbackValue=0.5}"
+                   ToolTipService.ToolTip="How much it breaks into banks with clear air between them. 0 is an even blanket, 1 is patches." />
+        <StackPanel Grid.Row="1"
+                    Grid.Column="1"
+                    VerticalAlignment="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="10">
+          <DropDownButton Content="Fog Color"
+                          ToolTipService.ToolTip="The fog's color. Default is a pale grey-blue mist.">
+            <DropDownButton.Flyout>
+              <Flyout Placement="Bottom">
+                <ColorPicker IsAlphaEnabled="False"
+                             IsMoreButtonVisible="True"
+                             IsColorSliderVisible="True"
+                             IsHexInputVisible="True"
+                             Color="{x:Bind Model.FogPickerColor, Mode=TwoWay}" />
+              </Flyout>
+            </DropDownButton.Flyout>
+          </DropDownButton>
+          <Button Content="Default"
+                  Command="{x:Bind Model.DefaultFogColorCommand, Mode=OneWay}" />
+        </StackPanel>
+      </Grid>
       <ComboBox Header="Sound"
                 HorizontalAlignment="Stretch"
                 ItemsSource="{x:Bind Model.SoundFiles, Mode=OneWay}"

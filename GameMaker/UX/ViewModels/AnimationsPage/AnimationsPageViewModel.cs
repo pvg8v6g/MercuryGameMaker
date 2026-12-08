@@ -60,6 +60,7 @@ public class AnimationsPageViewModel(
     private AnimationShockwave? _watchedShockwave;
     private AnimationHeatHaze? _watchedHeatHaze;
     private AnimationLightning? _watchedLightning;
+    private AnimationSmoke? _watchedSmoke;
 
     // shockwaves, heat and lightning are drawn over the actor and under the cells, like the game
     private const int DistortionZ = -1;
@@ -249,6 +250,36 @@ public class AnimationsPageViewModel(
     }
 
     public AnimationLightning? FrameLightning => SelectedEntity?.Lightnings.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // a cloud of smoke starts on this frame
+    public bool StartsSmoke
+    {
+        get => FrameSmoke is not null;
+        set
+        {
+            if (SelectedEntity is null || value == StartsSmoke) return;
+
+            if (value) SelectedEntity.Smokes.Add(new AnimationSmoke { Frame = SelectedFrame });
+            else SelectedEntity.Smokes.Remove(FrameSmoke!);
+            RefreshFrameDistortions();
+            _ = RebuildSprites();
+        }
+    }
+
+    public AnimationSmoke? FrameSmoke => SelectedEntity?.Smokes.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // the smoke's colour for the colour picker (saved as #RRGGBB)
+    public Windows.UI.Color SmokeColor
+    {
+        get => FrameSmoke?.Color.ToColorOr(Colors.LightGray) ?? Colors.LightGray;
+        set
+        {
+            if (FrameSmoke is not { } smoke || smoke.Color == value.ToHex()) return;
+
+            smoke.Color = value.ToHex();
+            OnPropertyChanged();
+        }
+    }
 
     // the effects under Graphics\Effekseer, for the frame's Effekseer effect
     public string[] EffekseerFiles
@@ -500,7 +531,7 @@ public class AnimationsPageViewModel(
     }
 
     private static System.Collections.Specialized.INotifyCollectionChanged[] Parts(Animation animation) =>
-        [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Effekseers, animation.Sounds];
+        [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Smokes, animation.Effekseers, animation.Sounds];
 
     private void OnDescribedChanged(object? sender, EventArgs e)
     {
@@ -564,6 +595,10 @@ public class AnimationsPageViewModel(
         _watchedLightning = FrameLightning;
         if (_watchedLightning is not null) _watchedLightning.PropertyChanged += OnFrameDistortionChanged;
 
+        if (_watchedSmoke is not null) _watchedSmoke.PropertyChanged -= OnFrameDistortionChanged;
+        _watchedSmoke = FrameSmoke;
+        if (_watchedSmoke is not null) _watchedSmoke.PropertyChanged += OnFrameDistortionChanged;
+
         OnPropertyChanged(nameof(StartsShockwave));
         OnPropertyChanged(nameof(FrameShockwave));
         OnPropertyChanged(nameof(StartsHeatHaze));
@@ -571,6 +606,9 @@ public class AnimationsPageViewModel(
         OnPropertyChanged(nameof(StartsLightning));
         OnPropertyChanged(nameof(FrameLightning));
         OnPropertyChanged(nameof(LightningColor));
+        OnPropertyChanged(nameof(StartsSmoke));
+        OnPropertyChanged(nameof(FrameSmoke));
+        OnPropertyChanged(nameof(SmokeColor));
         OnPropertyChanged(nameof(StartsEffekseer));
         OnPropertyChanged(nameof(FrameEffekseer));
         OnPropertyChanged(nameof(FrameEffekseerFile));
@@ -692,6 +730,14 @@ public class AnimationsPageViewModel(
             };
             lightning.ApplyTo(bolt, frame - lightning.Frame, 1.0, lightning.Frame);
             yield return bolt;
+        }
+
+        // the same cloud every time a frame is shown, so stepping through frames shows it roll out and clear
+        foreach (var smoke in animation.Smokes.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            var cloud = new Smoke { Z = DistortionZ, X = (int) (centerX + smoke.X), Y = (int) (centerY + smoke.Y) };
+            smoke.ApplyTo(cloud, frame - smoke.Frame, 1.0, smoke.Frame);
+            yield return cloud;
         }
     }
 

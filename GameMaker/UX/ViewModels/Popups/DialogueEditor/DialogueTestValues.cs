@@ -228,6 +228,9 @@ public class EditorDialogueValues(IGameDataService gameDataService, DialogueTest
 
     protected override string? MapName => "Map Name";
 
+    // the preview pretends the first item was just given, one of it
+    protected override IReadOnlyList<(Guid Item, int Amount)> Received => AllItems().FirstOrDefault() is { } item ? [(item.Guid, 1)] : [];
+
     protected override Fighter Current(Fighter actor) => actor;
 
     public override string NameOf(Fighter actor) =>

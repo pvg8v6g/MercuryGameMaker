@@ -6,6 +6,7 @@ using GameMaker.UX.ViewModels.Popups.DialogueEditor;
 using GameMaker.UX.ViewModels.Popups.SwitchEditor;
 using GameMaker.UX.ViewModels.Popups.RandomLineEditor;
 using GameMaker.UX.ViewModels.Popups.ConversationPreview;
+using GameMaker.UX.ViewModels.Popups.ScriptImport;
 using GameMaker.UX.ViewModels.Popups.AnimationEffects;
 using GameMaker.UX.ViewModels.Popups.ConditionEditor;
 using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
@@ -57,6 +58,8 @@ public interface INavigationService
 
     Task<ContentDialogResult> ShowConversationPreviewPopup(ConversationPreviewViewModel viewModel);
 
+    Task<ContentDialogResult> ShowScriptImportPopup(ScriptImportViewModel viewModel);
+
     Task<ContentDialogResult> ShowEnemyArteEditorPopup(EnemyArteEditorViewModel viewModel);
 
     Task<ContentDialogResult> ShowMapSettingsPopup(MapSettingsViewModel viewModel);
@@ -78,6 +81,9 @@ public interface INavigationService
 
     // the full paths of the files the user picks, empty when cancelled
     Task<IReadOnlyList<string>> PickFiles(params string[] extensions);
+
+    // where to save a new file, starting with the suggested name; null when the writer cancels
+    Task<string?> PickSaveFile(string suggestedName, string description, string extension);
 
     Task<ContentDialogResult> ShowFillPropsPopup(FillPropsViewModel viewModel);
 

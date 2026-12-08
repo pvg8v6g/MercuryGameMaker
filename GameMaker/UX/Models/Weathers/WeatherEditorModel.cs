@@ -10,8 +10,8 @@ namespace GameMaker.UX.Models.Weathers;
 
 /// <summary>
 /// What the weather editor edits: one weather's settings, its sound picked from the BGS folder and its color.
-/// A new rain picks rain.wav for its sound when the folder has one. The type changing is passed on, so a map can
-/// drop its own weather when it's set back to None.
+/// A new rain picks rain.wav for its sound when the folder has one, and fog with no thickness yet starts at half.
+/// The type changing is passed on, so a map can drop its own weather when it's set back to None.
 /// </summary>
 public class WeatherEditorModel(WeatherSettings settings, string[] soundFiles, string[] thunderFiles, Action<WeatherType>? typeChanged = null) : PropertyChangedUpdater
 {
@@ -40,9 +40,13 @@ public class WeatherEditorModel(WeatherSettings settings, string[] soundFiles, s
                 SelectedSound = soundFiles.First(x => string.Equals(x, RainSound, StringComparison.OrdinalIgnoreCase));
             }
 
+            // the Fog kind is only its fog, so it starts with some
+            if (value == WeatherType.Fog && settings.Fog <= 0) settings.Fog = 0.5;
+
             typeChanged?.Invoke(value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasWeather));
+            OnPropertyChanged(nameof(HasParticles));
             OnPropertyChanged(nameof(IsRain));
             OnPropertyChanged(nameof(IsAsh));
             OnPropertyChanged(nameof(PickerColor));
@@ -50,6 +54,9 @@ public class WeatherEditorModel(WeatherSettings settings, string[] soundFiles, s
     }
 
     public bool HasWeather => settings.Type != WeatherType.None;
+
+    // rain, snow or ash: something falls (the Fog kind has only its fog)
+    public bool HasParticles => settings.HasParticles;
 
     public bool IsRain => settings.Type == WeatherType.Rain;
 
@@ -119,6 +126,25 @@ public class WeatherEditorModel(WeatherSettings settings, string[] soundFiles, s
     {
         settings.Color = null;
         OnPropertyChanged(nameof(PickerColor));
+    });
+
+    // the fog's picked color, or a pale grey-blue mist when none is picked
+    public Color FogPickerColor
+    {
+        get => settings.FogColor.ToColorOr(WeatherSettings.DefaultFogColor);
+        set
+        {
+            if (value == FogPickerColor) return;
+
+            settings.FogColor = value.ToHex();
+            OnPropertyChanged();
+        }
+    }
+
+    public RelayCommand DefaultFogColorCommand => field ??= new RelayCommand(() =>
+    {
+        settings.FogColor = null;
+        OnPropertyChanged(nameof(FogPickerColor));
     });
 
     #endregion

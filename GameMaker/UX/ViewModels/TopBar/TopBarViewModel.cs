@@ -145,6 +145,7 @@ public class TopBarViewModel(
                     new MenuItemModel { Header = "Elements", CommandIndex = "10.2" },
                     new MenuItemModel { Header = "Growths", CommandIndex = "10.3" },
                     new MenuItemModel { Header = "Balloon Icons", CommandIndex = "10.4" },
+                    new MenuItemModel { Header = "Common Entities", CommandIndex = "10.10" },
                     new MenuItemModel { Header = "System", CommandIndex = "10.7" },
                     new MenuItemModel { Header = "Terms", CommandIndex = "10.5" },
                     new MenuItemModel { Header = "Battle", CommandIndex = "10.8" },
@@ -256,6 +257,10 @@ public class TopBarViewModel(
             case "10.9": // dialogue
                 EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
                 navigationService.NavigateTo<Views.DialogueSettingsPage.DialogueSettingsPage>();
+                break;
+            case "10.10": // common entities
+                EngineImages.FirstOrDefault(x => x.CommandIndex == "10")?.IsChecked = true;
+                navigationService.NavigateTo<Views.CommonEntitiesPage.CommonEntitiesPage>();
                 break;
             case "11": // media
                 navigationService.NavigateTo<Views.MediaPlayerPage.MediaPlayerPage>();

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using GameLibrary.Commands;
+using GameLibrary.Dialogue.Scripts;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Conversations;
 using GameLibrary.Models.Fighter;
@@ -14,6 +15,9 @@ using GameMaker.UX.Models.Choices;
 using GameMaker.UX.ViewModels.ActionLists;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Popups.ConversationPreview;
+using GameMaker.UX.ViewModels.Popups.DialogueEditor;
+using GameMaker.UX.ViewModels.Popups.ScriptImport;
+using Microsoft.UI.Xaml.Controls;
 using GameMaker.UX.ViewModels.Rows;
 
 namespace GameMaker.UX.ViewModels.ConversationsPage;
@@ -268,6 +272,12 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
     // plays the picked talk in the game's dialogue box, with test values standing in for the game
     public AsyncRelayCommand PreviewCommand => field ??= new AsyncRelayCommand(ShowPreview);
 
+    // reads a talk script (.md) into the game: new talks come in, ones the game has are replaced only when ticked
+    public AsyncRelayCommand ImportScriptCommand => field ??= new AsyncRelayCommand(ImportScript);
+
+    // writes the talks the list is showing out as a talk script, to rewrite and import again
+    public AsyncRelayCommand ExportScriptCommand => field ??= new AsyncRelayCommand(ExportScript);
+
     #endregion
 
     #region Actions
@@ -351,6 +361,73 @@ public class ConversationsPageViewModel : BaseViewModel<Conversation>
 
         await _navigationService.ShowConversationPreviewPopup(new ConversationPreviewViewModel(talk, _gameDataService, _graphicsService, _locationService));
     }
+
+    private async Task ImportScript()
+    {
+        if (await _navigationService.PickFile(".md") is not { } path) return;
+
+        var context = ScriptContext();
+        var fileName = Path.GetFileName(path);
+        var result = new ScriptImporter(context).Import(await File.ReadAllTextAsync(path), fileName);
+        var popup = new ScriptImportViewModel(result, fileName, _gameDataService.Conversations, context);
+        if (await _navigationService.ShowScriptImportPopup(popup) != ContentDialogResult.Primary) return;
+
+        // a replaced talk keeps its place, Guid and Id, so its file and anything pointing at it stay the same
+        Conversation? first = null;
+        foreach (var row in popup.Chosen.ToList())
+        {
+            var talk = row.Talk;
+            if (row.Existing is { } old && _gameDataService.Conversations.IndexOf(old) is var index and >= 0)
+            {
+                talk.Guid = old.Guid;
+                talk.Id = old.Id;
+                _gameDataService.Conversations[index] = talk;
+            }
+            else
+            {
+                talk.Id = NextId();
+                _gameDataService.Conversations.Add(talk);
+            }
+            first ??= talk;
+        }
+        if (first is null) return;
+
+        // the filters are cleared when they'd hide what came in, and the first talk is picked
+        if (!Matches(first))
+        {
+            SearchText = string.Empty;
+            OwnerFilter = OwnerFilters.FirstOrDefault();
+            KindFilter = AllKinds;
+        }
+        Refilter();
+        SelectedIndex = Visible.IndexOf(first);
+        RefreshUsedBy();
+    }
+
+    private async Task ExportScript()
+    {
+        if (Visible.Count == 0) return;
+
+        var name = OwnerFilter is { Name: not Everyone and not NoOwner } owner ? owner.Name : KindFilter == nameof(ConversationKind.Skit) ? "Skits" : "Talks";
+        if (await _navigationService.PickSaveFile(name, "Talk script", ".md") is not { } path) return;
+
+        var exporter = new ScriptExporter(ScriptContext());
+        await File.WriteAllTextAsync(path, exporter.Export([.. Visible]));
+        if (exporter.Problems.Count == 0) return;
+
+        var shown = exporter.Problems.Take(15).ToList();
+        if (exporter.Problems.Count > shown.Count) shown.Add($"…and {exporter.Problems.Count - shown.Count} more.");
+        await _navigationService.ShowMessage("Some things stay in the editor",
+            "The script is saved, but these can't be written in a script. They're marked with a > note, and importing the script again over these talks would lose them:\n\n" + string.Join("\n", shown));
+    }
+
+    // what scripts are read and written against: the actors, their tiers, the talks, and the Dialogue editor's test
+    // values for checking faces and speakers
+    private ScriptContext ScriptContext() => new(
+        _gameDataService.Actors,
+        _gameDataService.Relationships,
+        _gameDataService.Conversations,
+        new EditorDialogueValues(_gameDataService, DialogueTestValues.Session));
 
     // the Skit tab comes and goes with the kind; a talk that stops being a skit leaves its tab for the first one
     private void RefreshSections()

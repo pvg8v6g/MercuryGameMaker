@@ -127,6 +127,8 @@ public class SaveService(
         }
 
         gameStateService.Weather = file.Weather;
+        gameStateService.Clock = file.Clock;
+        gameStateService.ClockStopped = file.ClockStopped;
         gameStateService.InspectedEnemies.Clear();
         gameStateService.InspectedEnemies.UnionWith(file.InspectedEnemies);
         gameStateService.SeenConversations.Clear();
@@ -205,6 +207,8 @@ public class SaveService(
                 .. gameStateService.VisitingEntities.SelectMany(pair => pair.Value.Select(x => new SavedVisitor(pair.Key, x.Entity, x.X, x.Y, x.Direction)))
             ],
             Weather = gameStateService.Weather,
+            Clock = gameStateService.Clock,
+            ClockStopped = gameStateService.ClockStopped,
             InspectedEnemies = [.. gameStateService.InspectedEnemies],
             SeenConversations = [.. gameStateService.SeenConversations],
             TalkLog = [.. gameStateService.TalkLog],

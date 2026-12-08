@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 using GameLibrary.Models.Locations;
 using GameLibrary.Models.Media;
@@ -63,6 +64,13 @@ public partial class GameMap : BaseModel
 
     // indoors: the world's rain and snow don't show (their sound carries on, muffled), ash still drifts in
     public bool Interior
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // whether the time of day tints the map, Auto tints it unless it is an interior
+    public MapDayTint DayTint
     {
         get;
         set => SetField(ref field, value);

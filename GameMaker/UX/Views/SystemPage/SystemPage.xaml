@@ -6,6 +6,7 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:vm="using:GameMaker.UX.ViewModels.SystemPage"
+      xmlns:models="using:GameMaker.UX.Models.SystemPage"
       xmlns:behaviors="using:GameLibrary.Behaviors"
       xmlns:iconView="using:GameMaker.UX.Components.IconView"
       xmlns:enums="using:GameLibrary.Enumerations"
@@ -71,6 +72,112 @@
                        SmallChange="0.1"
                        SpinButtonPlacementMode="Inline"
                        Value="{x:Bind ViewModel.Settings.DefaultPitch, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- day and night: the clock and the four times of day -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Day and Night"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="A clock that runs while the player walks the maps and stands still in menus, cutscenes and battles. Each time of day tints outdoor maps (Map Settings, Day and night tint) and lights the layers set to show at night. Set Time changes or stops the clock, and the Time condition checks it."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <ToggleSwitch Header="Day and night"
+                        IsOn="{x:Bind ViewModel.TimeOfDay.Enabled, Mode=TwoWay}" />
+          <StackPanel Orientation="Horizontal"
+                      Spacing="24"
+                      Visibility="{x:Bind ViewModel.TimeOfDay.Enabled, Mode=OneWay}">
+            <NumberBox Header="Real minutes per day"
+                       Width="180"
+                       Minimum="1"
+                       Maximum="1440"
+                       SmallChange="1"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.TimeOfDay.MinutesPerDay, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How long one whole day takes while the clock runs." />
+            <NumberBox Header="New game starts at"
+                       Width="180"
+                       Minimum="0"
+                       Maximum="23.99"
+                       SmallChange="1"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.TimeOfDay.StartHour, Mode=TwoWay}"
+                       ToolTipService.ToolTip="The hour, 0 to 24. A fraction is part of an hour (6.5 is half past six)." />
+            <NumberBox Header="Blend (hours)"
+                       Width="180"
+                       Minimum="0"
+                       Maximum="12"
+                       SmallChange="0.5"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.TimeOfDay.BlendHours, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How long one time of day takes to fade into the next, ending when the next one starts." />
+          </StackPanel>
+          <StackPanel Spacing="8"
+                      Visibility="{x:Bind ViewModel.TimeOfDay.Enabled, Mode=OneWay}">
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Phases}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="8" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="models:DayPhaseRow">
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="70" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="180" />
+                      <ColumnDefinition Width="180" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               FontWeight="SemiBold"
+                               Text="{x:Bind Name}" />
+                    <Button Grid.Column="1"
+                            Padding="4"
+                            VerticalAlignment="Bottom"
+                            behaviors:PointerCursorBehavior.CursorType="Hand"
+                            ToolTipService.ToolTip="The tint. The map is multiplied by it: white leaves it as it is, darker and bluer reads as night.">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Width="40"
+                                Height="24"
+                                CornerRadius="3"
+                                Background="{x:Bind Brush, Mode=OneWay}" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{x:Bind Hex, Mode=OneWay}" />
+                      </StackPanel>
+                      <Button.Flyout>
+                        <Flyout>
+                          <ColorPicker Color="{x:Bind Color, Mode=TwoWay}"
+                                       IsAlphaEnabled="False"
+                                       IsHexInputVisible="True" />
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                    <NumberBox Grid.Column="2"
+                               Header="Starts at"
+                               Minimum="0"
+                               Maximum="23.99"
+                               SmallChange="1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind StartHour, Mode=TwoWay}" />
+                    <NumberBox Grid.Column="3"
+                               Header="Lights (0 to 1)"
+                               Minimum="0"
+                               Maximum="1"
+                               SmallChange="0.1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind Lights, Mode=TwoWay}"
+                               ToolTipService.ToolTip="How far the layers set to show at night are lit. Layers set to show by day get the rest." />
+                  </Grid>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+            <Button Content="Reset times of day"
+                    Command="{x:Bind ViewModel.ResetPhasesCommand}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="Back to the starting hours, tints and lights." />
           </StackPanel>
         </StackPanel>
       </Border>

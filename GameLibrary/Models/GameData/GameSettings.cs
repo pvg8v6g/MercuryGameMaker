@@ -1,5 +1,6 @@
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Media;
+using GameLibrary.Models.TimeOfDay;
 using MercuryLibrary.WinUI3Components;
 
 namespace GameLibrary.Models.GameData;
@@ -236,6 +237,13 @@ public partial class GameSettings : PropertyChangedUpdater
         get;
         set => SetField(ref field, value);
     }
+
+    // day and night: off until a game turns it on (System page)
+    public TimeOfDaySettings TimeOfDay
+    {
+        get;
+        set => SetField(ref field, value);
+    } = new();
 
     #endregion
 }

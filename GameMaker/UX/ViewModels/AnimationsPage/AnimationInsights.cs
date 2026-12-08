@@ -28,6 +28,7 @@ public static class AnimationInsights
         Count(extras, animation.Shockwaves.Count, "shockwave");
         Count(extras, animation.Lightnings.Count, "lightning bolt", "lightning bolts");
         Count(extras, animation.HeatHazes.Count, "heat haze", "heat hazes");
+        Count(extras, animation.Smokes.Count, "smoke cloud");
         Count(extras, animation.Sounds.Count, "sound");
         if (extras.Count > 0) parts.Add($"Also has {Join(extras)}.");
 

@@ -20,8 +20,11 @@ public interface IDialogueValues
     DialogueActor? Actor(string nameOrId);
 }
 
-/// <summary>A tag's value: its text as stored (not yet formatted) and the icon shown before it, when it has one.</summary>
-public sealed record DialogueValue(string Text, GameIcon? Icon = null);
+/// <summary>
+/// A tag's value: its text as stored (not yet formatted) and the icon shown before it, when it has one. A list
+/// ({received}) also has its parts, each with its own icon, which the window shows in place of the text.
+/// </summary>
+public sealed record DialogueValue(string Text, GameIcon? Icon = null, IReadOnlyList<DialogueValue>? Parts = null);
 
 /// <summary>An actor as dialogue sees them: their current name (after renames) and their expression names in order.</summary>
 public sealed record DialogueActor(Guid Guid, string Name, IReadOnlyList<string> Expressions);

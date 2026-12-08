@@ -3,6 +3,7 @@ using GameEngine.Models;
 using GameEngine.Services.Influence;
 using GameEngine.Services.Party;
 using GameEngine.Services.Talk;
+using GameEngine.Services.Time;
 using GameLibrary.Models.Conditions;
 using GameLibrary.Utilities;
 
@@ -15,7 +16,8 @@ public class ConditionService(
     IGameStateService gameStateService,
     PartyService partyService,
     InfluenceService influenceService,
-    LocationTagService locationTagService) : IConditionService
+    LocationTagService locationTagService,
+    TimeOfDayService timeOfDayService) : IConditionService
 {
     #region Methods
 
@@ -39,6 +41,9 @@ public class ConditionService(
 
         // a location tag on where the player is
         LocationCondition location => location.Tag is { Length: > 0 } tag && locationTagService.IsOn(tag) == location.Is,
+
+        // the time of day the clock is in, always Day with day and night off
+        TimeCondition time => (timeOfDayService.Phase == time.Phase) == time.Is,
 
         ItemCondition item => Owns(gameStateService.Items.Keys.ToHashSet(), item.OwnItem, item.DoNotOwnItem),
         ActorCondition actor => Owns(gameStateService.OwnedParty, actor.OwnActor, actor.DoNotOwnActor),

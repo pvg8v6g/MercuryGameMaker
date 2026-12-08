@@ -60,6 +60,13 @@
         </engineComboBox:EngineComboBox>
         <engineTextBox:EngineTextBox Header="Amount" InputType="Integer"
                                      Text="{x:Bind ViewModel.AsChangeItem.Amount, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+        <CheckBox Content="Pop Out Of Entity"
+                  IsChecked="{x:Bind ViewModel.AsChangeItem.ShowPopup, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The item's icon pops up out of this entity (a chest) when it's given, so the player sees what they got" />
+        <CheckBox Content="Wait For Completion"
+                  IsChecked="{x:Bind ViewModel.AsChangeItem.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
+                  IsEnabled="{x:Bind ViewModel.AsChangeItem.ShowPopup, Mode=OneWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The page waits until the item has popped up and faded away" />
       </StackPanel>
 
       <!-- Actor Name -->
@@ -446,6 +453,36 @@
                   ToolTipService.ToolTip="The page waits until the fade is done" />
       </StackPanel>
 
+      <!-- Set Time -->
+      <StackPanel x:Name="TimeOfDayPanel" x:Load="{x:Bind ViewModel.IsTimeOfDay}" Spacing="10">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Puts the clock at a time, or moves it forward (a night at the inn). Stop holds it there until a Set Time starts it again, so a scene always happens at the time it was written for. Day and night is turned on in the System page." />
+        <CheckBox Content="Move forward (untick to set the time)"
+                  IsChecked="{x:Bind ViewModel.AsTimeOfDay.MoveForward, Mode=TwoWay, FallbackValue=False}" />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <engineTextBox:EngineTextBox Header="Hour" InputType="Integer"
+                                       Text="{x:Bind ViewModel.AsTimeOfDay.Hour, Mode=TwoWay, FallbackValue='20', UpdateSourceTrigger=PropertyChanged}"
+                                       ToolTipService.ToolTip="0 to 23 when setting the time (20 is 8 in the evening), or how many hours to move forward" />
+          <engineTextBox:EngineTextBox Grid.Column="1" Header="Minute" InputType="Integer"
+                                       Text="{x:Bind ViewModel.AsTimeOfDay.Minute, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+        <ComboBox Header="Clock" HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:ClockChange}"
+                  SelectedItem="{x:Bind ViewModel.AsTimeOfDay.Clock, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Keep leaves the clock running or stopped as it was, Stop holds it at the new time, Run starts it again" />
+        <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsTimeOfDay.FadeTime, Mode=TwoWay, FallbackValue='2000', UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTipService.ToolTip="How long the tint and the lights take to change to the new time" />
+        <CheckBox Content="Wait For Completion"
+                  IsChecked="{x:Bind ViewModel.AsTimeOfDay.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The page waits until the fade is done" />
+      </StackPanel>
+
       <!-- Fade Media -->
       <StackPanel x:Name="FadeMediaPanel" x:Load="{x:Bind ViewModel.IsFadeMedia}" Spacing="10">
         <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"
@@ -657,13 +694,16 @@
 
       <!-- Play Media -->
       <StackPanel x:Name="PlayMediaPanel" x:Load="{x:Bind ViewModel.IsPlayMedia}" Spacing="10">
-        <engineTextBox:EngineTextBox Header="Media Name" PlaceholderText="None"
-                                     Text="{x:Bind ViewModel.AsPlayMedia.MediaName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <ComboBox Header="Folder"
                   HorizontalAlignment="Stretch"
                   ItemsSource="{x:Bind ViewModel.MediaFolders}"
-                  SelectedItem="{x:Bind ViewModel.AsPlayMedia.Path, Mode=TwoWay}"
+                  SelectedItem="{x:Bind ViewModel.MediaFolder, Mode=TwoWay}"
                   ToolTipService.ToolTip="BGM and BGS replace the map's music or background sound, ME plays once over the music, SFX is a sound effect." />
+        <ComboBox Header="Media"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.MediaFiles, Mode=OneWay}"
+                  SelectedItem="{x:Bind ViewModel.MediaFile, Mode=TwoWay}"
+                  ToolTipService.ToolTip="The files in the picked folder" />
         <engineTextBox:EngineTextBox Header="Volume" InputType="Double"
                                      Text="{x:Bind ViewModel.AsPlayMedia.Volume, Mode=TwoWay, FallbackValue='0.8', UpdateSourceTrigger=PropertyChanged}" />
         <engineTextBox:EngineTextBox Header="Pitch" InputType="Double"

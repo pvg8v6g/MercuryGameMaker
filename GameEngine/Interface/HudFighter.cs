@@ -82,8 +82,16 @@ public partial class HudFighter(string name, bool isLeader) : PropertyChangedUpd
     public bool ShowsBar
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (SetField(ref field, value)) OnPropertyChanged(nameof(BarVisible));
+        }
     }
+
+    // incapacitated: the bar and the states over the head go until the fighter is revived
+    public bool IsDown { get; private set; }
+
+    public bool BarVisible => ShowsBar && !IsDown;
 
     #endregion
 
@@ -111,6 +119,14 @@ public partial class HudFighter(string name, bool isLeader) : PropertyChangedUpd
             OnPropertyChanged(nameof(ManaFraction));
             OnPropertyChanged(nameof(ManaText));
         }
+    }
+
+    public void SetDown(bool down)
+    {
+        if (down == IsDown) return;
+        IsDown = down;
+        OnPropertyChanged(nameof(IsDown));
+        OnPropertyChanged(nameof(BarVisible));
     }
 
     // the rows are only touched when a state goes on or off, the wipes move every frame. create makes a state's icon

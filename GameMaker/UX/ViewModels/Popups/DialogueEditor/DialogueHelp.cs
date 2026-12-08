@@ -155,6 +155,7 @@ public static class DialogueHelp
                     Inline("{switch:gate_open|open|shut}", "A switch as words: the first word when it's on, the second when it's off. Without them it prints on or off."),
                     Inline("{item:Potion}", "An item's name with its icon. Works for consumables, ingredients, materials and equipment."),
                     Inline("{item:Potion.count}", "How many of that item the party carries."),
+                    Inline("{received}", "Everything the page's Change Items gave, each with its icon and its own \"a\" or amount: a Cherry Gel, a Rope and 2 Healing Herbs. One line works for every chest, so write You got {received}! without an \"a\". {received.amount} is how many were given in all, {received.count} how many of them the party carries now."),
                     Inline("{item:{var:picked}}", "Tags can go inside tags. This prints the item whose Id the variable holds, such as one picked with **Item:**."),
                     Inline("{money} {currency}", "The party's money, and the money's name from the Terms page."),
                     Inline("{arte:Fireball}", "An arte's name with its icon. {state:...}, {enemy:...} and {class:...} work the same way."),

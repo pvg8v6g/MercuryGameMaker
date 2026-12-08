@@ -13,7 +13,8 @@ namespace GameEngine.Scenes;
 
 /// <summary>
 /// The weather on the map: the world's (set by Set Weather and kept from map to map) or the map's own (ash over a
-/// volcano), which shows whatever the world's weather is. An interior map hides the world's rain and snow, but its
+/// volcano), which shows whatever the world's weather is. Any weather can have fog, drawn under the night's darkness so
+/// lamps light it, drifting with the wind. An interior map hides the world's rain, snow and fog, but its
 /// sound carries on muffled, as if heard through the walls. Ash drifts in anywhere. A change fades the old weather
 /// out and the new one in, a new map shows its weather straight away (the screen is black while it loads).
 /// </summary>
@@ -23,6 +24,13 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
 
     // over the map, everyone on it and its light, under animations and balloons
     private const int WeatherZ = 8_000;
+
+    // over the map, its parallax and everyone on it, under the night's darkness (150), so the lamps light it
+    private const int FogZ = 120;
+
+    // fog drifts this many pixels a second even with no wind, and a quarter as fast as the wind blows the rain
+    private const double FogDrift = 8;
+    private const double FogWindShare = 0.25;
 
     // how loud the world's weather is heard from indoors
     private const double IndoorVolume = 0.6;
@@ -36,6 +44,8 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
 
     private readonly Weather _picture = new() { Z = WeatherZ, Intensity = 0 };
     private SceneSprite? _sprite;
+    private readonly Fog _fog = new() { Z = FogZ, Intensity = 0 };
+    private SceneSprite? _fogSprite;
     private GameMap? _map;
 
     // what's drawn now, and what's next once it has faded out
@@ -83,6 +93,7 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
         Apply(_showing);
         _intensity = _target = _showing is null ? 0 : 1;
         _picture.Intensity = (float) _intensity;
+        _fog.Intensity = (float) _intensity;
         PlaySound(weather, Muffled(map, weather), MapSoundFade);
     }
 
@@ -143,16 +154,27 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
         _picture.Intensity = (float) _intensity;
         _picture.ScrollX = (float) camera.X;
         _picture.ScrollY = (float) camera.Y;
+        _fog.Intensity = (float) _intensity;
+        _fog.ScrollX = (float) camera.X;
+        _fog.ScrollY = (float) camera.Y;
 
-        // the renderer takes the camera off, this puts the weather on the whole screen
+        // the renderer takes the camera off, this puts the weather and the fog on the whole screen
         _sprite ??= new SceneSprite(_picture);
         _sprite.X = camera.X;
         _sprite.Y = camera.Y;
+        _fogSprite ??= new SceneSprite(_fog);
+        _fogSprite.X = camera.X;
+        _fogSprite.Y = camera.Y;
     }
 
     public IEnumerable<SceneSprite> Sprites()
     {
-        if (_showing is not null && _intensity > 0 && _sprite is not null) yield return _sprite;
+        if (_showing is null || _intensity <= 0) yield break;
+
+        if (_sprite is not null) yield return _sprite;
+        // the world's fog stays outside, even when its ash drifts in
+        var fogInside = _map is { Interior: true } map && !ReferenceEquals(_showing, Own(map));
+        if (_fogSprite is not null && _showing.Fog > 0 && !fogInside) yield return _fogSprite;
     }
 
     #endregion
@@ -252,7 +274,8 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
             WeatherType.Ash => WeatherKind.Ash,
             _ => WeatherKind.Rain
         };
-        _picture.Amount = (float) weather.Amount;
+        // the Fog kind has nothing falling, only its sky and its fog
+        _picture.Amount = weather.HasParticles ? (float) weather.Amount : 0;
         _picture.Speed = (float) weather.Speed * scale;
         _picture.Wind = (float) weather.Wind * scale;
         _picture.Size = (float) weather.Size * scale;
@@ -262,6 +285,13 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
 
         var color = weather.Color.ToColorOr(WeatherSettings.DefaultColor(weather.Type));
         _picture.Color = Color.FromArgb((byte) Math.Clamp(weather.Opacity * 255, 0, 255), color.R, color.G, color.B);
+
+        _fog.Density = (float) Math.Clamp(weather.Fog, 0, 1);
+        _fog.Color = weather.FogColor.ToColorOr(WeatherSettings.DefaultFogColor);
+        _fog.Scale = (float) (Math.Max(16, weather.FogSize) * scale);
+        _fog.Patchiness = (float) Math.Clamp(weather.FogPatchiness, 0, 1);
+        _fog.WindX = (float) ((FogDrift + (weather.Wind * FogWindShare)) * scale);
+        _fog.WindY = (float) (FogDrift * 0.25 * scale);
     }
 
     // the weather's sound: the same one keeps looping (only its muffle and volume change), another one replaces it

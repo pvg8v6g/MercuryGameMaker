@@ -82,7 +82,7 @@
 
     <!-- a bar that fills from the left by a fraction (0 to 1) -->
     <DataTemplate x:Key="EnemyBarTemplate" x:DataType="interface:HudFighter">
-      <Canvas Visibility="{x:Bind ShowsBar, Mode=OneWay}">
+      <Canvas Visibility="{x:Bind BarVisible, Mode=OneWay}">
         <Grid Canvas.Left="{x:Bind BarX, Mode=OneWay}"
               Canvas.Top="{x:Bind BarY, Mode=OneWay}"
               Width="40"

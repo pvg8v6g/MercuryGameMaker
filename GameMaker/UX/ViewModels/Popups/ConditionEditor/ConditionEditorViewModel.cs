@@ -115,6 +115,10 @@ public class ConditionEditorViewModel(Condition condition, IGameDataService game
 
     public bool IsLocation => Condition is LocationCondition;
 
+    public TimeCondition? AsTime => Condition as TimeCondition;
+
+    public bool IsTime => Condition is TimeCondition;
+
     private void SyncTierName()
     {
         if (AsTier is not { } tier) return;

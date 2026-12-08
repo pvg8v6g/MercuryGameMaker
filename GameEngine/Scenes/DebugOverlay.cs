@@ -1,6 +1,7 @@
 ﻿using GameEngine.Services.GameState;
 using GameEngine.Models;
 using GameEngine.Services.Start;
+using GameEngine.Services.Time;
 using GameEngine.Systems;
 using GameLibrary.Configuration;
 using GameLibrary.Enumerations;
@@ -20,14 +21,15 @@ namespace GameEngine.Scenes;
 /// Shows what the game can't otherwise show while testing a map: entity hitboxes, areas and map collisions.
 /// What shows is picked in the editor (global settings in config.json) and only applies when testing from the editor.
 /// The boxes are in map pixels on a layer the camera moves. Areas never move so they are made once per map,
-/// entity hitboxes follow their entities every update.
+/// entity hitboxes follow their entities every update. Show Clock puts the time of day in the top right corner.
 /// </summary>
 public partial class DebugOverlay(
     IGameDataService gameDataService,
     ILocationService locationService,
     IStartService startService,
     IGameStateService gameStateService,
-    HitboxSystem hitboxSystem) : PropertyChangedUpdater
+    HitboxSystem hitboxSystem,
+    TimeOfDayService timeOfDay) : PropertyChangedUpdater
 {
     #region Fields
 
@@ -37,6 +39,7 @@ public partial class DebugOverlay(
     // arte hitboxes flashing where an arte landed, each with the updates it has left
     private readonly List<(DebugShape Shape, int Left)> _flashes = [];
     private bool _flashesChanged;
+    private string _clockShown = string.Empty;
 
     #endregion
 
@@ -66,6 +69,18 @@ public partial class DebugOverlay(
         private set => SetField(ref field, value);
     } = [];
 
+    // the clock while testing with Show Clock on, empty hides it
+    public string ClockText
+    {
+        get;
+        private set
+        {
+            if (SetField(ref field, value)) OnPropertyChanged(nameof(ShowsClock));
+        }
+    } = string.Empty;
+
+    public bool ShowsClock => ClockText.Length > 0;
+
     // moves the layer of boxes with the map, the same whole pixels the renderer moves the pictures by
     public double OffsetX
     {
@@ -93,6 +108,8 @@ public partial class DebugOverlay(
             _map = map;
             ShowMapAreas(configuration);
         }
+
+        UpdateClock(configuration.ShowClock);
 
         if (!configuration.ShowEntityHitboxes && !configuration.ShowAreas && !configuration.ShowCollisions && !configuration.ShowArteHitboxes) return;
 
@@ -122,6 +139,25 @@ public partial class DebugOverlay(
     #endregion
 
     #region Private Methods
+
+    // "20:41  Night  (stopped)", only handed to the ui when the minute changes
+    private void UpdateClock(bool show)
+    {
+        var text = string.Empty;
+        if (show)
+        {
+            if (!timeOfDay.Enabled) text = "Day and night is off";
+            else
+            {
+                var minutes = (int) (timeOfDay.Hour * 60) % 1440;
+                text = $"{minutes / 60:00}:{minutes % 60:00}  {timeOfDay.Phase}{(gameStateService.ClockStopped ? "  (stopped)" : string.Empty)}";
+            }
+        }
+
+        if (text == _clockShown) return;
+        _clockShown = text;
+        _dispatcherQueue.TryEnqueue(() => ClockText = text);
+    }
 
     // counts the flashes down. The boxes never move, so the list only goes to the ui when one starts or ends (null otherwise)
     private DebugShape[]? TickFlashes()

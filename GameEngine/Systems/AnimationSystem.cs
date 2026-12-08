@@ -280,7 +280,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
         }
     }
 
-    // the shockwaves, heat and lightning going on this frame, around the middle of the target
+    // the shockwaves, heat, lightning and smoke going on this frame, around the middle of the target
     private void ShowDistortions(PlayingAnimation playing, double centerX, double centerY)
     {
         var scale = gameDataService.ScaleFactor;
@@ -322,6 +322,19 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             sprite.Y = centerY + (startY * scale);
             bolt.ToX = (float) ((endX - startX) * scale);
             bolt.ToY = (float) ((endY - startY) * scale);
+            playing.Showing.Add(sprite);
+        }
+
+        // smoke is placed by the spot it comes out of; every cloud in a play gets its own seed
+        var cloud = 0;
+        foreach (var smoke in playing.Animation.Smokes.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            var sprite = playing.Distortion(smoke, () => new Smoke { Z = DistortionZ });
+            smoke.ApplyTo((Smoke) sprite.Picture, frame - smoke.Frame, scale, playing.Seed + (++cloud * 7919));
+
+            var (x, y) = Placed(playing, smoke.X, smoke.Y);
+            sprite.X = centerX + (x * scale);
+            sprite.Y = centerY + (y * scale);
             playing.Showing.Add(sprite);
         }
     }
@@ -376,7 +389,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
         {
             sprite.Picture.Z = behind.Z;
             sprite.Tier = behind.Tier;
-            sprite.SortY = sprite.Picture is Shockwave or HeatHaze or Lightning ? BehindDistortionSortY : BehindCellSortY;
+            sprite.SortY = sprite.Picture is Shockwave or HeatHaze or Lightning or Smoke ? BehindDistortionSortY : BehindCellSortY;
         }
     }
 

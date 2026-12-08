@@ -67,6 +67,13 @@ public partial class Animation : BaseModel
         set => SetField(ref field, value);
     } = [];
 
+    // smoke clouds drawn from code, each starting on its frame
+    public ObservableCollection<AnimationSmoke> Smokes
+    {
+        get;
+        set => SetField(ref field, value);
+    } = [];
+
     // Effekseer effects drawn live around the target, each starting on its frame
     public ObservableCollection<AnimationEffekseer> Effekseers
     {
@@ -81,7 +88,7 @@ public partial class Animation : BaseModel
         set => SetField(ref field, value);
     } = [];
 
-    // the last frame anything happens on: a cell, a tint, a sound, or a shockwave, heat, lightning or effect still going
+    // the last frame anything happens on: a cell, a tint, a sound, or a shockwave, heat, lightning, smoke or effect still going
     public int LastFrame()
     {
         return Effects.Select(x => x.Frame)
@@ -90,6 +97,7 @@ public partial class Animation : BaseModel
             .Concat(Shockwaves.Select(x => x.LastFrame))
             .Concat(HeatHazes.Select(x => x.LastFrame))
             .Concat(Lightnings.Select(x => x.LastFrame))
+            .Concat(Smokes.Select(x => x.LastFrame))
             .Concat(Effekseers.Select(x => x.LastFrame))
             .DefaultIfEmpty(0)
             .Max();

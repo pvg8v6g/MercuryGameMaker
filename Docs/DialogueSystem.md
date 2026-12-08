@@ -13,8 +13,8 @@ location tags and the talk board with its menu, balloons and refusals) are built
 (section 11, 2026-12-04). Random Line, the If action's Location condition and the Talk Check panel were added on
 2026-12-05. Step 6 is built (2026-12-06): the Relationships page (influence, the talk board and the skit settings),
 the Conversations page with its owner, kind and search filters, the plain-language card, when it's ready, the skit
-fields, the talk and the folded-away expiry, requirement and refusal, and its Preview. Step 7 (script import) is design
-only. The text system was redesigned from
+fields, the talk and the folded-away expiry, requirement and refusal, and its Preview. Step 7 is built (2026-12-06):
+Import Script and Export Script on the Conversations page (section 7, Script import). The text system was redesigned from
 the ground up on 2026-12-03 and replaces the RPG Maker style Show Text, Show Choices, Input Number and Select Item
 actions.
 
@@ -386,6 +386,53 @@ that can't be found.
 **Export Script** does the reverse, so a talk edited in the editor can be sent back out for rewriting. Export
 should exist, but the editor's data is the source of truth once imported.
 
+**Built (step 7, 2026-12-06).** `ScriptImporter`, `ScriptExporter` and `ScriptClauses` in `GameLibrary/Dialogue/Scripts`;
+the Import Script popup in the editor. All seven scripts in the game's `Dialogue` folder import, export and import
+again unchanged; `Rusk.md` and `Skits.md` import with no warnings.
+
+- **The file's title** says whose talks they are (`# Rusk: Talks`): the owner of every talk, and the first of its
+  Participants. `# Skits` makes every talk a skit with no owner, its blocks in the Skit style. `# Talks` (an export
+  of mixed owners) leaves each talk to say its own owner.
+- **Sections:** talks under a `# ...Influence...` heading are Influence talks, the rest Story; a `> **Quest talk...**`
+  note makes a talk a Quest talk with priority 5.
+- **When:** `chapter 5` is chapter >= 5 and `chapter 5-12` a range (the chapter variable from the Relationships
+  page); `before chapter 16` is < 16. `in party Aeron, Odette` adds people to Participants; `not in party X` is a
+  condition. `place camp` (and `at camp`) sets Where to only those tags, `not place ...` to never. `flag x`,
+  `not flag x`, `after x` (on) and `before x` (off) are switches; `seen key`, `not seen key`; `Rusk ≥ 40` is
+  influence, `Rusk tier ≥ Brothers` a tier; `name op value` for any other variable; a bare word is a switch that's on.
+  Notes in brackets are skipped. `or` can't be said (every condition must pass) and is a warning.
+- **Until** and **Needs** take the same words as conditions. **If refused:** is a one-line Dialogue block.
+  **Stage:** names the people in order, and keeps the busts in that order.
+- **Settings the editor has** can be written too, and an export writes them when they aren't the default:
+  `**Kind:**`, `**Owner:**` (or `none`), `**Priority:**`, `**Repeatable:** yes`, `**Mandatory:** yes`, `**Prompt:**`,
+  `**Waits:**`.
+- **Choices:** the variable is `<key>_choice`, then `<key>_choice_2` and so on, unless the script names one
+  (``**Choose:** `skit_ch12_tea_choice` ``). Only options with lines or influence get a case.
+- **Influence** after a line splits the block there, so the change comes right after that line. On an option it's
+  the first thing in the option's case.
+- **If** with `and` is an If inside an If. `**Otherwise:**` right after an If's list is its Else (with `and`, every
+  level gets it, so it plays when any part fails).
+- **More actions:** `**Sets:**` takes `` `flag` `` or `` `variable = value` ``, `**Clears:**` turns flags off,
+  `**Play:** `key`` plays a talk and `**Play first of:**` the first that matches, and `**One of:**` with
+  `- ▸ when <condition>` (or `- ▸ any time`) options and lines under each is a Random Line.
+- **Scene Payoffs:** each group of `### If ...` / `### Otherwise` (or `### Always`) blocks after a `>` note becomes
+  Scene talks keyed `<owner>_payoff_1`, `_2`... (with the group number when there's more than one group), titled from
+  the note. A note after the import lists the keys for one Play Conversation set to the first that matches.
+- **Idle Lines:** groups headed by tier names (`### Brothers / Blood Brothers`) become one Random Line in the
+  owner's `<owner>_idle` talk, one line per item, with the tier condition (one tier, or a run from the top or the
+  bottom). A group that isn't tiers but has a condition in brackets (`### Burned (flag rusk_burned, ...)`) becomes its
+  own Idle talk, `<owner>_idle_burned`, priority 1, played in full.
+- **Warnings** carry the script's line: unknown actors and tiers, conditions it can't read, a talk with no key,
+  repeated keys, keys mentioned (`seen`, Play) that no talk has, and everything the Dialogue editor would flag in a
+  block (unknown faces and speakers).
+- **The popup** lists every talk: new ones ticked, ones the game already has unticked (Tick all, Only new, None),
+  ones that match the game greyed out. The picked talk shows its warnings and, line by line, the game's version
+  against the script's (both written by the exporter, red going and green coming in). A replaced talk keeps its
+  Guid, Id and place in the list.
+- **Export** writes the talks the list is showing (so filter to Rusk and export to get `Rusk.md`). Whatever a script
+  can't say (an action like Change Item, a condition like Party Has Item, a refusal longer than one line, a Switch
+  case that isn't an option) is written as a `>` note, and the editor lists them after saving.
+
 ---
 
 ## 8. The text system (Dialogue blocks)
@@ -714,7 +761,7 @@ Each step ends with something playable, using Rusk's script as the test.
 | 4 (built) | Location tags, TalkBoardService, talk menu, balloons, refusals, burn switch | Rusk's quest talks lock at 20/30/40, refuse, and burn at 0 |
 | 5 (built) | Skits (section 11): skit settings, `SkitService`, the corner prompt, mandatory skits, the skit layout, the skit log | An optional skit prompts in the corner and plays on the key; a mandatory one plays by itself; both show in the log |
 | 6 (built) | Editor: Conversations page (skits included), Relationships page with the Skit settings, preview | Build a talk and a skit by hand in the editor |
-| 7 | Script import (and export) | Import all of `Rusk.md` with no warnings |
+| 7 (built) | Script import (and export) | Import all of `Rusk.md` with no warnings |
 
 ## 10. Open questions
 

@@ -55,7 +55,8 @@ public class ConditionListEditor(IGameDataService gameDataService, INavigationSe
         new() { Text = "Conversation Seen", Command = AddCommand, CommandParameter = "Seen" },
         new() { Text = "Influence", Command = AddCommand, CommandParameter = "Influence" },
         new() { Text = "Influence Tier", Command = AddCommand, CommandParameter = "Tier" },
-        new() { Text = "Location Tag", Command = AddCommand, CommandParameter = "Location" }
+        new() { Text = "Location Tag", Command = AddCommand, CommandParameter = "Location" },
+        new() { Text = "Time of Day", Command = AddCommand, CommandParameter = "Time" }
     ];
 
     #endregion
@@ -95,6 +96,7 @@ public class ConditionListEditor(IGameDataService gameDataService, INavigationSe
         "Influence" => new InfluenceCondition(),
         "Tier" => new TierCondition(),
         "Location" => new LocationCondition(),
+        "Time" => new TimeCondition(),
         _ => null
     };
 
