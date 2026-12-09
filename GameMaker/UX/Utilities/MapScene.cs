@@ -54,15 +54,12 @@ public sealed class MapScene
             BlendMode = blendMode
         };
 
-        var scene = new SceneSprite(new Point(worldX, worldY), z, sortBottom ?? worldY + (viewport?.Height ?? 0), opacity);
-        _sprites[sprite] = scene;
-
-        // insert after everything that sorts before or level with it, so equal sprites keep the order they were added in
-        var index = Sprites.Count;
-        while (index > 0 && Compare(scene, _sprites[Sprites[index - 1]]) < 0) index--;
-        Sprites.Insert(index, sprite);
+        Insert(sprite, new SceneSprite(new Point(worldX, worldY), z, sortBottom ?? worldY + (viewport?.Height ?? 0), opacity));
         return sprite;
     }
+
+    // something that draws itself (the water) rather than an image, placed at the map's top left on its own z
+    public void AddDrawn(PictureBox sprite, double z) => Insert(sprite, new SceneSprite(new Point(0, 0), z, 0, 1.0f));
 
     // moving does not re-sort, rebuild the scene once the move is finished
     public void Move(PictureBox sprite, double worldX, double worldY, EditorCamera camera)
@@ -84,6 +81,15 @@ public sealed class MapScene
     #endregion
 
     #region Private Methods
+
+    // after everything that sorts before or level with it, so equal sprites keep the order they were added in
+    private void Insert(PictureBox sprite, SceneSprite scene)
+    {
+        _sprites[sprite] = scene;
+        var index = Sprites.Count;
+        while (index > 0 && Compare(scene, _sprites[Sprites[index - 1]]) < 0) index--;
+        Sprites.Insert(index, sprite);
+    }
 
     private void Apply(PictureBox sprite, EditorCamera camera)
     {

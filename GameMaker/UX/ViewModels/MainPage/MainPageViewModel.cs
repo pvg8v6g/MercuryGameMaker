@@ -49,6 +49,10 @@ public partial class MainPageViewModel(
     #region Fields
 
     private readonly Dictionary<Guid, MapTreeNode> _nodes = [];
+
+    // the map's water, kept between rebuilds so a settings change only updates it
+    private Water? _water;
+    private GameMap? _watchedMap;
     private bool _rebuildingTree;
 
     // canvas state
@@ -541,6 +545,7 @@ public partial class MainPageViewModel(
 
     private async Task OnSelectedMapChanged()
     {
+        WatchWater(IsMapSelected ? SelectedMap : null);
         RememberMap();
         Select(null);
         RefreshMapState();
@@ -758,6 +763,7 @@ public partial class MainPageViewModel(
                 ShowEnvironments ? Map.Environments.Where(x => x.IsOn) : [],
                 Entities,
                 PropTool.Props,
+                ShowEnvironments ? MapWater() : null,
                 MapPixelWidth,
                 MapPixelHeight,
                 TileSize);
@@ -779,6 +785,66 @@ public partial class MainPageViewModel(
         OnPropertyChanged(nameof(PropsOverlayOpacity));
         OnPropertyChanged(nameof(PathsOpacity));
         PathTool.Refresh();
+    }
+
+    // the water of the map's water areas, drawn just as the game draws it. None when the map has no water areas
+    private Water? MapWater()
+    {
+        if (SelectedMap is not { } map || !WaterBuilder.HasWater(map))
+        {
+            _water = null;
+            return null;
+        }
+
+        _water ??= new Water { Z = WaterBuilder.Z };
+        WaterBuilder.Apply(_water, map, MapPixelWidth, MapPixelHeight, 1.0);
+        _water.DryOut();
+        return _water;
+    }
+
+    // changing the water settings or a water area redraws the water straight away
+    private void WatchWater(GameMap? map)
+    {
+        if (_watchedMap is not null)
+        {
+            _watchedMap.Water.PropertyChanged -= OnWaterChanged;
+            _watchedMap.Areas.CollectionChanged -= OnAreasChanged;
+            foreach (var area in _watchedMap.Areas) area.PropertyChanged -= OnWaterChanged;
+        }
+
+        _water = null;
+        _watchedMap = map;
+        if (map is null) return;
+
+        map.Water.PropertyChanged += OnWaterChanged;
+        map.Areas.CollectionChanged += OnAreasChanged;
+        foreach (var area in map.Areas) area.PropertyChanged += OnWaterChanged;
+    }
+
+    private void OnAreasChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var area in e.OldItems?.OfType<MapArea>() ?? []) area.PropertyChanged -= OnWaterChanged;
+        foreach (var area in e.NewItems?.OfType<MapArea>() ?? []) area.PropertyChanged += OnWaterChanged;
+        RefreshWater();
+    }
+
+    private void OnWaterChanged(object? sender, PropertyChangedEventArgs e) => RefreshWater();
+
+    // water appearing or going away changes the scene, anything else only changes the water
+    private void RefreshWater()
+    {
+        if (SelectedMap is not { } map) return;
+
+        var hasWater = ShowEnvironments && WaterBuilder.HasWater(map);
+        if (hasWater != (_water is not null) || (hasWater && !Scene.Sprites.Contains(_water!)))
+        {
+            RebuildScene();
+            return;
+        }
+
+        if (_water is null) return;
+        WaterBuilder.Apply(_water, map, MapPixelWidth, MapPixelHeight, 1.0);
+        _water.DryOut();
     }
 
     private void RebuildModels()

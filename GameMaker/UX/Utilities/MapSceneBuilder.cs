@@ -1,7 +1,9 @@
 using Windows.Foundation;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
+using GameLibrary.Utilities;
 using GameMaker.UX.Models.MainPage;
+using MercuryLibrary.ImageComponents;
 
 namespace GameMaker.UX.Utilities;
 
@@ -19,12 +21,14 @@ public static class MapSceneBuilder
         IEnumerable<MapEnvironmentModel> environments,
         IEnumerable<MapEntityModel> entities,
         IEnumerable<MapPropModel> props,
+        Water? water,
         double mapWidth,
         double mapHeight,
         int tileSize)
     {
         foreach (var layer in layers) scene.AddImage(layer.Layer, layer.ImagePath);
         foreach (var environment in environments) AddEnvironment(scene, environment, mapWidth, mapHeight);
+        if (water is not null) scene.AddDrawn(water, WaterBuilder.Z);
 
         foreach (var entity in entities)
         {

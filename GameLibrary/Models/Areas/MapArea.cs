@@ -77,6 +77,35 @@ public partial class MapArea : Area
         set => SetField(ref field, value);
     } = 40;
 
+    // a water area: its banks are at its level and its floor is this many levels below them. The map's water level
+    // (GameMap.Water) decides how full it is
+    public double WaterDepth
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1;
+
+    // which way the water runs and how fast, in pixels a second
+    public FlowDirection FlowDirection
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public double FlowSpeed
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 40;
+
+    // how wide the sloping shore is, in pixels: the floor rises from its depth up to the bank across it. Small for a
+    // channel between walls, wide for a beach
+    public double ShoreWidth
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 32;
+
 
     // location tags (DialogueSystem.md 3.4), such as camp or no_talk: on while the player stands in the area
     public ObservableCollection<string> Tags { get; init; } = [];

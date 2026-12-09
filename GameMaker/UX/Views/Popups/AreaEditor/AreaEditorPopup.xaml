@@ -7,6 +7,8 @@
              xmlns:behaviors="using:GameLibrary.Behaviors"
              xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
              xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:enums="using:GameLibrary.Enumerations"
+             xmlns:extensions="using:GameLibrary.MarkupExtensions"
              mc:Ignorable="d">
   <popup:PopupShell Title="Area"
                     PrimaryButtonText="Done">
@@ -148,6 +150,48 @@
                    Value="{x:Bind ViewModel.SelectedArea.Area.HazeSpeed, Mode=TwoWay, FallbackValue=0}"
                    ToolTipService.ToolTip="How fast the shimmer rises, in pixels a second." />
       </Grid>
+      <!-- water: the map's water fills the area up to the map's water level (Map Settings) -->
+      <StackPanel Spacing="15"
+                  Visibility="{x:Bind ViewModel.SelectedArea.IsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Depth"
+                     Minimum="0.1"
+                     SmallChange="0.25"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.WaterDepth, Mode=TwoWay, FallbackValue=1}"
+                     ToolTipService.ToolTip="How far the floor is below the banks, in levels. The banks are at the area's level. The water level is set in Map Settings." />
+          <NumberBox Grid.Column="1"
+                     Header="Shore Width"
+                     Minimum="4"
+                     SmallChange="4"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.ShoreWidth, Mode=TwoWay, FallbackValue=32}"
+                     ToolTipService.ToolTip="How wide the sloping shore is, in pixels. Small for a channel between walls, wide for a beach. The waterline pulls back across it as the water drains." />
+        </Grid>
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <ComboBox Header="Flow"
+                    HorizontalAlignment="Stretch"
+                    ItemsSource="{extensions:EnumValues EnumType=enums:FlowDirection}"
+                    ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                    SelectedItem="{x:Bind ViewModel.SelectedArea.Area.FlowDirection, Mode=TwoWay}"
+                    ToolTipService.ToolTip="Which way the water runs. None is still water, like a lake or a pool." />
+          <NumberBox Grid.Column="1"
+                     Header="Flow Speed"
+                     Minimum="0"
+                     SmallChange="10"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.FlowSpeed, Mode=TwoWay, FallbackValue=40}"
+                     ToolTipService.ToolTip="How fast the water runs, in pixels a second. 30 to 50 is a lazy river, over 100 is rapids." />
+        </Grid>
+      </StackPanel>
     </StackPanel>
   </popup:PopupShell>
 </UserControl>

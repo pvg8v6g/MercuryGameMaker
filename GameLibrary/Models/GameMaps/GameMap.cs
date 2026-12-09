@@ -157,6 +157,9 @@ public partial class GameMap : BaseModel
     // the environments (water, lava, fog) drawn on this map and how each one is drawn
     public ObservableCollection<MapEnvironment> Environments { get; init; } = [];
 
+    // the water drawn in the map's water areas: its level, style and ripples
+    public WaterSettings Water { get; init; } = new();
+
     public AudioFile? Bgm
     {
         get;

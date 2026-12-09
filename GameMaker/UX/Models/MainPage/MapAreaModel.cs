@@ -61,6 +61,7 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
             OnPropertyChanged(nameof(IsFootstep));
             OnPropertyChanged(nameof(IsCollision));
             OnPropertyChanged(nameof(IsHeatHaze));
+            OnPropertyChanged(nameof(IsWater));
             OnBlocksChanged();
         }
     }
@@ -70,6 +71,8 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     public bool IsCollision => area.AreaType == MapAreaType.Collision;
 
     public bool IsHeatHaze => area.AreaType == MapAreaType.HeatHaze;
+
+    public bool IsWater => area.AreaType == MapAreaType.Water;
 
     // the level the area is on, a level change area moves whoever steps into it to this level
     public int Level

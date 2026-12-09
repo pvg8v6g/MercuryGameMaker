@@ -1,3 +1,4 @@
+using GameLibrary.Utilities;
 using Windows.Foundation;
 using GameEngine.Battle;
 using GameEngine.Interface;
@@ -181,6 +182,11 @@ public class MapScene(
         if (gameStateService.Battle is not null) preload = preload.Concat(battleDrops.SheetPaths());
         renderer.Preload(preload);
         mapImages.AddRange(LoadHeatHazes(map));
+
+        // the water in the map's water areas, drawn from code above the underlayment and under the ground
+        var mapPixelWidth = map.Width * gameDataService.GridSize;
+        var mapPixelHeight = map.Height * gameDataService.GridSize;
+        if (WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor) is { } water) mapImages.Add(new SceneSprite(water));
 
         lock (_lock)
         {
