@@ -12,6 +12,7 @@ using GameLibrary.Models.States;
 using GameLibrary.Models.Troops;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
+using GameLibrary.Utilities;
 using GameMaker.UX.Models.Choices;
 using GameMaker.UX.Models.MapSpot;
 using GameMaker.UX.Models.Weathers;
@@ -253,6 +254,20 @@ public class ActionEditorViewModel(
 
     public bool IsWaterLevel => Action is WaterLevelAction;
 
+    public WaterSplashAction? AsWaterSplash => Action as WaterSplashAction;
+
+    public bool IsWaterSplash => Action is WaterSplashAction;
+
+    // the bodies of water on the map Set Water Level changes (the page's own map unless another is picked)
+    public string[] WaterBodies
+    {
+        get
+        {
+            var map = AsWaterLevel?.MapId is { } id ? GameMaps.FirstOrDefault(x => x.Guid == id) : homeMap;
+            return map is null ? [] : [.. WaterBuilder.Bodies(map).Select(x => x.Body)];
+        }
+    }
+
     public void ClearWaterLevelMap()
     {
         WaterLevelMapId = null;
@@ -268,6 +283,7 @@ public class ActionEditorViewModel(
             if (AsWaterLevel is null) return;
             AsWaterLevel.MapId = value;
             AsWaterLevel.MapName = GameMaps.FirstOrDefault(x => x.Guid == value)?.Name;
+            OnPropertyChanged(nameof(WaterBodies));
         }
     }
 

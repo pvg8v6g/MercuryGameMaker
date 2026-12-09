@@ -51,8 +51,9 @@ public interface IGameStateService
     // seconds the player must still be free on the field before the next skit is offered; saved with the game
     double SkitCooldown { get; set; }
 
-    // the water levels Set Water Level gave maps, by map Guid. A map not in it uses its own level; saved with the game
-    Dictionary<Guid, double> WaterLevels { get; }
+    // the water levels Set Water Level gave bodies of water, by "map/body" (MapWater.Key). A body not in it uses the
+    // level the editor gave it; saved with the game
+    Dictionary<string, double> WaterLevels { get; }
 
     MapEntity? Player { get; set; }
 

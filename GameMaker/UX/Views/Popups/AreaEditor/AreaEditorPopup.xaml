@@ -150,9 +150,18 @@
                    Value="{x:Bind ViewModel.SelectedArea.Area.HazeSpeed, Mode=TwoWay, FallbackValue=0}"
                    ToolTipService.ToolTip="How fast the shimmer rises, in pixels a second." />
       </Grid>
-      <!-- water: the map's water fills the area up to the map's water level (Map Settings) -->
+      <!-- water: fills the area up to its water level. Water areas with the same name are one body of water -->
       <StackPanel Spacing="15"
                   Visibility="{x:Bind ViewModel.SelectedArea.IsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Water areas with the same name are one body of water: they share their water level and fill and drain together (a canal and its lake drawn as a few rectangles). Give areas different names to drain them separately." />
+        <NumberBox Header="Water Level"
+                   SmallChange="0.05"
+                   LargeChange="0.25"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.SelectedArea.Area.WaterLevel, Mode=TwoWay, FallbackValue=-0.15}"
+                   ToolTipService.ToolTip="Where the surface is, in levels like the area's: 0 is the ground, -0.15 is full to just under it. Below the floor (the area's level minus its depth) it's dry. Set Water Level changes it in the game." />
         <Grid ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -163,7 +172,7 @@
                      SmallChange="0.25"
                      SpinButtonPlacementMode="Inline"
                      Value="{x:Bind ViewModel.SelectedArea.Area.WaterDepth, Mode=TwoWay, FallbackValue=1}"
-                     ToolTipService.ToolTip="How far the floor is below the banks, in levels. The banks are at the area's level. The water level is set in Map Settings." />
+                     ToolTipService.ToolTip="How far the floor is below the banks, in levels. The banks are at the area's level." />
           <NumberBox Grid.Column="1"
                      Header="Shore Width"
                      Minimum="4"

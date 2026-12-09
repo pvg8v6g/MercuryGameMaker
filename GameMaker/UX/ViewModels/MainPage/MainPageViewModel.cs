@@ -53,6 +53,7 @@ public partial class MainPageViewModel(
     // the map's water, kept between rebuilds so a settings change only updates it
     private Water? _water;
     private GameMap? _watchedMap;
+    private bool _syncingWater;
     private bool _rebuildingTree;
 
     // canvas state
@@ -828,7 +829,39 @@ public partial class MainPageViewModel(
         RefreshWater();
     }
 
-    private void OnWaterChanged(object? sender, PropertyChangedEventArgs e) => RefreshWater();
+    private void OnWaterChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is MapArea { AreaType: MapAreaType.Water } area) KeepBodyLevel(area, e.PropertyName);
+        RefreshWater();
+    }
+
+    // water areas with the same name are one body of water with one level: a level typed into one goes to all of them,
+    // and an area renamed into a body takes that body's level
+    private void KeepBodyLevel(MapArea area, string? property)
+    {
+        if (_syncingWater || _watchedMap is not { } map) return;
+
+        var body = WaterBuilder.Body(area);
+        var others = map.Areas.Where(x => x != area && x.AreaType == MapAreaType.Water && WaterBuilder.Body(x) == body).ToArray();
+        if (others.Length == 0) return;
+
+        _syncingWater = true;
+        try
+        {
+            if (property == nameof(MapArea.WaterLevel))
+            {
+                foreach (var other in others) other.WaterLevel = area.WaterLevel;
+            }
+            else if (property is nameof(MapArea.Name) or nameof(MapArea.AreaType))
+            {
+                area.WaterLevel = others[0].WaterLevel;
+            }
+        }
+        finally
+        {
+            _syncingWater = false;
+        }
+    }
 
     // water appearing or going away changes the scene, anything else only changes the water
     private void RefreshWater()

@@ -628,7 +628,7 @@ public class MapScene(
         // firelight keeps moving even while the map is paused
         _flicker.Update(mapDayNight.Level);
 
-        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
+        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(mapWater.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
         debugOverlay.Update(map, Camera);
         if (paused) return;
 

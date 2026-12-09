@@ -101,8 +101,8 @@ public class SaveFile
     // seconds left before the next skit can be offered, so loading doesn't fire a prompt straight away
     public double SkitCooldown { get; set; }
 
-    // the water levels pages set, by map Guid
-    public Dictionary<Guid, double> WaterLevels { get; set; } = [];
+    // the water levels pages set, by "map/body"
+    public Dictionary<string, double> WaterLevels { get; set; } = [];
 
     #endregion
 }

@@ -486,7 +486,7 @@
       <StackPanel x:Name="WaterLevelPanel" x:Load="{x:Bind ViewModel.IsWaterLevel}" Spacing="10">
         <TextBlock Foreground="{StaticResource LightGreyBrush}"
                    TextWrapping="Wrap"
-                   Text="Moves a map's water up or down over the fade time, so the player watches it drain or fill. The level is in area levels like the map's Water settings: 0 is the ground, -0.15 is full, lower drains it. It stays as set, in the save too, until another Set Water Level." />
+                   Text="Moves one body of water (the water areas sharing a name) up or down over the fade time, so the player watches it drain or fill. The level is in area levels: 0 is the ground, -0.15 is full, lower drains it. It stays as set, in the save too, until another Set Water Level." />
         <Grid ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -509,6 +509,10 @@
                   Click="{x:Bind ViewModel.ClearWaterLevelMap}"
                   ToolTipService.ToolTip="Change the water of the map the page runs on." />
         </Grid>
+        <ComboBox Header="Body of Water" PlaceholderText="Pick the water" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.WaterBodies, Mode=OneWay}"
+                  SelectedItem="{x:Bind ViewModel.AsWaterLevel.Body, Mode=TwoWay}"
+                  ToolTipService.ToolTip="The water areas that change: every water area on the map with this name." />
         <NumberBox Header="Water Level"
                    SmallChange="0.05"
                    LargeChange="0.25"
@@ -521,6 +525,24 @@
         <CheckBox Content="Wait For Completion"
                   IsChecked="{x:Bind ViewModel.AsWaterLevel.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
                   ToolTipService.ToolTip="The page waits until this map's water has got there" />
+      </StackPanel>
+
+      <StackPanel x:Name="WaterSplashPanel" x:Load="{x:Bind ViewModel.IsWaterSplash}" Spacing="10">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="A splash in the water at the entity's feet, for something falling or jumping in. Walking in water splashes by itself. Nothing happens where it's dry." />
+        <ComboBox Header="Entity"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.EntityTargets}"
+                  SelectedItem="{x:Bind ViewModel.EntityTarget, Mode=TwoWay}"
+                  DisplayMemberPath="Name" />
+        <NumberBox Header="Size"
+                   Minimum="0.1"
+                   Maximum="3"
+                   SmallChange="0.1"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.AsWaterSplash.Size, Mode=TwoWay, FallbackValue=1}"
+                   ToolTipService.ToolTip="0.3 is a footstep, 1 something dropped in, 2 a boulder. From 0.7 up drops fly out too." />
       </StackPanel>
 
       <!-- Fade Media -->

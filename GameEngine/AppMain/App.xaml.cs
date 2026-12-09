@@ -92,6 +92,7 @@ public partial class App
         AddSystem<PatrolSystem>(services);
         AddSystem<MovementSystem>(services);
         AddSystem<HitboxSystem>(services);
+        AddSystem<WaterSplashSystem>(services);
         AddSystem<CharacterImageSystem>(services);
         AddSystem<AnimationSystem>(services);
         AddSystem<BalloonSystem>(services);
@@ -132,6 +133,7 @@ public partial class App
         services.AddSingleton<IActionHandler, WeatherHandler>();
         services.AddSingleton<IActionHandler, TimeOfDayHandler>();
         services.AddSingleton<IActionHandler, WaterLevelHandler>();
+        services.AddSingleton<IActionHandler, WaterSplashHandler>();
         services.AddSingleton<IActionHandler, EntityTransferHandler>();
         services.AddSingleton<IActionHandler, InitiateBattleHandler>();
 

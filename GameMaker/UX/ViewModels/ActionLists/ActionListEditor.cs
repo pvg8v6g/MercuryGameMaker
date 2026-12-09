@@ -202,7 +202,8 @@ public class ActionListEditor : PropertyChangedUpdater
                 new() { Text = "Screen Fade", Command = AddCommand, CommandParameter = "ScreenFade" },
                 new() { Text = "Weather", Command = AddCommand, CommandParameter = "Weather" },
                 new() { Text = "Set Time", Command = AddCommand, CommandParameter = "TimeOfDay" },
-                new() { Text = "Set Water Level", Command = AddCommand, CommandParameter = "WaterLevel" }
+                new() { Text = "Set Water Level", Command = AddCommand, CommandParameter = "WaterLevel" },
+                new() { Text = "Water Splash", Command = AddCommand, CommandParameter = "WaterSplash" }
             ]
         },
         new()
@@ -271,7 +272,7 @@ public class ActionListEditor : PropertyChangedUpdater
         EntityTransferAction or EntityStateAction or EntityMovementAction or EntityEraseAction
             or EntityAnimationAction or EntityBalloonIconAction or EntityOpacityAction => ActionColor.Entity,
         PlayMediaAction or FadeMediaAction or ScrollMapAction or ScreenFadeAction or WeatherAction or TimeOfDayAction
-            or WaterLevelAction => ActionColor.Media,
+            or WaterLevelAction or WaterSplashAction => ActionColor.Media,
         WaitAction or MenuAction or MenuAccessAction or ShopAction or SaveAction or GameOverAction
             or InitiateBattleAction => ActionColor.System,
         _ => null
@@ -367,6 +368,7 @@ public class ActionListEditor : PropertyChangedUpdater
         "Weather" => new WeatherAction(),
         "TimeOfDay" => new TimeOfDayAction(),
         "WaterLevel" => new WaterLevelAction(),
+        "WaterSplash" => new WaterSplashAction(),
         "Menu" => new MenuAction(),
         "MenuAccess" => new MenuAccessAction(),
         "Shop" => new ShopAction(),

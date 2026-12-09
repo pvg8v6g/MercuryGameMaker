@@ -77,8 +77,7 @@ public partial class MapArea : Area
         set => SetField(ref field, value);
     } = 40;
 
-    // a water area: its banks are at its level and its floor is this many levels below them. The map's water level
-    // (GameMap.Water) decides how full it is
+    // a water area: its banks are at its level and its floor is this many levels below them
     public double WaterDepth
     {
         get;
@@ -105,6 +104,14 @@ public partial class MapArea : Area
         get;
         set => SetField(ref field, value);
     } = 32;
+
+    // where the water's surface is, in levels like the area's own (0 is the ground, -0.15 is a little under it).
+    // Water areas with the same name are one body of water and share this level, so they fill and drain together
+    public double WaterLevel
+    {
+        get;
+        set => SetField(ref field, value);
+    } = -0.15;
 
 
     // location tags (DialogueSystem.md 3.4), such as camp or no_talk: on while the player stands in the area

@@ -1,8 +1,8 @@
 namespace GameLibrary.Models.Actions;
 
 /// <summary>
-/// Set Water Level: moves a map's water level, in area levels (see the map's Water settings), over the fade time so the
-/// player can watch the water go down or come up. The map is this one unless another is picked (a lever in a control
+/// Set Water Level: moves one body of water's level (the water areas with that name), in area levels, over the fade time
+/// so the player can watch it go down or come up. The map is this one unless another is picked (a lever in a control
 /// room draining the Dam). The level stays as set, on every visit and in the save, until another Set Water Level.
 /// </summary>
 public partial class WaterLevelAction : PageAction
@@ -19,6 +19,13 @@ public partial class WaterLevelAction : PageAction
         get;
         set => SetField(ref field, value);
     }
+
+    // the body of water: the name its water areas share
+    public string Body
+    {
+        get;
+        set => SetField(ref field, value);
+    } = string.Empty;
 
     public double Level
     {
@@ -42,6 +49,7 @@ public partial class WaterLevelAction : PageAction
     public override string ToString()
     {
         var map = string.IsNullOrEmpty(MapName) ? string.Empty : $" on {MapName}";
-        return $"Set Water Level: {Level:0.##}{map} over {FadeTime / 1000.0:0.#}s";
+        var body = string.IsNullOrEmpty(Body) ? "(no water picked)" : Body;
+        return $"Set Water Level: {body} to {Level:0.##}{map} over {FadeTime / 1000.0:0.#}s";
     }
 }

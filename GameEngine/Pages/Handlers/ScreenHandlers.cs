@@ -123,20 +123,38 @@ public class TimeOfDayHandler(IGameDataService gameDataService, MapDayNight mapD
 }
 
 /// <summary>
-/// Set Water Level: moves a map's water level over the fade time (this map's eases while you watch, another map's is
-/// kept for when you get there). With wait for completion the page holds until this map's water has got there.
+/// Set Water Level: moves one body of water's level over the fade time (on this map it eases while you watch, on another
+/// map it's kept for when you get there). With wait for completion the page holds until this map's water has got there.
 /// </summary>
 public class WaterLevelHandler(IGameDataService gameDataService, IGameStateService gameStateService, MapWater mapWater) : ActionHandler<WaterLevelAction>
 {
     protected override ActionResult Start(PageRun run, WaterLevelAction action)
     {
-        if ((action.MapId ?? gameStateService.ActiveMap?.Guid) is not { } map) return ActionResult.Done;
+        if (string.IsNullOrEmpty(action.Body) || (action.MapId ?? gameStateService.ActiveMap?.Guid) is not { } map) return ActionResult.Done;
 
-        mapWater.Change(map, action.Level, gameDataService.Updates(action.FadeTime));
-        return action.WaitForCompletion && mapWater.IsChanging ? ActionResult.Busy : ActionResult.Done;
+        mapWater.Change(map, action.Body, action.Level, gameDataService.Updates(action.FadeTime));
+        return action.WaitForCompletion && mapWater.IsBodyChanging(action.Body) ? ActionResult.Busy : ActionResult.Done;
     }
 
-    protected override ActionResult Update(PageRun run, WaterLevelAction action) => mapWater.IsChanging ? ActionResult.Busy : ActionResult.Done;
+    protected override ActionResult Update(PageRun run, WaterLevelAction action) => mapWater.IsBodyChanging(action.Body) ? ActionResult.Busy : ActionResult.Done;
+}
+
+/// <summary>
+/// Water Splash: a splash at an entity's feet (or the player's), for something falling or jumping in. Nothing happens
+/// where it's dry.
+/// </summary>
+public class WaterSplashHandler(IGameDataService gameDataService, IGameStateService gameStateService, HitboxSystem hitboxSystem, MapWater mapWater)
+    : ActionHandler<WaterSplashAction>
+{
+    protected override ActionResult Start(PageRun run, WaterSplashAction action)
+    {
+        var entity = action.TargetsPlayer ? gameStateService.Player : gameStateService.Find(run, action.EntityId);
+        if (mapWater.Water is not { } water || entity is null || hitboxSystem.Main(entity) is not { } feet) return ActionResult.Done;
+
+        var scale = gameDataService.ScaleFactor;
+        water.Splash((float) ((feet.X + (feet.Width / 2.0)) / scale), (float) ((feet.Y + (feet.Height / 2.0)) / scale), (float) action.Size);
+        return ActionResult.Done;
+    }
 }
 
 /// <summary>

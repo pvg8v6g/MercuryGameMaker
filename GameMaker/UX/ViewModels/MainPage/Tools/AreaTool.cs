@@ -160,7 +160,12 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
         var area = new MapArea
         {
             Id = id,
-            Name = NewAreaType == MapAreaType.Area ? $"Area {id:000}" : string.Empty,
+            Name = NewAreaType switch
+            {
+                MapAreaType.Area => $"Area {id:000}",
+                MapAreaType.Water => $"Water {id:000}",
+                _ => string.Empty
+            },
             AreaType = NewAreaType,
             OffsetX = (int) bounds.X,
             OffsetY = (int) bounds.Y,

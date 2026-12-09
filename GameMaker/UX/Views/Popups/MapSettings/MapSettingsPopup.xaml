@@ -165,26 +165,13 @@
             <TextBlock Text="Water" FontWeight="Bold" />
             <TextBlock Foreground="{StaticResource LightGreyBrush}"
                        TextWrapping="Wrap"
-                       Text="Water fills the map's water areas (Areas mode). Each area sets its own depth, flow and shore. The level is in area levels: 0 is the ground, just under 0 is full to the brim, lower drains it." />
-            <Grid ColumnSpacing="10">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <NumberBox Header="Water Level"
-                         SmallChange="0.05"
-                         LargeChange="0.25"
-                         SpinButtonPlacementMode="Inline"
-                         Value="{x:Bind ViewModel.Editor.SelectedMap.Water.Level, Mode=TwoWay, FallbackValue=-0.15}"
-                         ToolTipService.ToolTip="Where the surface is, in area levels. -0.15 is a little under the ground. Lower it to drain the water." />
-              <ComboBox Grid.Column="1"
-                        Header="Style"
-                        HorizontalAlignment="Stretch"
-                        ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
-                        ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
-                        SelectedItem="{x:Bind ViewModel.Editor.SelectedMap.Water.Style, Mode=TwoWay}"
-                        ToolTipService.ToolTip="How the water looks: the sea, a clear river, a dark cave pool, a murky swamp or the Dam's cold grey." />
-            </Grid>
+                       Text="Water fills the map's water areas (Areas mode). Each area sets its own depth, flow, shore and water level; areas with the same name are one body of water. These settings are how all of the map's water looks." />
+            <ComboBox Header="Style"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
+                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                      SelectedItem="{x:Bind ViewModel.Editor.SelectedMap.Water.Style, Mode=TwoWay}"
+                      ToolTipService.ToolTip="How the water looks: the sea, a clear river, a dark cave pool, a murky swamp or the Dam's cold grey." />
             <CheckBox IsChecked="{x:Bind ViewModel.Editor.SelectedMap.Water.ShowRipples, Mode=TwoWay, FallbackValue='True'}"
                       behaviors:PointerCursorBehavior.CursorType="Hand"
                       ToolTipService.ToolTip="A web of light on the floor of the shallows along the shore.">

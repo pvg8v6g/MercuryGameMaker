@@ -217,7 +217,7 @@ public class SaveService(
             LocationTagsAdded = [.. gameStateService.LocationTagsAdded],
             TalkPacing = new Dictionary<Guid, string>(gameStateService.TalkPacing),
             SkitCooldown = gameStateService.SkitCooldown,
-            WaterLevels = new Dictionary<Guid, double>(gameStateService.WaterLevels)
+            WaterLevels = new Dictionary<string, double>(gameStateService.WaterLevels)
         };
     }
 
