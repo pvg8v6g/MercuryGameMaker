@@ -170,6 +170,41 @@
                                          Tooltip="Negative moves the line up (for long roots or a wide base), positive moves it down." />
           </StackPanel>
         </Border>
+
+        <!-- animation and water -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Movement and Water"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="A moving prop (swaying sea grass, a turning waterwheel) is a picture of its frames side by side, played in a loop."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+              <NumberBox Header="Frames"
+                         Width="140"
+                         Minimum="1"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Frames, Mode=TwoWay}" />
+              <NumberBox Header="Each Frame (ms)"
+                         Width="170"
+                         Minimum="1"
+                         SpinButtonPlacementMode="Inline"
+                         IsEnabled="{x:Bind ViewModel.IsAnimated, Mode=OneWay}"
+                         Value="{x:Bind ViewModel.FrameTime, Mode=TwoWay}" />
+            </StackPanel>
+            <CheckBox IsChecked="{x:Bind ViewModel.SelectedEntity.Underwater, Mode=TwoWay, FallbackValue=False}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand">
+              <StackPanel>
+                <TextBlock Text="Underwater" />
+                <TextBlock Text="Seaweed, rocks on the sea floor: drawn on the underlayment, so the water and its ripples move over it."
+                           Style="{StaticResource FieldCaptionStyle}" />
+              </StackPanel>
+            </CheckBox>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
   </Grid>

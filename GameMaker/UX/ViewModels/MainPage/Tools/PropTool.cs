@@ -2,6 +2,7 @@
 using Windows.Foundation;
 using GameLibrary.Commands;
 using GameLibrary.Models.GameMaps;
+using GameLibrary.Models.Props;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
 using GameLibrary.Services.Location;
@@ -114,8 +115,9 @@ public partial class PropTool(
         {
             if (ImagePath(prop.ImageName) is not { } path) continue;
 
-            var size = await Size(path);
-            var drawn = await graphicsService.GetPropImagePath(path, false, prop.BuryDepth, prop.BuryFeather);
+            // an animated prop shows its first frame
+            var size = await Size(path, prop);
+            var drawn = await graphicsService.GetPropImagePath(path, false, prop.BuryDepth, prop.BuryFeather, prop.FrameCount(), firstFrame: true);
             choices.Add(new PropChoiceModel(prop, path, await graphicsService.GetImage(drawn), size.Width, size.Height));
         }
 
@@ -372,7 +374,7 @@ public partial class PropTool(
     private async Task Flip(MapPropModel model)
     {
         model.Placed.Flip = !model.Placed.Flip;
-        if (ImagePath(model.Prop.ImageName) is { } path) model.ImagePath = await graphicsService.GetPropImagePath(path, model.Placed.Flip, model.Prop.BuryDepth, model.Prop.BuryFeather);
+        if (ImagePath(model.Prop.ImageName) is { } path) model.ImagePath = await graphicsService.GetPropImagePath(path, model.Placed.Flip, model.Prop.BuryDepth, model.Prop.BuryFeather, model.Prop.FrameCount());
         model.Refresh();
         editor.RebuildScene();
     }
@@ -394,8 +396,8 @@ public partial class PropTool(
         if (gameDataService.Props.ById(placed.PropGuid) is not { } prop) return null;
         if (ImagePath(prop.ImageName) is not { } path) return null;
 
-        var size = await Size(path);
-        var drawn = await graphicsService.GetPropImagePath(path, placed.Flip, prop.BuryDepth, prop.BuryFeather);
+        var size = await Size(path, prop);
+        var drawn = await graphicsService.GetPropImagePath(path, placed.Flip, prop.BuryDepth, prop.BuryFeather, prop.FrameCount());
         var model = new MapPropModel(placed, prop, drawn, size.Width, size.Height);
         model.Refresh();
         return model;
@@ -408,12 +410,16 @@ public partial class PropTool(
         return File.Exists(path) ? path : null;
     }
 
-    private async Task<Size> Size(string path)
+    // the size of one frame: an animated prop's picture is a strip of its frames side by side
+    private async Task<Size> Size(string path, Prop prop)
     {
-        if (_sizes.TryGetValue(path, out var size)) return size;
+        if (!_sizes.TryGetValue(path, out var size))
+        {
+            var (width, height) = await graphicsService.GetImageDimensions(path);
+            size = _sizes[path] = new Size(width, height);
+        }
 
-        var (width, height) = await graphicsService.GetImageDimensions(path);
-        return _sizes[path] = new Size(width, height);
+        return new Size(Math.Floor(size.Width / prop.FrameCount()), size.Height);
     }
 
     #endregion

@@ -82,6 +82,7 @@ public class MapScene(
     private readonly IEntitySystem[] _systems = [.. systems];
     private readonly List<SceneSprite> _mapImages = [];
     private readonly List<EnvironmentAnimation> _environments = [];
+    private readonly List<PropAnimation> _propAnimations = [];
     private readonly LightFlicker _flicker = new();
 
     // changing maps: fade out, load the map while the screen is black, fade back in
@@ -165,7 +166,7 @@ public class MapScene(
 
         var mapImages = await LoadMapImages(map);
         await mapShadow.Load(map);
-        var (propSprites, footprints) = await LoadProps(map);
+        var (propSprites, footprints, propAnimations) = await LoadProps(map);
         mapImages.AddRange(propSprites);
         var environments = await LoadEnvironments(map);
         foreach (var system in _systems) await system.Load(entities);
@@ -209,6 +210,8 @@ public class MapScene(
             _flicker.Set(mapImages.Where(x => FlickeringPaths(map).Contains(x.Picture.ImagePath)).Select(x => x.Picture));
             _environments.Clear();
             _environments.AddRange(environments);
+            _propAnimations.Clear();
+            _propAnimations.AddRange(propAnimations);
             Camera.Follow(null);
             mapWeather.Enter(map);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
@@ -318,13 +321,16 @@ public class MapScene(
     }
 
     // the props placed on the map: each one sorts with the characters by its base (where it meets the ground), and its
-    // footprint becomes collision like an area painted in the editor. A flat prop is drawn under everyone
-    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints)> LoadProps(GameMap map)
+    // footprint becomes collision like an area painted in the editor. A flat prop is drawn under everyone, an underwater
+    // prop on the underlayment under the ground and the water. An animated prop plays its strip of frames in a loop
+    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations)> LoadProps(GameMap map)
     {
         var scale = gameDataService.ScaleFactor;
         var folder = Path.Combine(locationService.GraphicsDirectory!, "Props");
+        var underlaymentZ = (int) (map.LayerOptions.FirstOrDefault(x => x.Type == MapLayerType.Underlayment)?.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z);
         var sprites = new List<SceneSprite>();
         var footprints = new List<MapArea>();
+        var animations = new List<PropAnimation>();
         foreach (var placed in map.Props)
         {
             if (gameDataService.Props.ById(placed.PropGuid) is not { ImageName: { } imageName } prop) continue;
@@ -332,26 +338,38 @@ public class MapScene(
             var path = Path.Combine(folder, imageName);
             if (!File.Exists(path)) continue;
 
-            // the base point is the bottom middle of the picture, everything below is unscaled map pixels
-            var (width, height) = await graphicsService.GetImageDimensions(path);
+            // the base point is the bottom middle of the picture (of one frame), everything below is unscaled map pixels
+            var frames = prop.FrameCount();
+            var (stripWidth, height) = await graphicsService.GetImageDimensions(path);
+            var width = Math.Floor(stripWidth / frames);
             var left = placed.X - width / 2.0;
             var top = placed.Y - height;
             var level = placed.Level ?? SurfaceLevel(map, placed.X, placed.Y);
-            sprites.Add(new SceneSprite(new PictureBox
+            var picture = new PictureBox
             {
                 // a flipped prop draws a mirrored copy of the picture, same size, so it stays where it was placed
-                ImagePath = await graphicsService.GetPropImagePath(path, placed.Flip, prop.BuryDepth, prop.BuryFeather),
-                Z = 0,
+                ImagePath = await graphicsService.GetPropImagePath(path, placed.Flip, prop.BuryDepth, prop.BuryFeather, frames),
+                Z = prop.Underwater ? underlaymentZ : 0,
                 ScaleX = (float) scale,
                 ScaleY = (float) scale
-            })
+            };
+            sprites.Add(new SceneSprite(picture)
             {
                 X = left * scale,
                 Y = top * scale,
                 Width = width,
                 Height = height,
-                SortY = prop.Flat ? null : (placed.Y + prop.SortOffset) * scale
+
+                // underwater props sort among themselves after the underlayment picture (which has none)
+                SortY = prop.Flat && !prop.Underwater ? null : (placed.Y + prop.SortOffset) * scale
             });
+            if (frames > 1)
+            {
+                var frameTime = Math.Max(1, prop.FrameTime);
+                var animation = new PropAnimation(picture, frames, width, height, frameTime, Random.Shared.NextDouble() * frames * frameTime);
+                animation.Start();
+                animations.Add(animation);
+            }
 
             foreach (var area in prop.Footprint)
             {
@@ -368,7 +386,7 @@ public class MapScene(
             }
         }
 
-        return (sprites, footprints);
+        return (sprites, footprints, animations);
     }
 
     // a prop is on the level of the highest surface its base point is on (a crate on a raised platform), the ground otherwise.
@@ -594,6 +612,7 @@ public class MapScene(
         if (!paused)
         {
             foreach (var environment in _environments) environment.Update();
+            foreach (var prop in _propAnimations) prop.Update(gameDataService.FrameRate);
         }
 
         // firelight keeps moving even while the map is paused

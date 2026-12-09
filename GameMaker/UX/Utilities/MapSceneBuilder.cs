@@ -1,4 +1,5 @@
 using Windows.Foundation;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
 using GameMaker.UX.Models.MainPage;
 
@@ -33,12 +34,14 @@ public static class MapSceneBuilder
             entity.Picture = scene.Add(path, x, y, entity.DrawZ, rect);
         }
 
-        // props stand with the characters (same z) sorted by their base, flat props sit just under everyone
+        // props stand with the characters (same z) sorted by their base, flat props sit just under everyone and underwater
+        // props lie on the underlayment, under the ground and the water. An animated prop shows its first frame
+        var underlaymentZ = layers.FirstOrDefault(x => x.Layer.Type == MapLayerType.Underlayment)?.Layer.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z;
         foreach (var prop in props)
         {
-            var z = prop.Prop.Flat ? -0.5 : 0.0;
+            var z = prop.Prop.Underwater ? underlaymentZ : prop.Prop.Flat ? -0.5 : 0.0;
             prop.Picture = scene.Add(prop.ImagePath, prop.X, prop.Y, z, new Rect(0, 0, prop.ImageWidth, prop.ImageHeight),
-                sortBottom: prop.Prop.Flat ? null : prop.SortBottom);
+                sortBottom: prop.Prop.Flat && !prop.Prop.Underwater ? null : prop.SortBottom);
         }
     }
 

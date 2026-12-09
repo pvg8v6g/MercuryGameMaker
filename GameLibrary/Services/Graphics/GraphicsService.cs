@@ -319,18 +319,22 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
     // buried in the ground uses a copy made once and cached (remade when the original changes). The copy keeps the
     // original size, a buried prop just has its bottom cut away and the line above it faded, so nothing moves.
     // The cache sits in a short folder on purpose, see PriPathGuard
-    public async Task<string> GetPropImagePath(string imagePath, bool flip, int bury, int feather)
+    // An animated prop is a strip of frames side by side: a flipped one mirrors each frame where it is, so the frames
+    // keep their order, and firstFrame cuts out just the first frame (the editor's palette and ghost)
+    public async Task<string> GetPropImagePath(string imagePath, bool flip, int bury, int feather, int frames = 1, bool firstFrame = false)
     {
         bury = Math.Max(0, bury);
         feather = Math.Max(0, feather);
-        if (!flip && bury == 0) return imagePath;
+        frames = Math.Max(1, frames);
+        firstFrame &= frames > 1;
+        if (!flip && bury == 0 && !firstFrame) return imagePath;
 
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MercuryGameMaker", "cache", "props");
         Directory.CreateDirectory(cache);
 
         // the full path decides the name, two games can have a tree_oak.png that look nothing alike
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(imagePath).ToLowerInvariant())))[..12];
-        var processed = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(imagePath)}_{hash}_{(flip ? "f" : "n")}_{bury}_{feather}.png");
+        var processed = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(imagePath)}_{hash}_{(flip ? "f" : "n")}_{bury}_{feather}{(frames > 1 ? $"_x{frames}" : "")}{(firstFrame ? "_first" : "")}.png");
         if (File.Exists(processed) && File.GetLastWriteTimeUtc(processed) >= File.GetLastWriteTimeUtc(imagePath)) return processed;
 
         var source = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(imagePath));
@@ -340,21 +344,57 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
             var pixelData = await decoder.GetPixelDataAsync(
                 BitmapPixelFormat.Bgra8,
                 BitmapAlphaMode.Straight,
-                new BitmapTransform { Flip = flip ? BitmapFlip.Horizontal : BitmapFlip.None },
+                new BitmapTransform { Flip = flip && frames == 1 ? BitmapFlip.Horizontal : BitmapFlip.None },
                 ExifOrientationMode.IgnoreExifOrientation,
                 ColorManagementMode.DoNotColorManage);
             var pixels = pixelData.DetachPixelData();
-            Bury(pixels, (int) decoder.PixelWidth, (int) decoder.PixelHeight, bury, feather);
+            var width = (int) decoder.PixelWidth;
+            var height = (int) decoder.PixelHeight;
+            if (flip && frames > 1) FlipFrames(pixels, width, height, frames);
+            Bury(pixels, width, height, bury, feather);
+            var outWidth = width;
+            if (firstFrame)
+            {
+                outWidth = width / frames;
+                pixels = Crop(pixels, width, outWidth, height);
+            }
 
             var folder = await StorageFolder.GetFolderFromPathAsync(cache);
             var target = await folder.CreateFileAsync(Path.GetFileName(processed), CreationCollisionOption.ReplaceExisting);
             using var output = await target.OpenAsync(FileAccessMode.ReadWrite);
             var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
-            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, decoder.PixelWidth, decoder.PixelHeight, 96, 96, pixels);
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, (uint) outWidth, (uint) height, 96, 96, pixels);
             await encoder.FlushAsync();
         }
 
         return processed;
+    }
+
+    // mirrors every frame of a strip inside its own cell
+    private static void FlipFrames(byte[] bgra, int width, int height, int frames)
+    {
+        var cell = width / frames;
+        for (var y = 0; y < height; y++)
+        {
+            for (var frame = 0; frame < frames; frame++)
+            {
+                var left = frame * cell;
+                for (var x = 0; x < cell / 2; x++)
+                {
+                    var a = (y * width + left + x) * 4;
+                    var b = (y * width + left + cell - 1 - x) * 4;
+                    for (var i = 0; i < 4; i++) (bgra[a + i], bgra[b + i]) = (bgra[b + i], bgra[a + i]);
+                }
+            }
+        }
+    }
+
+    // the left part of a picture, outWidth wide
+    private static byte[] Crop(byte[] bgra, int width, int outWidth, int height)
+    {
+        var result = new byte[outWidth * height * 4];
+        for (var y = 0; y < height; y++) Array.Copy(bgra, y * width * 4, result, y * outWidth * 4, outWidth * 4);
+        return result;
     }
 
     // the bottom rows go, the rows above fade in from nothing to solid (smoothly, so there's no visible line)

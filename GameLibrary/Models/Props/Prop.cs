@@ -49,5 +49,35 @@ public partial class Prop : BaseModel
         set => SetField(ref field, value);
     }
 
+    // an animated prop (swaying sea grass, a turning waterwheel) is a strip of equal frames side by side in one
+    // picture, played in a loop. 1 is a still picture
+    public int Frames
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1;
+
+    // how long each frame shows, in milliseconds
+    public int FrameTime
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 120;
+
+    // underwater props (seaweed, rocks on the sea floor) are drawn on the underlayment, under the ground, the water
+    // and its ripples, so the water moves over them. They never sort with the characters
+    public bool Underwater
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    #endregion
+
+    #region Methods
+
+    // the frame count, never less than one
+    public int FrameCount() => Math.Max(1, Frames);
+
     #endregion
 }

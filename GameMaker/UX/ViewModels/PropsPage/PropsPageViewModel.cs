@@ -68,6 +68,35 @@ public class PropsPageViewModel(
         }
     }
 
+    // an animated prop's picture is a strip of this many frames side by side, 1 is a still picture
+    public double Frames
+    {
+        get => SelectedEntity?.Frames ?? 1;
+        set
+        {
+            if (SelectedEntity is null || double.IsNaN(value)) return;
+            SelectedEntity.Frames = (int) Math.Max(1, value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAnimated));
+            RefreshImage().Forget();
+        }
+    }
+
+    // how long each frame shows, in milliseconds
+    public double FrameTime
+    {
+        get => SelectedEntity?.FrameTime ?? 120;
+        set
+        {
+            if (SelectedEntity is null || double.IsNaN(value)) return;
+            SelectedEntity.FrameTime = (int) Math.Max(1, value);
+            OnPropertyChanged();
+            RefreshInsights();
+        }
+    }
+
+    public bool IsAnimated => SelectedEntity?.Frames > 1;
+
     public CroppedImage? PropImage
     {
         get;
@@ -178,6 +207,9 @@ public class PropsPageViewModel(
         OnPropertyChanged(nameof(ImageName));
         OnPropertyChanged(nameof(BuryDepth));
         OnPropertyChanged(nameof(BuryFeather));
+        OnPropertyChanged(nameof(Frames));
+        OnPropertyChanged(nameof(FrameTime));
+        OnPropertyChanged(nameof(IsAnimated));
         Footprint = SelectedEntity?.Footprint ?? [];
         await RefreshImage();
     }
@@ -245,7 +277,13 @@ public class PropsPageViewModel(
 
         var parts = new List<string>();
         if (_imageSize is { } size) parts.Add($"A {size.Width:0} by {size.Height:0} pixel picture.");
-        if (prop.Flat) parts.Add("Flat: it's drawn under every character and walked over.");
+        if (prop.FrameCount() > 1)
+        {
+            parts.Add($"It plays {prop.FrameCount()} frames in a loop, {prop.FrameCount() * Math.Max(1, prop.FrameTime) / 1000.0:0.#} seconds round, each placed copy starting somewhere else in it.");
+        }
+
+        if (prop.Underwater) parts.Add("Underwater: it lies on the underlayment, under the ground and the water.");
+        else if (prop.Flat) parts.Add("Flat: it's drawn under every character and walked over.");
         else
         {
             parts.Add(prop.Footprint.Count == 0
@@ -288,11 +326,14 @@ public class PropsPageViewModel(
         var path = name.IsNullOrEmpty() ? null : Path.Combine(PropsFolderPath, name!);
         if (path is not null && File.Exists(path))
         {
-            var (width, height) = await graphicsService.GetImageDimensions(path);
+            // an animated prop is sized, previewed and given its footprint by its first frame
+            var frames = SelectedEntity!.FrameCount();
+            var (stripWidth, height) = await graphicsService.GetImageDimensions(path);
+            var width = Math.Floor(stripWidth / frames);
             _imageSize = new Size(width, height);
-            ImageSizeText = $"{width:0} x {height:0} px";
+            ImageSizeText = frames > 1 ? $"{frames} frames of {width:0} x {height:0} px" : $"{width:0} x {height:0} px";
             // shown the way the map draws it, with its bottom buried in the ground
-            var drawn = await graphicsService.GetPropImagePath(path, false, SelectedEntity!.BuryDepth, SelectedEntity.BuryFeather);
+            var drawn = await graphicsService.GetPropImagePath(path, false, SelectedEntity.BuryDepth, SelectedEntity.BuryFeather, frames, firstFrame: true);
             PropImage = new CroppedImage { ImagePath = drawn, ImageSource = await graphicsService.GetImage(drawn), Rect = new Rect(0, 0, width, height) };
         }
 
