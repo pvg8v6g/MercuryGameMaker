@@ -113,6 +113,21 @@ public partial class MapArea : Area
         set => SetField(ref field, value);
     } = -0.15;
 
+    // how the water looks: the sea, a clear river, a dark cave pool, a murky swamp or the Dam's cold grey. Shared by a
+    // body of water like its level
+    public WaterStylePreset WaterStyle
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // a web of light on the floor of the shallows along the shore. Shared by a body of water like its level
+    public bool ShowRipples
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
 
     // location tags (DialogueSystem.md 3.4), such as camp or no_talk: on while the player stands in the area
     public ObservableCollection<string> Tags { get; init; } = [];

@@ -155,7 +155,18 @@
                   Visibility="{x:Bind ViewModel.SelectedArea.IsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
         <TextBlock Foreground="{StaticResource LightGreyBrush}"
                    TextWrapping="Wrap"
-                   Text="Water areas with the same name are one body of water: they share their water level and fill and drain together (a canal and its lake drawn as a few rectangles). Give areas different names to drain them separately." />
+                   Text="Water areas with the same name are one body of water: they share their water level, style and ripples, and fill and drain together (a canal and its lake drawn as a few rectangles). Give areas different names to drain them separately." />
+        <ComboBox Header="Style"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.SelectedArea.Area.WaterStyle, Mode=TwoWay}"
+                  ToolTipService.ToolTip="How the water looks: the sea, a clear river, a dark cave pool, a murky swamp or the Dam's cold grey." />
+        <CheckBox IsChecked="{x:Bind ViewModel.SelectedArea.Area.ShowRipples, Mode=TwoWay, FallbackValue='True'}"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="A web of light on the floor of the shallows along the shore.">
+          Shoreline ripples
+        </CheckBox>
         <NumberBox Header="Water Level"
                    SmallChange="0.05"
                    LargeChange="0.25"

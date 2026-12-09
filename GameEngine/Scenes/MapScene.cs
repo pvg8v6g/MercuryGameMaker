@@ -184,11 +184,12 @@ public class MapScene(
         renderer.Preload(preload);
         mapImages.AddRange(LoadHeatHazes(map));
 
-        // the water in the map's water areas, drawn from code above the underlayment and under the ground
+        // the water in the map's water areas (one for each look they have), drawn from code above the underlayment and
+        // under the ground
         var mapPixelWidth = map.Width * gameDataService.GridSize;
         var mapPixelHeight = map.Height * gameDataService.GridSize;
-        var water = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor);
-        if (water is not null) mapImages.Add(new SceneSprite(water));
+        var waters = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor);
+        mapImages.AddRange(waters.Select(x => new SceneSprite(x.Water)));
 
         lock (_lock)
         {
@@ -222,7 +223,7 @@ public class MapScene(
             _propAnimations.AddRange(propAnimations);
             Camera.Follow(null);
             mapWeather.Enter(map);
-            mapWater.Enter(map, water);
+            mapWater.Enter(map, waters);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
 
             // a transfer stays paused until the new map has faded in, the first map of the game starts straight away

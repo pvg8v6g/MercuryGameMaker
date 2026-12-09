@@ -26,7 +26,7 @@ public class WaterSplashSystem(IGameDataService gameDataService, HitboxSystem hi
 
     public void Update(MapEntity entity)
     {
-        if (mapWater.Water is not { } water || entity.IsErased || entity.GetModule<PositionModule>() is null) return;
+        if (!mapWater.HasWater || entity.IsErased || entity.GetModule<PositionModule>() is null) return;
         if (hitboxSystem.Main(entity) is not { } feet) return;
 
         // the middle of the feet, in unscaled map pixels like the water
@@ -37,7 +37,7 @@ public class WaterSplashSystem(IGameDataService gameDataService, HitboxSystem hi
         if (state.Placed is not { } last)
         {
             state.Placed = (x, y);
-            state.InWater = water.DepthAt((float) x, (float) y) > Wading;
+            state.InWater = mapWater.DepthAt((float) x, (float) y) > Wading;
             return;
         }
 
@@ -48,22 +48,22 @@ public class WaterSplashSystem(IGameDataService gameDataService, HitboxSystem hi
         {
             state.Placed = (x, y);
             state.Walked = 0;
-            state.InWater = water.DepthAt((float) x, (float) y) > Wading;
+            state.InWater = mapWater.DepthAt((float) x, (float) y) > Wading;
             return;
         }
 
         state.Placed = (x, y);
         state.Walked += moved;
-        var depth = water.DepthAt((float) x, (float) y);
+        var depth = mapWater.DepthAt((float) x, (float) y);
         var inWater = depth > Wading;
         if (inWater && !state.InWater)
         {
-            water.Splash((float) x, (float) y, 0.45f);
+            mapWater.Splash((float) x, (float) y, 0.45f);
             state.Walked = 0;
         }
         else if (inWater && state.Walked >= Stride)
         {
-            water.Splash((float) x, (float) y, 0.25f + Math.Min(0.25f, depth * 0.4f));
+            mapWater.Splash((float) x, (float) y, 0.25f + Math.Min(0.25f, depth * 0.4f));
             state.Walked = 0;
         }
 

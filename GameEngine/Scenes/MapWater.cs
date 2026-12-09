@@ -7,25 +7,27 @@ using MercuryLibrary.ImageComponents;
 namespace GameEngine.Scenes;
 
 /// <summary>
-/// The water of the map that's up, and the levels of its bodies of water (water areas sharing a name). Set Water Level
-/// eases one body to a new height over a number of updates so the player can watch it drain or fill; a level set on
-/// another map is simply kept for when the player gets there. Every level a page has set is kept in the game state (and
-/// the save) by map and body, and a map uses it when it loads in place of the level the editor gave that body.
+/// The water of the map that's up (one for each look its water areas have) and the levels of its bodies of water (water
+/// areas sharing a name). Set Water Level eases one body to a new height over a number of updates so the player can
+/// watch it drain or fill; a level set on another map is simply kept for when the player gets there. Every level a page
+/// has set is kept in the game state (and the save) by map and body, and a map uses it when it loads in place of the
+/// level the editor gave that body.
 /// </summary>
 public class MapWater(IGameStateService gameStateService)
 {
     #region Fields
 
     private readonly Dictionary<string, LevelChange> _changes = [];
+    private readonly Dictionary<string, Water> _bodies = [];
+    private readonly List<SceneSprite> _sprays = [];
+    private Water[] _waters = [];
     private Guid _map;
-    private SceneSprite? _spray;
 
     #endregion
 
     #region Properties
 
-    // the water of the map that's up, none when it has no water areas
-    public Water? Water { get; private set; }
+    public bool HasWater => _waters.Length > 0;
 
     public bool IsChanging => _changes.Count > 0;
 
@@ -39,21 +41,34 @@ public class MapWater(IGameStateService gameStateService)
     public bool IsBodyChanging(string body) => _changes.ContainsKey(body);
 
     // a map just loaded: each body starts at the level a page left it at, if one did, with the ground dry
-    public void Enter(GameMap map, Water? water)
+    public void Enter(GameMap map, IReadOnlyList<(WaterLook Look, Water Water)> waters)
     {
-        Water = water;
         _map = map.Guid;
         _changes.Clear();
-        _spray = water is null ? null : new SceneSprite(water.Spray);
-        if (water is null) return;
+        _bodies.Clear();
+        _sprays.Clear();
+        _waters = [.. waters.Select(x => x.Water)];
+        foreach (var water in _waters)
+        {
+            var spray = new SceneSprite(water.Spray);
+            spray.Picture.Z = WaterBuilder.SprayZ;
+            _sprays.Add(spray);
+        }
 
-        _spray!.Picture.Z = WaterBuilder.SprayZ;
-        foreach (var (body, _) in WaterBuilder.Bodies(map))
+        // each body is drawn by the water of its areas' look
+        foreach (var area in map.Areas.Where(WaterBuilder.IsWater))
+        {
+            var body = WaterBuilder.Body(area);
+            var look = WaterBuilder.Look(area);
+            if (!_bodies.ContainsKey(body) && waters.FirstOrDefault(x => x.Look == look).Water is { } water) _bodies[body] = water;
+        }
+
+        foreach (var (body, water) in _bodies)
         {
             if (gameStateService.WaterLevels.TryGetValue(Key(map.Guid, body), out var level)) water.SetLevel(body, (float) level);
         }
 
-        water.DryOut();
+        foreach (var water in _waters) water.DryOut();
     }
 
     // Set Water Level: a body on the map that's up eases there over this many updates, one on any other map just keeps
@@ -61,35 +76,47 @@ public class MapWater(IGameStateService gameStateService)
     public void Change(Guid map, string body, double level, int updates)
     {
         gameStateService.WaterLevels[Key(map, body)] = level;
-        if (Water is null || map != _map) return;
+        if (map != _map || !_bodies.TryGetValue(body, out var water)) return;
 
         if (updates <= 0)
         {
-            Water.SetLevel(body, (float) level);
+            water.SetLevel(body, (float) level);
             _changes.Remove(body);
             return;
         }
 
-        _changes[body] = new LevelChange(Water.LevelOf(body), level, updates);
+        _changes[body] = new LevelChange(water.LevelOf(body), level, updates);
     }
 
     // one update of every level change, eased in and out
     public void Update()
     {
-        if (Water is null) return;
-
         foreach (var (body, change) in _changes.ToArray())
         {
             change.Elapsed++;
             var t = (double) change.Elapsed / change.Updates;
             var eased = t * t * (3 - (2 * t));
-            Water.SetLevel(body, (float) (change.From + ((change.To - change.From) * eased)));
+            if (_bodies.TryGetValue(body, out var water)) water.SetLevel(body, (float) (change.From + ((change.To - change.From) * eased)));
             if (change.Elapsed >= change.Updates) _changes.Remove(body);
         }
     }
 
+    // how deep the water is at a point (unscaled map pixels), 0 or less where it's dry
+    public float DepthAt(float x, float y) => _waters.Length == 0 ? 0 : _waters.Max(water => water.DepthAt(x, y));
+
+    // a splash in whichever water is at the point, nothing where it's dry
+    public bool Splash(float x, float y, float size)
+    {
+        foreach (var water in _waters)
+        {
+            if (water.DepthAt(x, y) > 0) return water.Splash(x, y, size);
+        }
+
+        return false;
+    }
+
     // the drops splashes throw up, drawn over the characters
-    public IEnumerable<SceneSprite> Sprites() => _spray is null ? [] : [_spray];
+    public IEnumerable<SceneSprite> Sprites() => _sprays;
 
     #endregion
 

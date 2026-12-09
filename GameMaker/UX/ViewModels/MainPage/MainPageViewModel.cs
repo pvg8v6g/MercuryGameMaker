@@ -50,8 +50,8 @@ public partial class MainPageViewModel(
 
     private readonly Dictionary<Guid, MapTreeNode> _nodes = [];
 
-    // the map's water, kept between rebuilds so a settings change only updates it
-    private Water? _water;
+    // the map's water, one for each look its water areas have, kept between rebuilds so a change only updates it
+    private readonly Dictionary<WaterLook, Water> _waters = [];
     private GameMap? _watchedMap;
     private bool _syncingWater;
     private bool _rebuildingTree;
@@ -764,7 +764,7 @@ public partial class MainPageViewModel(
                 ShowEnvironments ? Map.Environments.Where(x => x.IsOn) : [],
                 Entities,
                 PropTool.Props,
-                ShowEnvironments ? MapWater() : null,
+                ShowEnvironments ? MapWaters() : [],
                 MapPixelWidth,
                 MapPixelHeight,
                 TileSize);
@@ -788,36 +788,36 @@ public partial class MainPageViewModel(
         PathTool.Refresh();
     }
 
-    // the water of the map's water areas, drawn just as the game draws it. None when the map has no water areas
-    private Water? MapWater()
+    // the water of the map's water areas, one for each look, drawn just as the game draws it
+    private Water[] MapWaters()
     {
-        if (SelectedMap is not { } map || !WaterBuilder.HasWater(map))
+        var looks = SelectedMap is { } map ? WaterBuilder.Looks(map) : [];
+        foreach (var gone in _waters.Keys.Except(looks).ToArray()) _waters.Remove(gone);
+        if (SelectedMap is not { } selected) return [];
+
+        foreach (var look in looks)
         {
-            _water = null;
-            return null;
+            if (!_waters.TryGetValue(look, out var water)) _waters[look] = water = new Water { Z = WaterBuilder.Z };
+            WaterBuilder.Apply(water, selected, look, MapPixelWidth, MapPixelHeight, 1.0);
+            water.DryOut();
         }
 
-        _water ??= new Water { Z = WaterBuilder.Z };
-        WaterBuilder.Apply(_water, map, MapPixelWidth, MapPixelHeight, 1.0);
-        _water.DryOut();
-        return _water;
+        return [.. looks.Select(x => _waters[x])];
     }
 
-    // changing the water settings or a water area redraws the water straight away
+    // changing a water area redraws the water straight away
     private void WatchWater(GameMap? map)
     {
         if (_watchedMap is not null)
         {
-            _watchedMap.Water.PropertyChanged -= OnWaterChanged;
             _watchedMap.Areas.CollectionChanged -= OnAreasChanged;
             foreach (var area in _watchedMap.Areas) area.PropertyChanged -= OnWaterChanged;
         }
 
-        _water = null;
+        _waters.Clear();
         _watchedMap = map;
         if (map is null) return;
 
-        map.Water.PropertyChanged += OnWaterChanged;
         map.Areas.CollectionChanged += OnAreasChanged;
         foreach (var area in map.Areas) area.PropertyChanged += OnWaterChanged;
     }
@@ -835,8 +835,8 @@ public partial class MainPageViewModel(
         RefreshWater();
     }
 
-    // water areas with the same name are one body of water with one level: a level typed into one goes to all of them,
-    // and an area renamed into a body takes that body's level
+    // water areas with the same name are one body of water with one level, style and ripples: a change to one goes to
+    // all of them, and an area renamed into a body takes the body's
     private void KeepBodyLevel(MapArea area, string? property)
     {
         if (_syncingWater || _watchedMap is not { } map) return;
@@ -848,13 +848,22 @@ public partial class MainPageViewModel(
         _syncingWater = true;
         try
         {
-            if (property == nameof(MapArea.WaterLevel))
+            switch (property)
             {
-                foreach (var other in others) other.WaterLevel = area.WaterLevel;
-            }
-            else if (property is nameof(MapArea.Name) or nameof(MapArea.AreaType))
-            {
-                area.WaterLevel = others[0].WaterLevel;
+                case nameof(MapArea.WaterLevel):
+                    foreach (var other in others) other.WaterLevel = area.WaterLevel;
+                    break;
+                case nameof(MapArea.WaterStyle):
+                    foreach (var other in others) other.WaterStyle = area.WaterStyle;
+                    break;
+                case nameof(MapArea.ShowRipples):
+                    foreach (var other in others) other.ShowRipples = area.ShowRipples;
+                    break;
+                case nameof(MapArea.Name) or nameof(MapArea.AreaType):
+                    area.WaterLevel = others[0].WaterLevel;
+                    area.WaterStyle = others[0].WaterStyle;
+                    area.ShowRipples = others[0].ShowRipples;
+                    break;
             }
         }
         finally
@@ -863,21 +872,23 @@ public partial class MainPageViewModel(
         }
     }
 
-    // water appearing or going away changes the scene, anything else only changes the water
+    // a look appearing or going away changes the scene, anything else only changes the water
     private void RefreshWater()
     {
         if (SelectedMap is not { } map) return;
 
-        var hasWater = ShowEnvironments && WaterBuilder.HasWater(map);
-        if (hasWater != (_water is not null) || (hasWater && !Scene.Sprites.Contains(_water!)))
+        var looks = ShowEnvironments ? WaterBuilder.Looks(map) : [];
+        if (!looks.ToHashSet().SetEquals(_waters.Keys) || _waters.Values.Any(x => !Scene.Sprites.Contains(x)))
         {
             RebuildScene();
             return;
         }
 
-        if (_water is null) return;
-        WaterBuilder.Apply(_water, map, MapPixelWidth, MapPixelHeight, 1.0);
-        _water.DryOut();
+        foreach (var (look, water) in _waters)
+        {
+            WaterBuilder.Apply(water, map, look, MapPixelWidth, MapPixelHeight, 1.0);
+            water.DryOut();
+        }
     }
 
     private void RebuildModels()

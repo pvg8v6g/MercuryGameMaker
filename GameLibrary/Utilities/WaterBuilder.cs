@@ -8,10 +8,17 @@ using MercuryLibrary.ImageComponents;
 namespace GameLibrary.Utilities;
 
 /// <summary>
-/// Turns a map's water areas and water settings into the water the canvas draws, the same way in the game and in the
-/// editor. Each water area becomes a stretch of water whose banks are at the area's level and whose floor is its depth
-/// below them, running its flow direction at its speed, with a sloping shore of its shore width. Water areas with the
-/// same name are one body of water: they share one level and fill and drain together.
+/// How a water area looks: its style and whether it has shoreline ripples. A map's water areas with the same look are
+/// drawn as one water, so a map with a clear river and a murky swamp draws two.
+/// </summary>
+public sealed record WaterLook(WaterStylePreset Style, bool ShowRipples);
+
+/// <summary>
+/// Turns a map's water areas into the water the canvas draws, the same way in the game and in the editor. Each water area
+/// becomes a stretch of water whose banks are at the area's level and whose floor is its depth below them, running its
+/// flow direction at its speed, with a sloping shore of its shore width, its own water level, style and ripples. Water
+/// areas with the same name are one body of water: they share their level, style and ripples, and fill and drain
+/// together. Everything about the water is on the areas; the map has no water settings.
 /// </summary>
 public static class WaterBuilder
 {
@@ -34,35 +41,46 @@ public static class WaterBuilder
     // the body of water an area belongs to: its name, or one of its own when it has none
     public static string Body(MapArea area) => string.IsNullOrWhiteSpace(area.Name) ? $"#{area.Id}" : area.Name.Trim();
 
+    public static WaterLook Look(MapArea area) => new(area.WaterStyle, area.ShowRipples);
+
     // every body of water on the map with its level (the first of its areas' levels), in the order the areas were drawn
     public static IReadOnlyList<(string Body, double Level)> Bodies(GameMap map)
     {
         return [.. map.Areas.Where(IsWater).GroupBy(Body).Select(x => (x.Key, x.First().WaterLevel))];
     }
 
-    // the map's water, sized to the map (pixels) and drawn at the game's scale. Null when the map has no water areas
-    public static Water? Create(GameMap map, double mapWidth, double mapHeight, double scale)
-    {
-        if (!HasWater(map)) return null;
+    // the looks the map's water areas have, one water is drawn for each
+    public static IReadOnlyList<WaterLook> Looks(GameMap map) => [.. map.Areas.Where(IsWater).Select(Look).Distinct()];
 
-        var water = new Water { Z = Z };
-        Apply(water, map, mapWidth, mapHeight, scale);
-        water.DryOut();
-        return water;
+    // the map's water, one for each look, sized to the map (pixels) and drawn at the game's scale. Empty when the map
+    // has no water areas
+    public static IReadOnlyList<(WaterLook Look, Water Water)> Create(GameMap map, double mapWidth, double mapHeight, double scale)
+    {
+        return
+        [
+            .. Looks(map).Select(look =>
+            {
+                var water = new Water { Z = Z };
+                Apply(water, map, look, mapWidth, mapHeight, scale);
+                water.DryOut();
+                return (look, water);
+            })
+        ];
     }
 
-    // brings the water up to date with the map's water areas and settings, each body at the level the editor gave it
-    public static void Apply(Water water, GameMap map, double mapWidth, double mapHeight, double scale)
+    // brings one look's water up to date with the map's water areas of that look, each body at the level the editor gave it
+    public static void Apply(Water water, GameMap map, WaterLook look, double mapWidth, double mapHeight, double scale)
     {
+        var areas = map.Areas.Where(x => IsWater(x) && Look(x) == look).ToArray();
         water.Width = (float) mapWidth;
         water.Height = (float) mapHeight;
         water.ScaleX = (float) scale;
         water.ScaleY = (float) scale;
-        water.Regions = [.. map.Areas.Where(IsWater).Select(Region)];
-        water.Style = Style(map.Water.Style);
-        water.ShowRipples = map.Water.ShowRipples;
+        water.Regions = [.. areas.Select(Region)];
+        water.Style = Style(look.Style);
+        water.ShowRipples = look.ShowRipples;
         water.ClearLevels();
-        foreach (var (body, level) in Bodies(map)) water.SetLevel(body, (float) level);
+        foreach (var body in areas.GroupBy(Body)) water.SetLevel(body.Key, (float) body.First().WaterLevel);
     }
 
     public static WaterStyle Style(WaterStylePreset preset) => preset switch

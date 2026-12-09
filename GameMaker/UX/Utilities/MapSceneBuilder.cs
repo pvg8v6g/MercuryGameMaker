@@ -21,14 +21,14 @@ public static class MapSceneBuilder
         IEnumerable<MapEnvironmentModel> environments,
         IEnumerable<MapEntityModel> entities,
         IEnumerable<MapPropModel> props,
-        Water? water,
+        IEnumerable<Water> waters,
         double mapWidth,
         double mapHeight,
         int tileSize)
     {
         foreach (var layer in layers) scene.AddImage(layer.Layer, layer.ImagePath);
         foreach (var environment in environments) AddEnvironment(scene, environment, mapWidth, mapHeight);
-        if (water is not null) scene.AddDrawn(water, WaterBuilder.Z);
+        foreach (var water in waters) scene.AddDrawn(water, WaterBuilder.Z);
 
         foreach (var entity in entities)
         {

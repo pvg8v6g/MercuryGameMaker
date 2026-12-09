@@ -162,22 +162,6 @@
                      Text="{x:Bind ViewModel.Editor.SelectedMap.TagsText, Mode=TwoWay, FallbackValue=''}"
                      ToolTipService.ToolTip="Words that describe this place, with commas between them. Conversations can be kept to (or away from) places by their tags, and the no-talk tag (Relationships page) stops talking here." />
 
-            <TextBlock Text="Water" FontWeight="Bold" />
-            <TextBlock Foreground="{StaticResource LightGreyBrush}"
-                       TextWrapping="Wrap"
-                       Text="Water fills the map's water areas (Areas mode). Each area sets its own depth, flow, shore and water level; areas with the same name are one body of water. These settings are how all of the map's water looks." />
-            <ComboBox Header="Style"
-                      HorizontalAlignment="Stretch"
-                      ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
-                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
-                      SelectedItem="{x:Bind ViewModel.Editor.SelectedMap.Water.Style, Mode=TwoWay}"
-                      ToolTipService.ToolTip="How the water looks: the sea, a clear river, a dark cave pool, a murky swamp or the Dam's cold grey." />
-            <CheckBox IsChecked="{x:Bind ViewModel.Editor.SelectedMap.Water.ShowRipples, Mode=TwoWay, FallbackValue='True'}"
-                      behaviors:PointerCursorBehavior.CursorType="Hand"
-                      ToolTipService.ToolTip="A web of light on the floor of the shallows along the shore.">
-              Shoreline ripples
-            </CheckBox>
-
             <TextBlock Text="Weather" FontWeight="Bold" />
             <TextBlock Foreground="{StaticResource LightGreyBrush}"
                        TextWrapping="Wrap"

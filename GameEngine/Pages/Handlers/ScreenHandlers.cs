@@ -149,10 +149,10 @@ public class WaterSplashHandler(IGameDataService gameDataService, IGameStateServ
     protected override ActionResult Start(PageRun run, WaterSplashAction action)
     {
         var entity = action.TargetsPlayer ? gameStateService.Player : gameStateService.Find(run, action.EntityId);
-        if (mapWater.Water is not { } water || entity is null || hitboxSystem.Main(entity) is not { } feet) return ActionResult.Done;
+        if (!mapWater.HasWater || entity is null || hitboxSystem.Main(entity) is not { } feet) return ActionResult.Done;
 
         var scale = gameDataService.ScaleFactor;
-        water.Splash((float) ((feet.X + (feet.Width / 2.0)) / scale), (float) ((feet.Y + (feet.Height / 2.0)) / scale), (float) action.Size);
+        mapWater.Splash((float) ((feet.X + (feet.Width / 2.0)) / scale), (float) ((feet.Y + (feet.Height / 2.0)) / scale), (float) action.Size);
         return ActionResult.Done;
     }
 }
