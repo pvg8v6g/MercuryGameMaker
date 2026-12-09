@@ -483,6 +483,46 @@
                   ToolTipService.ToolTip="The page waits until the fade is done" />
       </StackPanel>
 
+      <StackPanel x:Name="WaterLevelPanel" x:Load="{x:Bind ViewModel.IsWaterLevel}" Spacing="10">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Moves a map's water up or down over the fade time, so the player watches it drain or fill. The level is in area levels like the map's Water settings: 0 is the ground, -0.15 is full, lower drains it. It stays as set, in the save too, until another Set Water Level." />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ComboBox Header="Map" PlaceholderText="This map" HorizontalAlignment="Stretch"
+                    ItemsSource="{x:Bind ViewModel.GameMaps, Mode=OneWay}"
+                    SelectedValue="{x:Bind ViewModel.WaterLevelMapId, Mode=TwoWay, FallbackValue={x:Null}}"
+                    SelectedValuePath="Guid"
+                    ToolTipService.ToolTip="The map whose water changes. Leave it empty for the map the page runs on, or pick another (a lever in a control room draining the Dam).">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="gamemaps:GameMap">
+                <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Grid.Column="1"
+                  VerticalAlignment="Bottom"
+                  Content="This Map"
+                  Click="{x:Bind ViewModel.ClearWaterLevelMap}"
+                  ToolTipService.ToolTip="Change the water of the map the page runs on." />
+        </Grid>
+        <NumberBox Header="Water Level"
+                   SmallChange="0.05"
+                   LargeChange="0.25"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.AsWaterLevel.Level, Mode=TwoWay, FallbackValue=-1}"
+                   ToolTipService.ToolTip="Where the surface goes, in area levels. Below a water area's floor (its level minus its depth) it's dry." />
+        <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsWaterLevel.FadeTime, Mode=TwoWay, FallbackValue='8000', UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTipService.ToolTip="How long the water takes to get there. Another map's water is simply set." />
+        <CheckBox Content="Wait For Completion"
+                  IsChecked="{x:Bind ViewModel.AsWaterLevel.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The page waits until this map's water has got there" />
+      </StackPanel>
+
       <!-- Fade Media -->
       <StackPanel x:Name="FadeMediaPanel" x:Load="{x:Bind ViewModel.IsFadeMedia}" Spacing="10">
         <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"

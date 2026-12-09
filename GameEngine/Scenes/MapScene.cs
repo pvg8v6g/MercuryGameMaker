@@ -53,6 +53,7 @@ public class MapScene(
     GameCamera camera,
     ScreenFade screenFade,
     MapWeather mapWeather,
+    MapWater mapWater,
     MapDayNight mapDayNight,
     PartyService partyService,
     BattleSpawner battleSpawner,
@@ -186,7 +187,8 @@ public class MapScene(
         // the water in the map's water areas, drawn from code above the underlayment and under the ground
         var mapPixelWidth = map.Width * gameDataService.GridSize;
         var mapPixelHeight = map.Height * gameDataService.GridSize;
-        if (WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor) is { } water) mapImages.Add(new SceneSprite(water));
+        var water = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor);
+        if (water is not null) mapImages.Add(new SceneSprite(water));
 
         lock (_lock)
         {
@@ -220,6 +222,7 @@ public class MapScene(
             _propAnimations.AddRange(propAnimations);
             Camera.Follow(null);
             mapWeather.Enter(map);
+            mapWater.Enter(map, water);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
 
             // a transfer stays paused until the new map has faded in, the first map of the game starts straight away
@@ -618,6 +621,7 @@ public class MapScene(
         if (!paused)
         {
             foreach (var environment in _environments) environment.Update();
+            mapWater.Update();
             foreach (var prop in _propAnimations) prop.Update(gameDataService.FrameRate);
         }
 

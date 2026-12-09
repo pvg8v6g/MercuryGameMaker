@@ -43,6 +43,8 @@ public class GameStateService : IGameStateService
 
     public double SkitCooldown { get; set; }
 
+    public Dictionary<Guid, double> WaterLevels { get; } = [];
+
     public MapEntity? Player { get; set; }
 
     public List<MapEntity> MapEntities { get; } = [];

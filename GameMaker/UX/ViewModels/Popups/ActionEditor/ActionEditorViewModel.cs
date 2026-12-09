@@ -249,6 +249,28 @@ public class ActionEditorViewModel(
 
     public bool IsTimeOfDay => Action is TimeOfDayAction;
 
+    public WaterLevelAction? AsWaterLevel => Action as WaterLevelAction;
+
+    public bool IsWaterLevel => Action is WaterLevelAction;
+
+    public void ClearWaterLevelMap()
+    {
+        WaterLevelMapId = null;
+        OnPropertyChanged(nameof(WaterLevelMapId));
+    }
+
+    // the map whose water Set Water Level changes, none is the map the page runs on
+    public Guid? WaterLevelMapId
+    {
+        get => AsWaterLevel?.MapId;
+        set
+        {
+            if (AsWaterLevel is null) return;
+            AsWaterLevel.MapId = value;
+            AsWaterLevel.MapName = GameMaps.FirstOrDefault(x => x.Guid == value)?.Name;
+        }
+    }
+
     #endregion
 
     #region Synced selections

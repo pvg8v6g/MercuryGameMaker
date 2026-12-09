@@ -52,6 +52,7 @@ namespace GameLibrary.Models.Actions;
 [JsonDerivedType(typeof(WaitAction), "wait_action")]
 [JsonDerivedType(typeof(WeatherAction), "weather_action")]
 [JsonDerivedType(typeof(TimeOfDayAction), "time_of_day_action")]
+[JsonDerivedType(typeof(WaterLevelAction), "water_level_action")]
 public abstract partial class PageAction : PropertyChangedUpdater
 {
     #region Properties

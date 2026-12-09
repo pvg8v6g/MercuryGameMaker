@@ -123,6 +123,23 @@ public class TimeOfDayHandler(IGameDataService gameDataService, MapDayNight mapD
 }
 
 /// <summary>
+/// Set Water Level: moves a map's water level over the fade time (this map's eases while you watch, another map's is
+/// kept for when you get there). With wait for completion the page holds until this map's water has got there.
+/// </summary>
+public class WaterLevelHandler(IGameDataService gameDataService, IGameStateService gameStateService, MapWater mapWater) : ActionHandler<WaterLevelAction>
+{
+    protected override ActionResult Start(PageRun run, WaterLevelAction action)
+    {
+        if ((action.MapId ?? gameStateService.ActiveMap?.Guid) is not { } map) return ActionResult.Done;
+
+        mapWater.Change(map, action.Level, gameDataService.Updates(action.FadeTime));
+        return action.WaitForCompletion && mapWater.IsChanging ? ActionResult.Busy : ActionResult.Done;
+    }
+
+    protected override ActionResult Update(PageRun run, WaterLevelAction action) => mapWater.IsChanging ? ActionResult.Busy : ActionResult.Done;
+}
+
+/// <summary>
 /// Set Weather: changes the world's weather, the old fades out and the new fades in over the fade time. None clears
 /// it. With wait for completion the page holds until the fade is done.
 /// </summary>
