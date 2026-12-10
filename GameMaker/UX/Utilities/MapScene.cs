@@ -58,8 +58,12 @@ public sealed class MapScene
         return sprite;
     }
 
-    // something that draws itself (the water) rather than an image, placed at the map's top left on its own z
-    public void AddDrawn(PictureBox sprite, double z) => Insert(sprite, new SceneSprite(new Point(0, 0), z, 0, 1.0f));
+    // something that draws itself (the water) rather than an image, placed at the map's top left (or a point) on its own z
+    public void AddDrawn(PictureBox sprite, double z, double worldX = 0, double worldY = 0) =>
+        Insert(sprite, new SceneSprite(new Point(worldX, worldY), z, 0, 1.0f));
+
+    // something another picture places on screen (a waterfall puts its mist at its foot), the camera leaves it alone
+    public void AddPlacedBy(PictureBox sprite, double z) => Insert(sprite, new SceneSprite(new Point(0, 0), z, 0, 1.0f, PlacesItself: true));
 
     // moving does not re-sort, rebuild the scene once the move is finished
     public void Move(PictureBox sprite, double worldX, double worldY, EditorCamera camera)
@@ -93,7 +97,7 @@ public sealed class MapScene
 
     private void Apply(PictureBox sprite, EditorCamera camera)
     {
-        if (!_sprites.TryGetValue(sprite, out var scene)) return;
+        if (!_sprites.TryGetValue(sprite, out var scene) || scene.PlacesItself) return;
         sprite.X = (int) Math.Round(scene.World.X - camera.X);
         sprite.Y = (int) Math.Round(scene.World.Y - camera.Y);
     }
@@ -108,7 +112,7 @@ public sealed class MapScene
 
     #region Types
 
-    private sealed record SceneSprite(Point World, double Z, double Bottom, float Opacity);
+    private sealed record SceneSprite(Point World, double Z, double Bottom, float Opacity, bool PlacesItself = false);
 
     #endregion
 }

@@ -246,6 +246,7 @@ public partial class DebugOverlay(
         MapAreaType.Footstep => ColorHelper.FromArgb(255, 80, 200, 110),
         MapAreaType.LevelChange => ColorHelper.FromArgb(255, 240, 170, 40),
         MapAreaType.HeatHaze => ColorHelper.FromArgb(255, 240, 90, 30),
+        MapAreaType.Waterfall => ColorHelper.FromArgb(255, 90, 200, 230),
         _ => ColorHelper.FromArgb(255, 120, 190, 255)
     };
 

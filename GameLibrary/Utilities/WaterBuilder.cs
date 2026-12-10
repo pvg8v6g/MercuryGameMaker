@@ -27,8 +27,14 @@ public static class WaterBuilder
     // drawn above the underlayment (-300) and the underwater props on it, under the ground (-100)
     public const int Z = -200;
 
-    // the drops splashes throw up, over the characters (0) and under the parallax (100)
+    // the drops splashes throw up and a waterfall's mist, over the characters (0) and under the parallax (100)
     public const int SprayZ = 90;
+
+    // waterfalls pour down the cliff faces, over the ground (-100) and under the characters
+    public const int FallsZ = -50;
+
+    // what's under the water of someone wading in it, drawn just before the water so the water tints it
+    public const int UnderwaterZ = Z - 1;
 
     #endregion
 
@@ -37,6 +43,42 @@ public static class WaterBuilder
     public static bool IsWater(MapArea area) => area.AreaType == MapAreaType.Water && area.Width > 0 && area.Height > 0;
 
     public static bool HasWater(GameMap map) => map.Areas.Any(IsWater);
+
+    public static bool IsWaterfall(MapArea area) => area.AreaType == MapAreaType.Waterfall && area.Width > 0 && area.Height > 0;
+
+    // the map's waterfall areas, each drawn as a waterfall at the game's scale, its mist ready to be drawn too, and its
+    // falling water heaving the water it lands in
+    public static IReadOnlyList<(MapArea Area, Waterfall Falls)> CreateFalls(GameMap map, IReadOnlyList<(WaterLook Look, Water Water)> waters, double scale)
+    {
+        return
+        [
+            .. map.Areas.Where(IsWaterfall).Select(area =>
+            {
+                var falls = new Waterfall { Z = FallsZ };
+                falls.Mist.Z = SprayZ;
+                ApplyFalls(falls, map, area, waters, scale);
+                return (area, falls);
+            })
+        ];
+    }
+
+    // brings a waterfall up to date with its area: the area's top edge is the lip and it falls the area's height
+    public static void ApplyFalls(Waterfall falls, GameMap map, MapArea area, IReadOnlyList<(WaterLook Look, Water Water)> waters, double scale)
+    {
+        falls.Width = area.Width;
+        falls.Height = area.Height;
+        falls.ScaleX = (float) scale;
+        falls.ScaleY = (float) scale;
+        falls.Strength = (float) Math.Clamp(area.FallStrength, 0, 1);
+        falls.Speed = (float) Math.Max(area.FallSpeed, 0);
+        falls.Mist.Density = (float) Math.Max(area.MistDensity, 0);
+
+        // the water at the middle of its foot is the water it pours into
+        var footX = area.OffsetX + (area.Width / 2.0);
+        var footY = area.OffsetY + area.Height - 1;
+        var pool = map.Areas.FirstOrDefault(x => IsWater(x) && footX >= x.OffsetX && footX < x.OffsetX + x.Width && footY >= x.OffsetY && footY < x.OffsetY + x.Height);
+        falls.ChopInto = pool is null ? null : waters.FirstOrDefault(x => x.Look == Look(pool)).Water;
+    }
 
     // the body of water an area belongs to: its name, or one of its own when it has none
     public static string Body(MapArea area) => string.IsNullOrWhiteSpace(area.Name) ? $"#{area.Id}" : area.Name.Trim();
@@ -100,7 +142,7 @@ public static class WaterBuilder
     {
         var bounds = new Rect(area.OffsetX, area.OffsetY, area.Width, area.Height);
         return new WaterRegion(bounds, (float) (area.Level - area.WaterDepth), area.Level, Flow(area.FlowDirection, area.FlowSpeed), (float) area.ShoreWidth,
-            Body(area));
+            Body(area), (float) Math.Clamp(area.WaterRoughness, 0, 1));
     }
 
     // pixels a second the way it runs, north is up the screen

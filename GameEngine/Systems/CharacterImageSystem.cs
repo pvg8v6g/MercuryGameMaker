@@ -9,6 +9,7 @@ using GameLibrary.Models.Modules;
 using GameLibrary.Models.Movements;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Graphics;
+using GameLibrary.Utilities;
 using MercuryLibrary.ImageComponents;
 
 namespace GameEngine.Systems;
@@ -22,7 +23,8 @@ public class CharacterImageSystem(
     IGameStateService gameStateService,
     IGraphicsService graphicsService,
     HitboxSystem hitboxSystem,
-    MapShadow mapShadow) : IEntitySystem
+    MapShadow mapShadow,
+    MapWater mapWater) : IEntitySystem
 {
     #region Properties
 
@@ -40,6 +42,13 @@ public class CharacterImageSystem(
 
     // how many updates of standing before the feet start over
     private const int IdleUpdates = 90;
+
+    // wading: a character sinks this many pixels into the water for each level it's deep, down to about the chest
+    private const float SubmergedPerDepth = 40;
+    private const float MostSubmerged = 44;
+
+    // how wide a character is where the water meets them, sheet pixels
+    private const float BodyWidth = 22;
 
     #endregion
 
@@ -128,6 +137,7 @@ public class CharacterImageSystem(
 
         // standing in a cast shadow darkens the character, judged by where the feet are, not by what overlaps on screen
         sprite.Picture.Brightness = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
+        Wade(entity, state, sprite, position, viewport);
     }
 
     #endregion
@@ -137,11 +147,55 @@ public class CharacterImageSystem(
     // a page's actions and the actions inside its branches and switch cases
     private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions) => PageActions.All(actions);
 
+    // in the water the character is cut at the waterline: above it they're drawn as always, below it a copy is drawn
+    // under the water so the water tints it, and the water rings them there with its ripples coming off them
+    private void Wade(MapEntity entity, CharacterImageState state, SceneSprite sprite, PositionModule position, Rect viewport)
+    {
+        var scale = gameDataService.ScaleFactor;
+        var x = (float) ((position.X / scale) + (viewport.Width / 2.0));
+        var feetY = (float) ((sprite.SortY ?? position.Y) / scale) - 1;
+        var depth = mapWater.HasWater && !entity.IsErased ? mapWater.WadingDepth(x, feetY, position.Z) : 0;
+        if (depth <= 0)
+        {
+            if (state.Wading) mapWater.Leave(entity);
+            state.Wading = false;
+            sprite.Picture.Waterline = null;
+            return;
+        }
+
+        var line = (float) (viewport.Height - 1 - Math.Min(depth * SubmergedPerDepth, MostSubmerged));
+        var under = state.Underwater ??= new SceneSprite(new PictureBox { WaterlineSide = WaterlineSide.Below });
+        var picture = under.Picture;
+        picture.ImagePath = sprite.Picture.ImagePath;
+        picture.ScaleX = sprite.Picture.ScaleX;
+        picture.ScaleY = sprite.Picture.ScaleY;
+        picture.Viewport = viewport;
+        picture.Opacity = sprite.Picture.Opacity;
+        picture.BlendMode = sprite.Picture.BlendMode;
+        picture.Brightness = sprite.Picture.Brightness;
+        entity.State<AppearanceState>().Tint.ApplyTo(picture);
+        picture.Z = WaterBuilder.UnderwaterZ;
+        under.X = sprite.X;
+        under.Y = sprite.Y;
+        under.Width = sprite.Width;
+        under.Height = sprite.Height;
+        under.SortY = sprite.SortY;
+        foreach (var cut in (PictureBox[]) [sprite.Picture, picture])
+        {
+            cut.Waterline = line;
+            cut.WaterlineWidth = BodyWidth;
+            cut.WaterlineCurve = BodyWidth * Water.ContactSquash / 2;
+        }
+
+        state.Wading = true;
+        mapWater.Wade(entity, x, feetY, (float) (position.Y / scale) + line, BodyWidth);
+    }
+
     // a new sprite whenever the active page shows a different character
     private SceneSprite NewSprite(CharacterImageState state, CharacterImageModule image, string path)
     {
         var scale = (float) gameDataService.ScaleFactor;
-        state.Sprite = new SceneSprite(new PictureBox { ImagePath = path, ScaleX = scale, ScaleY = scale });
+        state.Sprite = new SceneSprite(new PictureBox { ImagePath = path, ScaleX = scale, ScaleY = scale, WaterlineSide = WaterlineSide.Above });
         state.ImagePath = path;
         state.Index = image.Index;
 

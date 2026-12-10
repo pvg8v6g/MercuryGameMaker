@@ -70,6 +70,8 @@ public partial class Renderer(IGameDataService gameDataService) : PropertyChange
             .ToArray();
         foreach (var sprite in ordered)
         {
+            if (sprite.PlacesItself) continue;
+
             sprite.Picture.X = (int) Math.Round(sprite.X - camera.X + (sprite.Width * grow / 2.0));
             sprite.Picture.Y = (int) Math.Round(sprite.Y - camera.Y + (sprite.Height * grow / 2.0));
         }

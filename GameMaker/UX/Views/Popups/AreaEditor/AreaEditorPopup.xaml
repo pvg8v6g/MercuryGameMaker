@@ -214,6 +214,54 @@
                      Value="{x:Bind ViewModel.SelectedArea.Area.FlowSpeed, Mode=TwoWay, FallbackValue=40}"
                      ToolTipService.ToolTip="How fast the water runs, in pixels a second. 30 to 50 is a lazy river, over 100 is rapids." />
         </Grid>
+        <NumberBox Header="Rapids"
+                   Minimum="0"
+                   Maximum="1"
+                   SmallChange="0.1"
+                   LargeChange="0.25"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.SelectedArea.Area.WaterRoughness, Mode=TwoWay, FallbackValue=0}"
+                   ToolTipService.ToolTip="How rough the water is, 0 (calm) to 1: standing waves over the rocks and churned water carried downstream. Give it a fast flow too. The stretch just above a waterfall is often a little rough." />
+      </StackPanel>
+      <!-- waterfall: the area's top edge is the lip, it falls the area's height into the water area below -->
+      <StackPanel Spacing="15"
+                  Visibility="{x:Bind ViewModel.SelectedArea.IsWaterfall, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Draw the area over the cliff face: its top edge is where the river goes over and it falls the area's height. Put a water area under its foot and the falls heaves that water where it lands. Add a collision too if nobody should walk through it." />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Strength"
+                     Minimum="0"
+                     Maximum="1"
+                     SmallChange="0.05"
+                     LargeChange="0.25"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.FallStrength, Mode=TwoWay, FallbackValue=1}"
+                     ToolTipService.ToolTip="How much water comes over, 0 to 1. 1 is one full sheet; less splits it into ribbons pouring over the low points of the edge. 0 is dry." />
+          <NumberBox Grid.Column="1"
+                     Header="Speed"
+                     Minimum="0"
+                     SmallChange="10"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.FallSpeed, Mode=TwoWay, FallbackValue=150}"
+                     ToolTipService.ToolTip="How fast the water falls, in pixels a second." />
+        </Grid>
+        <CheckBox IsChecked="{x:Bind ViewModel.SelectedArea.Area.ShowMist, Mode=TwoWay, FallbackValue='True'}"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="Spray billowing up off the foot of the falls like smoke, drawn over the characters.">
+          Mist
+        </CheckBox>
+        <NumberBox Header="Mist Density"
+                   Minimum="0"
+                   SmallChange="0.02"
+                   LargeChange="0.1"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.SelectedArea.Area.MistDensity, Mode=TwoWay, FallbackValue=0.1}"
+                   ToolTipService.ToolTip="How thick the mist is. 0.1 is a faint white veil." />
       </StackPanel>
     </StackPanel>
     </ScrollViewer>

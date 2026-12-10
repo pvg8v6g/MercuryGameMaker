@@ -1,5 +1,6 @@
 using Windows.Foundation;
 using GameLibrary.Enumerations;
+using GameLibrary.Models.Areas;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Utilities;
 using GameMaker.UX.Models.MainPage;
@@ -22,6 +23,7 @@ public static class MapSceneBuilder
         IEnumerable<MapEntityModel> entities,
         IEnumerable<MapPropModel> props,
         IEnumerable<Water> waters,
+        IEnumerable<(MapArea Area, Waterfall Falls)> falls,
         double mapWidth,
         double mapHeight,
         int tileSize)
@@ -29,6 +31,11 @@ public static class MapSceneBuilder
         foreach (var layer in layers) scene.AddImage(layer.Layer, layer.ImagePath);
         foreach (var environment in environments) AddEnvironment(scene, environment, mapWidth, mapHeight);
         foreach (var water in waters) scene.AddDrawn(water, WaterBuilder.Z);
+        foreach (var (area, waterfall) in falls)
+        {
+            scene.AddDrawn(waterfall, WaterBuilder.FallsZ, area.OffsetX, area.OffsetY);
+            if (area.ShowMist) scene.AddPlacedBy(waterfall.Mist, WaterBuilder.SprayZ);
+        }
 
         foreach (var entity in entities)
         {

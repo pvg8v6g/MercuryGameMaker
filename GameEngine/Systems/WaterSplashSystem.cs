@@ -6,16 +6,16 @@ using GameLibrary.Services.GameData;
 namespace GameEngine.Systems;
 
 /// <summary>
-/// Splashes in the map's water from whoever walks in it, the player and everyone else: small rings with each step while
-/// their feet are in the water, a little bigger the deeper it is, and a bigger one stepping in from the bank. Runs after
-/// the hitboxes have moved, so it reads where the feet are now.
+/// A splash in the map's water when anyone (the player or anyone else) steps in from the bank. While they wade, the
+/// water rings them and its ripples come off them (CharacterImageSystem), so their steps don't splash. Runs after the
+/// hitboxes have moved, so it reads where the feet are now.
 /// </summary>
 public class WaterSplashSystem(IGameDataService gameDataService, HitboxSystem hitboxSystem, MapWater mapWater) : IEntitySystem
 {
     #region Constants
 
-    // map pixels walked between steps
-    private const double Stride = 14;
+    // further than this (map pixels) in one update is a jump across the map, not walking in
+    private const double Jump = 56;
 
     // shallower than this (levels) the feet are only wet, no rings
     private const float Wading = 0.03f;
@@ -37,48 +37,32 @@ public class WaterSplashSystem(IGameDataService gameDataService, HitboxSystem hi
         if (state.Placed is not { } last)
         {
             state.Placed = (x, y);
-            state.InWater = mapWater.DepthAt((float) x, (float) y) > Wading;
+            state.InWater = Depth(entity, x, y) > Wading;
             return;
         }
 
         var moved = Math.Sqrt(((x - last.X) * (x - last.X)) + ((y - last.Y) * (y - last.Y)));
 
-        // a jump across the map (a transfer, a page placing it) isn't a step
-        if (moved > Stride * 4)
-        {
-            state.Placed = (x, y);
-            state.Walked = 0;
-            state.InWater = mapWater.DepthAt((float) x, (float) y) > Wading;
-            return;
-        }
-
+        // a jump across the map (a transfer, a page placing it) isn't stepping in
         state.Placed = (x, y);
-        state.Walked += moved;
-        var depth = mapWater.DepthAt((float) x, (float) y);
-        var inWater = depth > Wading;
-        if (inWater && !state.InWater)
-        {
-            mapWater.Splash((float) x, (float) y, 0.45f);
-            state.Walked = 0;
-        }
-        else if (inWater && state.Walked >= Stride)
-        {
-            mapWater.Splash((float) x, (float) y, 0.25f + Math.Min(0.25f, depth * 0.4f));
-            state.Walked = 0;
-        }
-
+        var inWater = Depth(entity, x, y) > Wading;
+        if (moved <= Jump && inWater && !state.InWater) mapWater.Splash((float) x, (float) y, 0.45f);
         state.InWater = inWater;
+    }
+
+    // up on a bridge over the water isn't in it
+    private float Depth(MapEntity entity, double x, double y)
+    {
+        return mapWater.WadingDepth((float) x, (float) y, entity.GetModule<PositionModule>()!.Z);
     }
 
     #endregion
 }
 
-/// <summary>Where an entity's feet were and how far it has walked since its last splash.</summary>
+/// <summary>Where an entity's feet were and whether they were in the water.</summary>
 public class WaterSplashState
 {
     public (double X, double Y)? Placed { get; set; }
-
-    public double Walked { get; set; }
 
     public bool InWater { get; set; }
 }

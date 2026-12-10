@@ -9,6 +9,11 @@ public class CharacterImageState
 
     public SceneSprite? Sprite { get; set; }
 
+    // the part of the character under the water while they wade, drawn before the water so it tints it
+    public SceneSprite? Underwater { get; set; }
+
+    public bool Wading { get; set; }
+
     // the character sheet the sprite was made from, a page change can swap it
     public string? ImagePath { get; set; }
 

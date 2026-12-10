@@ -128,6 +128,39 @@ public partial class MapArea : Area
         set => SetField(ref field, value);
     } = true;
 
+    // rapids, 0 (none) to 1: standing waves over the rocks and churned water carried downstream. Give it a fast flow too
+    public double WaterRoughness
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // a waterfall area: how much water comes over (0 to 1, a trickle of ribbons to one full sheet) and how fast it falls
+    public double FallStrength
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1;
+
+    public double FallSpeed
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 150;
+
+    // spray billowing up off the foot of the falls like smoke, and how thick it is
+    public bool ShowMist
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    public double MistDensity
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 0.1;
+
 
     // location tags (DialogueSystem.md 3.4), such as camp or no_talk: on while the player stands in the area
     public ObservableCollection<string> Tags { get; init; } = [];
@@ -149,8 +182,9 @@ public partial class MapArea : Area
     #region Methods
 
     // the ground of the area's level: a raised platform's top or a bridge deck. Collisions and level changes only
-    // say where you can walk and how you get there, heat haze is only seen, any other area is somewhere you stand
-    public bool IsSurface => AreaType is not (MapAreaType.Collision or MapAreaType.LevelChange or MapAreaType.HeatHaze);
+    // say where you can walk and how you get there, heat haze and waterfalls are only seen, any other area is somewhere
+    // you stand
+    public bool IsSurface => AreaType is not (MapAreaType.Collision or MapAreaType.LevelChange or MapAreaType.HeatHaze or MapAreaType.Waterfall);
 
     // whether moving this way onto the area is stopped
     public bool Blocks(Direction direction) => direction switch

@@ -15,5 +15,8 @@ public enum MapAreaType
 
     // shimmering air over the ground, lava or a hot vent. It bends the ground under it, never the props or characters
     [Display(Name = "Heat Haze")]
-    HeatHaze
+    HeatHaze,
+
+    // a waterfall drawn over the area: the lip along its top edge, falling the area's height into the water below
+    Waterfall
 }

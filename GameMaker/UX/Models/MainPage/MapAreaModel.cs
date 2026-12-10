@@ -19,6 +19,7 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     private static readonly Brush CollisionBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 230, 60, 60));
     private static readonly Brush WaterBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 40, 90, 220));
     private static readonly Brush HeatHazeBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 240, 90, 30));
+    private static readonly Brush WaterfallBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 90, 200, 230));
     private static readonly Brush FootstepBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 80, 200, 110));
     private static readonly Brush LevelChangeBrush = new SolidColorBrush(ColorHelper.FromArgb(120, 240, 170, 40));
 
@@ -62,6 +63,7 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
             OnPropertyChanged(nameof(IsCollision));
             OnPropertyChanged(nameof(IsHeatHaze));
             OnPropertyChanged(nameof(IsWater));
+            OnPropertyChanged(nameof(IsWaterfall));
             OnBlocksChanged();
         }
     }
@@ -73,6 +75,8 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     public bool IsHeatHaze => area.AreaType == MapAreaType.HeatHaze;
 
     public bool IsWater => area.AreaType == MapAreaType.Water;
+
+    public bool IsWaterfall => area.AreaType == MapAreaType.Waterfall;
 
     // the level the area is on, a level change area moves whoever steps into it to this level
     public int Level
@@ -174,6 +178,7 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
         MapAreaType.Footstep => FootstepBrush,
         MapAreaType.LevelChange => LevelChangeBrush,
         MapAreaType.HeatHaze => HeatHazeBrush,
+        MapAreaType.Waterfall => WaterfallBrush,
         _ => AreaBrush
     };
 

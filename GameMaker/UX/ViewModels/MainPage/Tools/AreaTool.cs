@@ -164,6 +164,7 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
             {
                 MapAreaType.Area => $"Area {id:000}",
                 MapAreaType.Water => $"Water {id:000}",
+                MapAreaType.Waterfall => $"Waterfall {id:000}",
                 _ => string.Empty
             },
             AreaType = NewAreaType,

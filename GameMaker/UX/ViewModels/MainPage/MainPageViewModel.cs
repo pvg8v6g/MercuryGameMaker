@@ -52,6 +52,10 @@ public partial class MainPageViewModel(
 
     // the map's water, one for each look its water areas have, kept between rebuilds so a change only updates it
     private readonly Dictionary<WaterLook, Water> _waters = [];
+    private readonly Dictionary<MapArea, Waterfall> _falls = [];
+
+    // where each waterfall the scene was built with is and whether it has mist: changing any of it rebuilds the scene
+    private (MapArea Area, int X, int Y, bool Mist)[] _builtFalls = [];
     private GameMap? _watchedMap;
     private bool _syncingWater;
     private bool _rebuildingTree;
@@ -756,6 +760,7 @@ public partial class MainPageViewModel(
     public void RebuildScene()
     {
         Scene.Clear();
+        _builtFalls = [];
         if (IsMapSelected)
         {
             MapSceneBuilder.Build(
@@ -765,6 +770,7 @@ public partial class MainPageViewModel(
                 Entities,
                 PropTool.Props,
                 ShowEnvironments ? MapWaters() : [],
+                ShowEnvironments ? MapFalls() : [],
                 MapPixelWidth,
                 MapPixelHeight,
                 TileSize);
@@ -805,6 +811,29 @@ public partial class MainPageViewModel(
         return [.. looks.Select(x => _waters[x])];
     }
 
+    // the map's waterfalls, drawn just as the game draws them, pouring into the water drawn for the map
+    private (MapArea Area, Waterfall Falls)[] MapFalls()
+    {
+        var areas = SelectedMap is { } map ? map.Areas.Where(WaterBuilder.IsWaterfall).ToArray() : [];
+        foreach (var gone in _falls.Keys.Except(areas).ToArray())
+        {
+            _falls[gone].ChopInto = null;
+            _falls.Remove(gone);
+        }
+
+        _builtFalls = [.. areas.Select(x => (x, x.OffsetX, x.OffsetY, x.ShowMist))];
+        if (SelectedMap is not { } selected) return [];
+
+        var waters = _waters.Select(x => (x.Key, x.Value)).ToArray();
+        foreach (var area in areas)
+        {
+            if (!_falls.TryGetValue(area, out var falls)) _falls[area] = falls = new Waterfall { Z = WaterBuilder.FallsZ };
+            WaterBuilder.ApplyFalls(falls, selected, area, waters, 1.0);
+        }
+
+        return [.. areas.Select(x => (x, _falls[x]))];
+    }
+
     // changing a water area redraws the water straight away
     private void WatchWater(GameMap? map)
     {
@@ -815,6 +844,8 @@ public partial class MainPageViewModel(
         }
 
         _waters.Clear();
+        foreach (var falls in _falls.Values) falls.ChopInto = null;
+        _falls.Clear();
         _watchedMap = map;
         if (map is null) return;
 
@@ -878,7 +909,9 @@ public partial class MainPageViewModel(
         if (SelectedMap is not { } map) return;
 
         var looks = ShowEnvironments ? WaterBuilder.Looks(map) : [];
-        if (!looks.ToHashSet().SetEquals(_waters.Keys) || _waters.Values.Any(x => !Scene.Sprites.Contains(x)))
+        var falls = ShowEnvironments ? map.Areas.Where(WaterBuilder.IsWaterfall).Select(x => (x, x.OffsetX, x.OffsetY, x.ShowMist)).ToArray() : [];
+        if (!looks.ToHashSet().SetEquals(_waters.Keys) || _waters.Values.Any(x => !Scene.Sprites.Contains(x)) || !falls.SequenceEqual(_builtFalls) ||
+            _falls.Values.Any(x => !Scene.Sprites.Contains(x)))
         {
             RebuildScene();
             return;
@@ -889,6 +922,9 @@ public partial class MainPageViewModel(
             WaterBuilder.Apply(water, map, look, MapPixelWidth, MapPixelHeight, 1.0);
             water.DryOut();
         }
+
+        var waters = _waters.Select(x => (x.Key, x.Value)).ToArray();
+        foreach (var (area, waterfall) in _falls) WaterBuilder.ApplyFalls(waterfall, map, area, waters, 1.0);
     }
 
     private void RebuildModels()

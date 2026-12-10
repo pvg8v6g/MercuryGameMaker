@@ -191,6 +191,14 @@ public class MapScene(
         var waters = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor);
         mapImages.AddRange(waters.Select(x => new SceneSprite(x.Water)));
 
+        // waterfalls pour down over the ground into the water, their mist billowing up over the characters
+        var scale = gameDataService.ScaleFactor;
+        foreach (var (area, falls) in WaterBuilder.CreateFalls(map, waters, scale))
+        {
+            mapImages.Add(new SceneSprite(falls) { X = area.OffsetX * scale, Y = area.OffsetY * scale });
+            if (area.ShowMist) mapImages.Add(new SceneSprite(falls.Mist) { PlacesItself = true });
+        }
+
         lock (_lock)
         {
             gameStateService.ActiveMap = map;
@@ -878,11 +886,13 @@ public class MapScene(
         return new Point(position.X + (tile / 2.0), position.Y + (tile / 2.0));
     }
 
+    // a wading character is drawn twice: above the water as always, and the part under it before the water
     private IEnumerable<SceneSprite> CharacterSprites()
     {
         return gameStateService.MapEntities
             .Where(x => x.HasModule<CharacterImageModule>())
-            .Select(x => x.State<CharacterImageState>().Sprite)
+            .Select(x => x.State<CharacterImageState>())
+            .SelectMany(x => x.Wading ? new[] { x.Sprite, x.Underwater } : [x.Sprite])
             .OfType<SceneSprite>();
     }
 

@@ -31,5 +31,8 @@ public class SceneSprite(PictureBox picture)
 
     public const int TopTier = int.MaxValue;
 
+    // something another picture places on screen (a waterfall puts its mist at its foot), the camera leaves it alone
+    public bool PlacesItself { get; init; }
+
     #endregion
 }

@@ -1,5 +1,6 @@
 using GameEngine.Models;
 using GameEngine.Services.GameState;
+using GameLibrary.Models.Areas;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Utilities;
 using MercuryLibrary.ImageComponents;
@@ -20,6 +21,7 @@ public class MapWater(IGameStateService gameStateService)
     private readonly Dictionary<string, LevelChange> _changes = [];
     private readonly Dictionary<string, Water> _bodies = [];
     private readonly List<SceneSprite> _sprays = [];
+    private MapArea[] _areas = [];
     private Water[] _waters = [];
     private Guid _map;
 
@@ -48,6 +50,7 @@ public class MapWater(IGameStateService gameStateService)
         _bodies.Clear();
         _sprays.Clear();
         _waters = [.. waters.Select(x => x.Water)];
+        _areas = [.. map.Areas.Where(WaterBuilder.IsWater)];
         foreach (var water in _waters)
         {
             var spray = new SceneSprite(water.Spray);
@@ -103,6 +106,34 @@ public class MapWater(IGameStateService gameStateService)
 
     // how deep the water is at a point (unscaled map pixels), 0 or less where it's dry
     public float DepthAt(float x, float y) => _waters.Length == 0 ? 0 : _waters.Max(water => water.DepthAt(x, y));
+
+    // how deep the water is around someone standing at a point (unscaled map pixels) on a level: none when they are up on
+    // something over it (a bridge), above the banks of every water area there
+    public float WadingDepth(float x, float y, double level)
+    {
+        if (_waters.Length == 0) return 0;
+
+        var under = _areas.Any(area => x >= area.OffsetX && x < area.OffsetX + area.Width && y >= area.OffsetY && y < area.OffsetY + area.Height &&
+                                       level <= area.Level + 0.01);
+        return under ? DepthAt(x, y) : 0;
+    }
+
+    // someone standing in the water with their feet at a point (unscaled map pixels), the front of them at the
+    // waterline that high up the screen and how wide they are there: the water rises against them in a rim of light
+    // and its ripples leave them
+    public void Wade(object key, float x, float feetY, float waterlineY, float width)
+    {
+        foreach (var water in _waters)
+        {
+            if (water.DepthAt(x, feetY) > 0) water.SetContact(key, x, waterlineY, width);
+            else water.RemoveContact(key);
+        }
+    }
+
+    public void Leave(object key)
+    {
+        foreach (var water in _waters) water.RemoveContact(key);
+    }
 
     // a splash in whichever water is at the point, nothing where it's dry
     public bool Splash(float x, float y, float size)
