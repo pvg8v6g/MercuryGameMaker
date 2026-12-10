@@ -22,17 +22,20 @@ public sealed class MapScene
 
     #region Properties
 
-    public ObservableCollection<PictureBox> Sprites { get; } = [];
+    // swapped for a new list on every Clear, never emptied: the canvas draws on its own thread, and emptying and refilling
+    // the list it's drawing shows the map half built or not at all for a frame (the map flashes)
+    public ObservableCollection<PictureBox> Sprites { get; private set; } = [];
 
     #endregion
 
     #region Methods
 
-    // always Clear, never Remove: the canvas disposes the cached bitmap on Remove even when another sprite still shares it
+    // starts a new list to build the scene in, the canvas keeps drawing the old one until it's handed the new one. Never
+    // Remove either: the canvas disposes the cached bitmap on Remove even when another sprite still shares it
     public void Clear()
     {
         _sprites.Clear();
-        Sprites.Clear();
+        Sprites = [];
     }
 
     // full map images are optional, a map without one simply doesn't draw that layer

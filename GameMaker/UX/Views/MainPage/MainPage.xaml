@@ -374,7 +374,7 @@
                                     ClearColor="{StaticResource DarkGreyColor}"
                                     IsTabStop="True"
                                     UseSystemFocusVisuals="False"
-                                    Sprites="{x:Bind ViewModel.Sprites}"
+                                    Sprites="{x:Bind ViewModel.Sprites, Mode=OneWay}"
                                     behaviors:PointerCursorBehavior.CursorType="Hand"
                                     behaviors:SizeChangedBehavior.SizeChangedCommand="{x:Bind ViewModel.CanvasSizeChangedCommand}"
                                     behaviors:PointerCommandBehavior.CapturePointerOnPressed="True"

@@ -779,6 +779,9 @@ public partial class MainPageViewModel(
         PropTool.RefreshFootprints();
         ApplyFocus();
         Scene.ApplyCamera(Camera);
+
+        // the canvas gets the finished scene in one go
+        OnPropertyChanged(nameof(Sprites));
     }
 
     // what the current tool works on is drawn as it is, everything else on the map fades back a little so the
