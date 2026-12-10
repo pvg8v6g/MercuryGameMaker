@@ -12,6 +12,9 @@
              mc:Ignorable="d">
   <popup:PopupShell Title="Area"
                     PrimaryButtonText="Done">
+    <ScrollViewer MaxHeight="560"
+                  VerticalScrollBarVisibility="Auto"
+                  Padding="0 0 16 0">
     <StackPanel Width="380" Spacing="15">
       <Grid ColumnSpacing="10">
         <Grid.ColumnDefinitions>
@@ -213,5 +216,6 @@
         </Grid>
       </StackPanel>
     </StackPanel>
+    </ScrollViewer>
   </popup:PopupShell>
 </UserControl>
