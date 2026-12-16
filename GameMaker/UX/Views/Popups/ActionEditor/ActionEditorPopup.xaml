@@ -527,6 +527,49 @@
                   ToolTipService.ToolTip="The page waits until this map's water has got there" />
       </StackPanel>
 
+      <StackPanel x:Name="PropWaterPanel" x:Load="{x:Bind ViewModel.IsPropWater}" Spacing="10">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Fills or empties props that hold water (a trough, a barrel) over the fade time, so the player watches it happen. It changes every prop with the picked name: give placed props a name in the map editor (double-click the prop). It stays as set, in the save too, until another Set Prop Water." />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ComboBox Header="Map" PlaceholderText="This map" HorizontalAlignment="Stretch"
+                    ItemsSource="{x:Bind ViewModel.GameMaps, Mode=OneWay}"
+                    SelectedValue="{x:Bind ViewModel.PropWaterMapId, Mode=TwoWay, FallbackValue={x:Null}}"
+                    SelectedValuePath="Guid"
+                    ToolTipService.ToolTip="The map the props are on. Leave it empty for the map the page runs on.">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="gamemaps:GameMap">
+                <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Grid.Column="1"
+                  VerticalAlignment="Bottom"
+                  Content="This Map"
+                  Click="{x:Bind ViewModel.ClearPropWaterMap}"
+                  ToolTipService.ToolTip="Change the props on the map the page runs on." />
+        </Grid>
+        <ComboBox Header="Prop" PlaceholderText="Pick the prop" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.PropWaterNames, Mode=OneWay}"
+                  SelectedItem="{x:Bind ViewModel.AsPropWater.PropName, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Every placed prop on the map with this name that holds water." />
+        <Slider Header="How Full (%)"
+                Minimum="0"
+                Maximum="100"
+                StepFrequency="5"
+                Value="{x:Bind ViewModel.PropWaterFillPercent, Mode=TwoWay}" />
+        <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsPropWater.FadeTime, Mode=TwoWay, FallbackValue='2000', UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTipService.ToolTip="How long it takes to fill or empty. Props on another map are simply set." />
+        <CheckBox Content="Wait For Completion"
+                  IsChecked="{x:Bind ViewModel.AsPropWater.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The page waits until the props on this map are full (or empty)" />
+      </StackPanel>
+
       <StackPanel x:Name="WaterSplashPanel" x:Load="{x:Bind ViewModel.IsWaterSplash}" Spacing="10">
         <TextBlock Foreground="{StaticResource LightGreyBrush}"
                    TextWrapping="Wrap"

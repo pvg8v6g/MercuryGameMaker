@@ -53,6 +53,10 @@ public static class MapSceneBuilder
             var z = prop.Prop.Underwater ? underlaymentZ : prop.Prop.Flat ? -0.5 : 0.0;
             prop.Picture = scene.Add(prop.ImagePath, prop.X, prop.Y, z, new Rect(0, 0, prop.ImageWidth, prop.ImageHeight),
                 sortBottom: prop.Prop.Flat && !prop.Prop.Underwater ? null : prop.SortBottom);
+            if (prop.HeldWaterPath is null) continue;
+            prop.Picture.HeldWaterPath = prop.HeldWaterPath;
+            prop.Picture.HeldWaterLevel = prop.HeldWaterLevel;
+            prop.Picture.HeldWaterStyle = WaterBuilder.Style(prop.Prop.WaterStyle);
         }
     }
 

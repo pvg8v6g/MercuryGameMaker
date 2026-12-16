@@ -44,4 +44,5 @@ public interface IGraphicsService
     Task<(double width, double height)> GetSegmentation(string fileName);
     (double x, double y) GetCharacterDivisions(string fileName);
     Task<string> GetPropImagePath(string imagePath, bool flip, int bury, int feather, int frames = 1, bool firstFrame = false);
+    Task<string> GetPropDataPath(string dataPath, bool flip, int bury, int frames = 1);
 }

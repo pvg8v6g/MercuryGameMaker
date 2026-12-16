@@ -11,6 +11,9 @@
       xmlns:hitboxPreview="using:GameMaker.UX.Components.HitboxPreview"
       xmlns:imageChooser="using:GameMaker.UX.Components.ImageChooser"
       xmlns:behaviors="using:GameLibrary.Behaviors"
+      xmlns:enums="using:GameLibrary.Enumerations"
+      xmlns:extensions="using:GameLibrary.MarkupExtensions"
+      xmlns:mercury="using:MercuryLibrary.CanvasComponents"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance propsPage:PropsPageViewModel}"
       behaviors:LoadedBehavior.LoadedCommand="{x:Bind ViewModel.LoadedCommand}">
@@ -203,6 +206,57 @@
                            Style="{StaticResource FieldCaptionStyle}" />
               </StackPanel>
             </CheckBox>
+            <ComboBox Header="Water"
+                      Width="200"
+                      ItemsSource="{extensions:EnumValues EnumType=enums:PropWater}"
+                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                      SelectedItem="{x:Bind ViewModel.Water, Mode=TwoWay}"
+                      ToolTipService.ToolTip="Holds Water: a trough or basin with water inside it. Stands in Water: a post or rock the water rises around. Floats: a barrel or log riding the surface." />
+            <TextBlock Text="{x:Bind ViewModel.WaterModeText, Mode=OneWay}"
+                       Style="{StaticResource FieldCaptionStyle}"
+                       Visibility="{x:Bind ViewModel.ShowsWaterModeText, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <NumberBox Header="Draft (px)"
+                       Width="140"
+                       HorizontalAlignment="Left"
+                       Minimum="0"
+                       SpinButtonPlacementMode="Inline"
+                       Visibility="{x:Bind ViewModel.Floats, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                       Value="{x:Bind ViewModel.WaterDraft, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How deep it sits in the water, in the picture's pixels up from its base." />
+            <StackPanel Spacing="10"
+                        Visibility="{x:Bind ViewModel.HoldsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="16">
+                <Slider Header="How Full (%)"
+                        Width="260"
+                        Minimum="0"
+                        Maximum="100"
+                        StepFrequency="5"
+                        Value="{x:Bind ViewModel.WaterFillPercent, Mode=TwoWay}" />
+                <ComboBox Header="Looks Like"
+                          Width="200"
+                          ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
+                          ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                          SelectedItem="{x:Bind ViewModel.WaterStyle, Mode=TwoWay}"
+                          ToolTipService.ToolTip="How the water inside looks: a clear river, the sea, a dark cave pool, a murky swamp or the Dam's cold grey." />
+              </StackPanel>
+              <TextBlock Text="{x:Bind ViewModel.WaterDataText, Mode=OneWay}"
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <!-- the prop drawn the way the game draws it, with its water -->
+            <Border HorizontalAlignment="Left"
+                    CornerRadius="4"
+                    BorderThickness="1"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    Visibility="{x:Bind ViewModel.ShowsWaterPreview, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+              <Grid Width="{x:Bind ViewModel.WaterPreviewWidth}"
+                    Height="{x:Bind ViewModel.WaterPreviewHeight}">
+                <mercury:GameCanvasView ImageDpi="96"
+                                        UpdateRate="16.66666667"
+                                        ClearColor="{StaticResource MediumGreyColor}"
+                                        Sprites="{x:Bind ViewModel.WaterPreview.Sprites}" />
+              </Grid>
+            </Border>
           </StackPanel>
         </Border>
       </StackPanel>

@@ -104,6 +104,9 @@ public class SaveFile
     // the water levels pages set, by "map/body"
     public Dictionary<string, double> WaterLevels { get; set; } = [];
 
+    // how full pages left the props that hold water, by "map/prop name"
+    public Dictionary<string, double> PropWaterFills { get; set; } = [];
+
     #endregion
 }
 

@@ -258,6 +258,59 @@ public class ActionEditorViewModel(
 
     public bool IsWaterSplash => Action is WaterSplashAction;
 
+    public PropWaterAction? AsPropWater => Action as PropWaterAction;
+
+    public bool IsPropWater => Action is PropWaterAction;
+
+    // the names given to props that hold water on the map Set Prop Water changes (the page's own map unless another is picked)
+    public string[] PropWaterNames
+    {
+        get
+        {
+            var map = AsPropWater?.MapId is { } id ? GameMaps.FirstOrDefault(x => x.Guid == id) : homeMap;
+            if (map is null) return [];
+            return
+            [
+                .. map.Props
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Name) && gameDataService.Props.FirstOrDefault(p => p.Guid == x.PropGuid)?.Water == GameLibrary.Enumerations.PropWater.HoldsWater)
+                    .Select(x => x.Name!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order()
+            ];
+        }
+    }
+
+    public void ClearPropWaterMap()
+    {
+        PropWaterMapId = null;
+        OnPropertyChanged(nameof(PropWaterMapId));
+    }
+
+    // the map whose props Set Prop Water changes, none is the map the page runs on
+    public Guid? PropWaterMapId
+    {
+        get => AsPropWater?.MapId;
+        set
+        {
+            if (AsPropWater is null) return;
+            AsPropWater.MapId = value;
+            AsPropWater.MapName = GameMaps.FirstOrDefault(x => x.Guid == value)?.Name;
+            OnPropertyChanged(nameof(PropWaterNames));
+        }
+    }
+
+    // how full, shown in percent
+    public double PropWaterFillPercent
+    {
+        get => (AsPropWater?.Fill ?? 1) * 100;
+        set
+        {
+            if (AsPropWater is null || double.IsNaN(value)) return;
+            AsPropWater.Fill = Math.Clamp(value / 100, 0, 1);
+            OnPropertyChanged();
+        }
+    }
+
     // the bodies of water on the map Set Water Level changes (the page's own map unless another is picked)
     public string[] WaterBodies
     {

@@ -291,7 +291,19 @@ public partial class ImageChooser
         }
 
         if (FileListView.SelectedItem is not string selectedFile) return;
+
+        // a different sheet counts as picked straight away (its first cell, facing down), so a page that saves the pick
+        // through the command keeps it even when the chooser closes before a cell is clicked. Opening the chooser
+        // re-selects the current sheet, which changes nothing
+        var changed = selectedFile != FileName;
         FileName = selectedFile;
+        if (changed && OnImageChangedCommand is { } command)
+        {
+            Index = 0;
+            var args = new SpriteSelectedArgs(selectedFile, 0, Direction.Down);
+            if (command.CanExecute(args)) command.Execute(args);
+        }
+
         _ = LoadFullImage();
     }
 

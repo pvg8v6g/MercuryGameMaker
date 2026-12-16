@@ -26,6 +26,57 @@ public partial class MapPropModel(MapProp placed, Prop prop, string imagePath, d
         set => SetField(ref field, value);
     } = imagePath;
 
+    // the water a trough or basin holds, drawn inside the picture (mirrored with it), and how high it stands in the
+    // picture's pixels. No path holds no water
+    public string? HeldWaterPath { get; set; }
+
+    public GameLibrary.Utilities.PropWaterData? HeldWater { get; set; }
+
+    public float HeldWaterLevel => HeldWater?.LevelFor(placed.WaterFill ?? prop.WaterFill) ?? 0;
+
+    public bool HoldsWater => prop.Water == GameLibrary.Enumerations.PropWater.HoldsWater;
+
+    // the name events find it by
+    public string Name
+    {
+        get => placed.Name ?? string.Empty;
+        set
+        {
+            var name = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (placed.Name == name) return;
+            placed.Name = name;
+            OnPropertyChanged();
+        }
+    }
+
+    // this copy's own fill, instead of the prop's
+    public bool HasOwnFill
+    {
+        get => placed.WaterFill is not null;
+        set
+        {
+            if (value == HasOwnFill) return;
+            placed.WaterFill = value ? prop.WaterFill : null;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FillPercent));
+            ShowFill();
+        }
+    }
+
+    public double FillPercent
+    {
+        get => (placed.WaterFill ?? prop.WaterFill) * 100;
+        set
+        {
+            if (placed.WaterFill is null || double.IsNaN(value)) return;
+            var fill = Math.Clamp(value / 100, 0, 1);
+            if (Math.Abs(fill - placed.WaterFill.Value) < 0.0001) return;
+            placed.WaterFill = fill;
+            OnPropertyChanged();
+            ShowFill();
+        }
+    }
+
     public double ImageWidth => width;
 
     public double ImageHeight => height;
@@ -87,6 +138,12 @@ public partial class MapPropModel(MapProp placed, Prop prop, string imagePath, d
         placed.X = baseX;
         placed.Y = baseY;
         Refresh();
+    }
+
+    // the drawn picture shows the new fill straight away
+    private void ShowFill()
+    {
+        if (Picture is { } picture && HeldWaterPath is not null) picture.HeldWaterLevel = HeldWaterLevel;
     }
 
     public void Refresh()

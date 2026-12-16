@@ -140,6 +140,24 @@ public class WaterLevelHandler(IGameDataService gameDataService, IGameStateServi
 }
 
 /// <summary>
+/// Set Prop Water: fills or empties the props that hold water carrying one name, over the fade time (on this map it eases
+/// while you watch, on another map it's kept for when you get there). With wait for completion the page holds until
+/// they're there.
+/// </summary>
+public class PropWaterHandler(IGameDataService gameDataService, IGameStateService gameStateService, MapPropWater mapPropWater) : ActionHandler<PropWaterAction>
+{
+    protected override ActionResult Start(PageRun run, PropWaterAction action)
+    {
+        if (string.IsNullOrWhiteSpace(action.PropName) || (action.MapId ?? gameStateService.ActiveMap?.Guid) is not { } map) return ActionResult.Done;
+
+        mapPropWater.Change(map, action.PropName, action.Fill, gameDataService.Updates(action.FadeTime));
+        return action.WaitForCompletion && mapPropWater.IsChanging(action.PropName) ? ActionResult.Busy : ActionResult.Done;
+    }
+
+    protected override ActionResult Update(PageRun run, PropWaterAction action) => mapPropWater.IsChanging(action.PropName) ? ActionResult.Busy : ActionResult.Done;
+}
+
+/// <summary>
 /// Water Splash: a splash at an entity's feet (or the player's), for something falling or jumping in. Nothing happens
 /// where it's dry.
 /// </summary>

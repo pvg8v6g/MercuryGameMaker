@@ -55,6 +55,10 @@ public interface IGameStateService
     // level the editor gave it; saved with the game
     Dictionary<string, double> WaterLevels { get; }
 
+    // how full Set Prop Water left the props that hold water, by "map/prop name" (MapPropWater.Key). A prop not in it
+    // starts as full as the editor says; saved with the game
+    Dictionary<string, double> PropWaterFills { get; }
+
     MapEntity? Player { get; set; }
 
     List<MapEntity> MapEntities { get; }

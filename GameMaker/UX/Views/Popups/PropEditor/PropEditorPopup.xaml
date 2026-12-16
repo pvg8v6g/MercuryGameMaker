@@ -19,6 +19,22 @@
                                    InputType="Integer"
                                    Visibility="{x:Bind ViewModel.SelectedProp.HasLevel, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
                                    Text="{x:Bind ViewModel.SelectedProp.Level, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}" />
+      <TextBox Header="Name"
+               PlaceholderText="None"
+               Text="{x:Bind ViewModel.SelectedProp.Name, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+               ToolTipService.ToolTip="A name events find it by, like Farm Trough for Set Prop Water. Props with the same name change together." />
+      <StackPanel Spacing="10"
+                  Visibility="{x:Bind ViewModel.SelectedProp.HoldsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+        <CheckBox Content="Own Fill"
+                  IsChecked="{x:Bind ViewModel.SelectedProp.HasOwnFill, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="Off: as full as the prop says on the Props page. On: this copy starts as full as you set here." />
+        <Slider Header="How Full (%)"
+                Minimum="0"
+                Maximum="100"
+                StepFrequency="5"
+                IsEnabled="{x:Bind ViewModel.SelectedProp.HasOwnFill, Mode=OneWay, FallbackValue=False}"
+                Value="{x:Bind ViewModel.SelectedProp.FillPercent, Mode=TwoWay, FallbackValue=100}" />
+      </StackPanel>
     </StackPanel>
   </popup:PopupShell>
 </UserControl>

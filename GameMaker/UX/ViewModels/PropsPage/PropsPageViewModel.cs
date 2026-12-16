@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Windows.Foundation;
 using GameLibrary.Commands;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 using GameLibrary.Models.Props;
 using GameLibrary.Services.GameData;
@@ -97,6 +98,87 @@ public class PropsPageViewModel(
 
     public bool IsAnimated => SelectedEntity?.Frames > 1;
 
+    // a trough or basin holds water inside its picture
+    public object Water
+    {
+        get => SelectedEntity?.Water ?? PropWater.None;
+        set
+        {
+            if (SelectedEntity is null || value is not PropWater water || SelectedEntity.Water == water) return;
+            SelectedEntity.Water = water;
+            OnPropertyChanged();
+            OnWaterModeChanged();
+            RefreshWaterData();
+        }
+    }
+
+    public bool HoldsWater => SelectedEntity?.Water == PropWater.HoldsWater;
+
+    public bool Floats => SelectedEntity?.Water == PropWater.Floats;
+
+    public bool ShowsWaterPreview => SelectedEntity is { Water: not PropWater.None };
+
+    public bool ShowsWaterModeText => SelectedEntity?.Water is PropWater.StandsInWater or PropWater.Floats;
+
+    // a few words under the water setting saying what the picked one does
+    public string WaterModeText => SelectedEntity?.Water switch
+    {
+        PropWater.StandsInWater => "Posts, rocks, reeds: where its base is in water, the part under the surface is drawn under the water so the water tints it, and it follows the level as the water drains or fills.",
+        PropWater.Floats => "Barrels, logs, leaves: it sits in the water down to its draft, bobs a little and sways with the current. Where the water is shallower than that it rests on the bottom.",
+        _ => string.Empty
+    };
+
+    // how deep a floating prop sits, picture pixels
+    public double WaterDraft
+    {
+        get => SelectedEntity?.WaterDraft ?? 4;
+        set
+        {
+            if (SelectedEntity is null || double.IsNaN(value)) return;
+            SelectedEntity.WaterDraft = (int) Math.Max(0, value);
+            OnPropertyChanged();
+            RefreshWaterPreview().Forget();
+        }
+    }
+
+    // the prop drawn by the game's canvas with its water
+    public PropWaterPreview WaterPreview { get; } = new();
+
+    public double WaterPreviewWidth => PropWaterPreview.Width;
+
+    public double WaterPreviewHeight => PropWaterPreview.Height;
+
+    public double WaterFillPercent
+    {
+        get => (SelectedEntity?.WaterFill ?? 1.0) * 100.0;
+        set
+        {
+            if (SelectedEntity is null || double.IsNaN(value)) return;
+            SelectedEntity.WaterFill = Math.Clamp(value / 100.0, 0.0, 1.0);
+            OnPropertyChanged();
+            RefreshWaterPreview().Forget();
+        }
+    }
+
+    public object WaterStyle
+    {
+        get => SelectedEntity?.WaterStyle ?? WaterStylePreset.ClearRiver;
+        set
+        {
+            if (SelectedEntity is null || value is not WaterStylePreset style || SelectedEntity.WaterStyle == style) return;
+            SelectedEntity.WaterStyle = style;
+            OnPropertyChanged();
+            RefreshWaterPreview().Forget();
+        }
+    }
+
+    // whether the picture has the water image it needs, in plain words
+    public string WaterDataText
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = string.Empty;
+
     public CroppedImage? PropImage
     {
         get;
@@ -187,6 +269,9 @@ public class PropsPageViewModel(
 
     private Prop? _watched;
 
+    // the picture as the map draws it (buried, first frame), for the water preview
+    private string? _drawnPath;
+
     #endregion
 
     #region Commands
@@ -210,6 +295,11 @@ public class PropsPageViewModel(
         OnPropertyChanged(nameof(Frames));
         OnPropertyChanged(nameof(FrameTime));
         OnPropertyChanged(nameof(IsAnimated));
+        OnPropertyChanged(nameof(Water));
+        OnWaterModeChanged();
+        OnPropertyChanged(nameof(WaterFillPercent));
+        OnPropertyChanged(nameof(WaterStyle));
+        OnPropertyChanged(nameof(WaterDraft));
         Footprint = SelectedEntity?.Footprint ?? [];
         await RefreshImage();
     }
@@ -298,6 +388,9 @@ public class PropsPageViewModel(
         }
 
         if (prop.BuryDepth > 0) parts.Add($"Its bottom {prop.BuryDepth} px are in the ground.");
+        if (prop.Water == PropWater.HoldsWater) parts.Add(prop.WaterFill <= 0 ? "It holds water, but starts empty." : $"It holds water, {prop.WaterFill * 100:0}% full.");
+        else if (prop.Water == PropWater.StandsInWater) parts.Add("Where it stands in water, the water covers its lower part.");
+        else if (prop.Water == PropWater.Floats) parts.Add($"It floats, {prop.WaterDraft} px deep.");
         Summary = string.Join(" ", parts);
 
         var problems = new List<string>();
@@ -305,6 +398,8 @@ public class PropsPageViewModel(
         if (image is null) problems.Add("It has no picture, so nothing shows where it's placed. Pick one under Picture.");
         else if (!File.Exists(image)) problems.Add($"Its picture {prop.ImageName} isn't in the Props folder any more. Pick another under Picture.");
         if (!prop.Flat && prop.Footprint.Count == 0 && image is not null) problems.Add("Characters walk straight through it. Draw a footprint, or tick Flat if it lies on the ground.");
+        if (prop.Water == PropWater.HoldsWater && image is not null && PropWaterData.Load(PropsFolderPath, prop.ImageName!) is null)
+            problems.Add($"It holds water but has no water image, so none shows. Put {Path.GetFileNameWithoutExtension(prop.ImageName)}_water.png and .json in Props\\Data.");
         if (string.IsNullOrWhiteSpace(prop.Name)) problems.Add("It has no name, so it can't be told apart in the map editor's prop list. Name it above.");
         Problems = problems;
         HasProblems = problems.Count > 0;
@@ -319,6 +414,7 @@ public class PropsPageViewModel(
     private async Task RefreshImage()
     {
         _imageSize = null;
+        _drawnPath = null;
         PropImage = null;
         ImageSizeText = string.Empty;
 
@@ -334,10 +430,55 @@ public class PropsPageViewModel(
             ImageSizeText = frames > 1 ? $"{frames} frames of {width:0} x {height:0} px" : $"{width:0} x {height:0} px";
             // shown the way the map draws it, with its bottom buried in the ground
             var drawn = await graphicsService.GetPropImagePath(path, false, SelectedEntity.BuryDepth, SelectedEntity.BuryFeather, frames, firstFrame: true);
+            _drawnPath = drawn;
             PropImage = new CroppedImage { ImagePath = drawn, ImageSource = await graphicsService.GetImage(drawn), Rect = new Rect(0, 0, width, height) };
         }
 
+        RefreshWaterData();
         RefreshPreview();
+        RefreshInsights();
+    }
+
+    private void OnWaterModeChanged()
+    {
+        OnPropertyChanged(nameof(HoldsWater));
+        OnPropertyChanged(nameof(Floats));
+        OnPropertyChanged(nameof(ShowsWaterPreview));
+        OnPropertyChanged(nameof(WaterModeText));
+        OnPropertyChanged(nameof(ShowsWaterModeText));
+    }
+
+    // redraws the water preview from the prop as it is now
+    private async Task RefreshWaterPreview()
+    {
+        var prop = SelectedEntity;
+        if (prop is null || prop.Water == PropWater.None || _drawnPath is null || _imageSize is not { } size)
+        {
+            WaterPreview.Show(null, null, 0, 0, null, null, null);
+            return;
+        }
+
+        var held = prop.Water == PropWater.HoldsWater && !prop.ImageName.IsNullOrEmpty() ? PropWaterData.Load(PropsFolderPath, prop.ImageName!) : null;
+        var heldPath = held is null ? null : await graphicsService.GetPropDataPath(held.ImagePath, false, prop.BuryDepth, prop.FrameCount());
+        var grass = Path.Combine(locationService.GraphicsDirectory!, "Maps", "grass.png");
+        if (SelectedEntity != prop) return;
+        WaterPreview.Show(prop, _drawnPath, size.Width, size.Height, heldPath, held, File.Exists(grass) ? grass : null);
+    }
+
+    private void RefreshWaterData()
+    {
+        RefreshWaterPreview().Forget();
+        var name = SelectedEntity?.ImageName;
+        if (name.IsNullOrEmpty())
+        {
+            WaterDataText = "Pick its picture first.";
+            return;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(name);
+        WaterDataText = PropWaterData.Load(PropsFolderPath, name!) is { } water
+            ? $"Its water comes from Data\\{stem}_water.png: empty at {water.Floor:0.#} px, full at {water.Spill:0.#} px above its base. Empty is 0%."
+            : $"It needs Data\\{stem}_water.png and {stem}_water.json in the Props folder, rendered with the picture. Until then it shows no water.";
         RefreshInsights();
     }
 

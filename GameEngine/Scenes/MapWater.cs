@@ -107,6 +107,17 @@ public class MapWater(IGameStateService gameStateService)
     // how deep the water is at a point (unscaled map pixels), 0 or less where it's dry
     public float DepthAt(float x, float y) => _waters.Length == 0 ? 0 : _waters.Max(water => water.DepthAt(x, y));
 
+    // which way and how fast the water runs at a point (unscaled map pixels), map pixels a second
+    public System.Numerics.Vector2 FlowAt(float x, float y)
+    {
+        foreach (var water in _waters)
+        {
+            if (water.DepthAt(x, y) > 0) return water.FlowAt(x, y);
+        }
+
+        return System.Numerics.Vector2.Zero;
+    }
+
     // how deep the water is around someone standing at a point (unscaled map pixels) on a level: none when they are up on
     // something over it (a bridge), above the banks of every water area there
     public float WadingDepth(float x, float y, double level)

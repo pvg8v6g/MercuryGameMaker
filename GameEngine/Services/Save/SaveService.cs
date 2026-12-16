@@ -141,6 +141,7 @@ public class SaveService(
         Replace(gameStateService.TalkPacing, file.TalkPacing);
         gameStateService.SkitCooldown = file.SkitCooldown;
         Replace(gameStateService.WaterLevels, file.WaterLevels);
+        Replace(gameStateService.PropWaterFills, file.PropWaterFills ?? []);
     }
 
     #endregion
@@ -217,7 +218,8 @@ public class SaveService(
             LocationTagsAdded = [.. gameStateService.LocationTagsAdded],
             TalkPacing = new Dictionary<Guid, string>(gameStateService.TalkPacing),
             SkitCooldown = gameStateService.SkitCooldown,
-            WaterLevels = new Dictionary<string, double>(gameStateService.WaterLevels)
+            WaterLevels = new Dictionary<string, double>(gameStateService.WaterLevels),
+            PropWaterFills = new Dictionary<string, double>(gameStateService.PropWaterFills)
         };
     }
 

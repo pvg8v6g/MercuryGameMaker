@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Windows.Foundation;
 using GameLibrary.Commands;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.Props;
 using GameLibrary.Services.GameData;
@@ -248,7 +249,7 @@ public partial class PropTool(
     {
         if (editor.SelectedProp is not { } prop) return false;
 
-        _copied = new MapProp { PropGuid = prop.Placed.PropGuid, Flip = prop.Placed.Flip };
+        _copied = new MapProp { PropGuid = prop.Placed.PropGuid, Flip = prop.Placed.Flip, WaterFill = prop.Placed.WaterFill };
         return true;
     }
 
@@ -258,7 +259,7 @@ public partial class PropTool(
         if (editor.SelectedMap is not { } map || _copied is null) return false;
 
         var basePoint = Base(world);
-        var placed = new MapProp { PropGuid = _copied.PropGuid, Flip = _copied.Flip, X = (int) basePoint.X, Y = (int) basePoint.Y };
+        var placed = new MapProp { PropGuid = _copied.PropGuid, Flip = _copied.Flip, WaterFill = _copied.WaterFill, X = (int) basePoint.X, Y = (int) basePoint.Y };
         map.Props.Add(placed);
         Add(placed, select: true).Forget();
         return true;
@@ -375,6 +376,7 @@ public partial class PropTool(
     {
         model.Placed.Flip = !model.Placed.Flip;
         if (ImagePath(model.Prop.ImageName) is { } path) model.ImagePath = await graphicsService.GetPropImagePath(path, model.Placed.Flip, model.Prop.BuryDepth, model.Prop.BuryFeather, model.Prop.FrameCount());
+        await SetHeldWater(model);
         model.Refresh();
         editor.RebuildScene();
     }
@@ -399,8 +401,22 @@ public partial class PropTool(
         var size = await Size(path, prop);
         var drawn = await graphicsService.GetPropImagePath(path, placed.Flip, prop.BuryDepth, prop.BuryFeather, prop.FrameCount());
         var model = new MapPropModel(placed, prop, drawn, size.Width, size.Height);
+        await SetHeldWater(model);
         model.Refresh();
         return model;
+    }
+
+    // a trough or basin shows its water in the editor the way the game draws it
+    private async Task SetHeldWater(MapPropModel model)
+    {
+        model.HeldWaterPath = null;
+        model.HeldWater = null;
+        var prop = model.Prop;
+        if (prop.Water != PropWater.HoldsWater || string.IsNullOrEmpty(prop.ImageName)) return;
+        if (PropWaterData.Load(Path.Combine(locationService.GraphicsDirectory!, "Props"), prop.ImageName) is not { } water) return;
+
+        model.HeldWaterPath = await graphicsService.GetPropDataPath(water.ImagePath, model.Placed.Flip, prop.BuryDepth, prop.FrameCount());
+        model.HeldWater = water;
     }
 
     private string? ImagePath(string? imageName)

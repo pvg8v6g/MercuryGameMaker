@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 
 namespace GameLibrary.Models.Props;
@@ -71,6 +72,34 @@ public partial class Prop : BaseModel
         get;
         set => SetField(ref field, value);
     }
+
+    // how it takes part in the water: holds it (a trough), stands in it (a post) or floats on it (a barrel)
+    public PropWater Water
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // how full every placed copy is, 0 (empty) to 1 (to the brim)
+    public double WaterFill
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1.0;
+
+    // how the held water looks
+    public WaterStylePreset WaterStyle
+    {
+        get;
+        set => SetField(ref field, value);
+    } = WaterStylePreset.ClearRiver;
+
+    // how deep a floating prop sits in the water, in the picture's pixels from its base
+    public int WaterDraft
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 4;
 
     #endregion
 

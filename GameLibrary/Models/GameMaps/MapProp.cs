@@ -36,6 +36,20 @@ public partial class MapProp : PropertyChangedUpdater
         set => SetField(ref field, value);
     }
 
+    // a name events find it by (Set Prop Water fills every trough called "Farm Trough"), none for most props
+    public string? Name
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    // how full this copy starts when it holds water, 0 to 1; none is as full as the prop says
+    public double? WaterFill
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     // the level the prop stands on, none: the level of the surface under its base (a crate under a bridge needs 0)
     public int? Level
     {

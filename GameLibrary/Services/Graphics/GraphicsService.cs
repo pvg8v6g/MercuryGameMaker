@@ -370,6 +370,48 @@ public class GraphicsService(ILocationService locationService) : IGraphicsServic
         return processed;
     }
 
+    // a prop's data image (its held water, later its height and ground row) made to match the picture GetPropImagePath
+    // draws: mirrored the same way, and the buried rows cleared, since that part of the prop is under the ground. Data is
+    // never faded, a pixel either has data or it doesn't. Cached next to the pictures
+    public async Task<string> GetPropDataPath(string dataPath, bool flip, int bury, int frames = 1)
+    {
+        bury = Math.Max(0, bury);
+        frames = Math.Max(1, frames);
+        if (!flip && bury == 0) return dataPath;
+
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MercuryGameMaker", "cache", "props");
+        Directory.CreateDirectory(cache);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(dataPath).ToLowerInvariant())))[..12];
+        var processed = Path.Combine(cache, $"{Path.GetFileNameWithoutExtension(dataPath)}_{hash}_{(flip ? "f" : "n")}_{bury}{(frames > 1 ? $"_x{frames}" : "")}.png");
+        if (File.Exists(processed) && File.GetLastWriteTimeUtc(processed) >= File.GetLastWriteTimeUtc(dataPath)) return processed;
+
+        var source = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(dataPath));
+        using (var input = await source.OpenReadAsync())
+        {
+            var decoder = await BitmapDecoder.CreateAsync(input);
+            var pixelData = await decoder.GetPixelDataAsync(
+                BitmapPixelFormat.Bgra8,
+                BitmapAlphaMode.Straight,
+                new BitmapTransform { Flip = flip && frames == 1 ? BitmapFlip.Horizontal : BitmapFlip.None },
+                ExifOrientationMode.IgnoreExifOrientation,
+                ColorManagementMode.DoNotColorManage);
+            var pixels = pixelData.DetachPixelData();
+            var width = (int) decoder.PixelWidth;
+            var height = (int) decoder.PixelHeight;
+            if (flip && frames > 1) FlipFrames(pixels, width, height, frames);
+            Array.Clear(pixels, Math.Max(0, height - bury) * width * 4, Math.Min(bury, height) * width * 4);
+
+            var folder = await StorageFolder.GetFolderFromPathAsync(cache);
+            var target = await folder.CreateFileAsync(Path.GetFileName(processed), CreationCollisionOption.ReplaceExisting);
+            using var output = await target.OpenAsync(FileAccessMode.ReadWrite);
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, (uint) width, (uint) height, 96, 96, pixels);
+            await encoder.FlushAsync();
+        }
+
+        return processed;
+    }
+
     // mirrors every frame of a strip inside its own cell
     private static void FlipFrames(byte[] bgra, int width, int height, int frames)
     {

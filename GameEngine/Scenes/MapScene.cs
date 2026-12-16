@@ -54,6 +54,7 @@ public class MapScene(
     ScreenFade screenFade,
     MapWeather mapWeather,
     MapWater mapWater,
+    MapPropWater mapPropWater,
     MapDayNight mapDayNight,
     PartyService partyService,
     BattleSpawner battleSpawner,
@@ -168,7 +169,7 @@ public class MapScene(
 
         var mapImages = await LoadMapImages(map);
         await mapShadow.Load(map);
-        var (propSprites, footprints, propAnimations) = await LoadProps(map);
+        var (propSprites, footprints, propAnimations, waterProps) = await LoadProps(map);
         mapImages.AddRange(propSprites);
         var environments = await LoadEnvironments(map);
         foreach (var system in _systems) await system.Load(entities);
@@ -232,6 +233,7 @@ public class MapScene(
             Camera.Follow(null);
             mapWeather.Enter(map);
             mapWater.Enter(map, waters);
+            mapPropWater.Enter(map.Guid, waterProps);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
 
             // a transfer stays paused until the new map has faded in, the first map of the game starts straight away
@@ -340,8 +342,9 @@ public class MapScene(
 
     // the props placed on the map: each one sorts with the characters by its base (where it meets the ground), and its
     // footprint becomes collision like an area painted in the editor. A flat prop is drawn under everyone, an underwater
-    // prop on the underlayment under the ground and the water. An animated prop plays its strip of frames in a loop
-    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations)> LoadProps(GameMap map)
+    // prop on the underlayment under the ground and the water. An animated prop plays its strip of frames in a loop, and
+    // a prop that holds water shows it inside its picture
+    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations, List<WaterProp> waterProps)> LoadProps(GameMap map)
     {
         var scale = gameDataService.ScaleFactor;
         var folder = Path.Combine(locationService.GraphicsDirectory!, "Props");
@@ -349,6 +352,7 @@ public class MapScene(
         var sprites = new List<SceneSprite>();
         var footprints = new List<MapArea>();
         var animations = new List<PropAnimation>();
+        var waterProps = new List<WaterProp>();
         foreach (var placed in map.Props)
         {
             if (gameDataService.Props.ById(placed.PropGuid) is not { ImageName: { } imageName } prop) continue;
@@ -371,7 +375,17 @@ public class MapScene(
                 ScaleX = (float) scale,
                 ScaleY = (float) scale
             };
-            sprites.Add(new SceneSprite(picture)
+
+            // a trough or basin draws its water inside the picture, lined up with it (mirrored and buried the same way)
+            var held = prop.Water == PropWater.HoldsWater ? PropWaterData.Load(folder, imageName) : null;
+            if (held is not null)
+            {
+                picture.HeldWaterPath = await graphicsService.GetPropDataPath(held.ImagePath, placed.Flip, prop.BuryDepth, frames);
+                picture.HeldWaterLevel = held.LevelFor(placed.WaterFill ?? prop.WaterFill);
+                picture.HeldWaterStyle = WaterBuilder.Style(prop.WaterStyle);
+            }
+
+            var sprite = new SceneSprite(picture)
             {
                 X = left * scale,
                 Y = top * scale,
@@ -380,7 +394,26 @@ public class MapScene(
 
                 // underwater props sort among themselves after the underlayment picture (which has none)
                 SortY = prop.Flat && !prop.Underwater ? null : (placed.Y + prop.SortOffset) * scale
-            });
+            };
+            sprites.Add(sprite);
+
+            // props that hold, stand in or float on water are kept up to date with it while the map is up
+            if (held is not null || (prop.Water is PropWater.StandsInWater or PropWater.Floats && !prop.Underwater))
+            {
+                var waterProp = new WaterProp(sprite, held is not null ? PropWater.HoldsWater : prop.Water)
+                {
+                    Name = placed.Name,
+                    Held = held,
+                    BaseX = placed.X,
+                    BaseY = placed.Y,
+                    Level = level,
+                    PlacedX = sprite.X,
+                    PlacedY = sprite.Y,
+                    Draft = prop.WaterDraft
+                };
+                waterProp.SetFill(placed.WaterFill ?? prop.WaterFill);
+                waterProps.Add(waterProp);
+            }
             if (frames > 1)
             {
                 var frameTime = Math.Max(1, prop.FrameTime);
@@ -404,7 +437,7 @@ public class MapScene(
             }
         }
 
-        return (sprites, footprints, animations);
+        return (sprites, footprints, animations, waterProps);
     }
 
     // a prop is on the level of the highest surface its base point is on (a crate on a raised platform), the ground otherwise.
@@ -632,12 +665,13 @@ public class MapScene(
             foreach (var environment in _environments) environment.Update();
             mapWater.Update();
             foreach (var prop in _propAnimations) prop.Update(gameDataService.FrameRate);
+            mapPropWater.Update(gameDataService.FrameRate);
         }
 
         // firelight keeps moving even while the map is paused
         _flicker.Update(mapDayNight.Level);
 
-        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(mapWater.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
+        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(mapWater.Sprites()).Concat(mapPropWater.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
         debugOverlay.Update(map, Camera);
         if (paused) return;
 
