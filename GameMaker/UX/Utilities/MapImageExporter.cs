@@ -1,6 +1,7 @@
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
 using MercuryLibrary.Attributes;
+using MercuryLibrary.CanvasComponents;
 using MercuryLibrary.Extensions;
 using MercuryLibrary.ImageComponents;
 using Microsoft.UI;
@@ -11,7 +12,8 @@ namespace GameMaker.UX.Utilities;
 /// <summary>
 /// Draws a map the way the editor shows it, at its full size in map pixels (a 21 tile map is 1008 x 1008), and saves
 /// it as a PNG: the map images and environments with their opacity and blend, the characters and props sorted
-/// where they stand. Meant for painting light and glow over in an image editor.
+/// where they stand, and the water, waterfalls and mist drawn just as the canvas draws them. Meant for painting light and
+/// glow over in an image editor.
 /// </summary>
 public static class MapImageExporter
 {
@@ -26,8 +28,20 @@ public static class MapImageExporter
         {
             using (var ds = scene.CreateDrawingSession()) ds.Clear(Colors.Transparent);
 
-            foreach (var (picture, world, opacity) in sprites)
+            var placed = sprites.ToList();
+            var drawn = placed.Where(x => IsDrawn(x.Picture)).ToList();
+            Settle(device, drawn, width, height);
+
+            foreach (var (picture, world, opacity) in placed)
             {
+                // the water, waterfalls and mist draw themselves over everything so far, as on the canvas
+                if (IsDrawn(picture))
+                {
+                    Place(picture, world);
+                    SceneDrawing.Draw(picture, scene, scene, Seconds);
+                    continue;
+                }
+
                 if (string.IsNullOrEmpty(picture.ImagePath) || !File.Exists(picture.ImagePath)) continue;
                 if (!bitmaps.TryGetValue(picture.ImagePath, out var bitmap))
                 {
@@ -75,6 +89,49 @@ public static class MapImageExporter
             foreach (var bitmap in bitmaps.Values) bitmap.Dispose();
         }
     }
+
+    #endregion
+
+    #region Private Methods
+
+    // the pictures drawn from code rather than from an image file
+    private static bool IsDrawn(PictureBox picture) => picture is Water or Waterfall or WaterSpray or Fog or Smoke or Lightning;
+
+    // drawn pictures are placed on the map with no camera, at full size
+    private static void Place(PictureBox picture, Point world)
+    {
+        picture.X = (int) Math.Round(world.X);
+        picture.Y = (int) Math.Round(world.Y);
+    }
+
+    // the waves a waterfall stirs up build over time, so the drawn pictures run for a few seconds on a scratch image
+    // first, the same as the editor has been running them, and the saved image catches them mid flow
+    private static void Settle(CanvasDevice device, List<(PictureBox Picture, Point World, float Opacity)> drawn, int width, int height)
+    {
+        if (drawn.Count == 0) return;
+
+        using var scratch = new CanvasRenderTarget(device, width, height, 96);
+        for (var frame = SettleFrames; frame > 0; frame--)
+        {
+            using (var ds = scratch.CreateDrawingSession()) ds.Clear(Colors.Transparent);
+            foreach (var (picture, world, _) in drawn)
+            {
+                Place(picture, world);
+                SceneDrawing.Draw(picture, scratch, scratch, Seconds - (frame / FramesPerSecond));
+            }
+        }
+    }
+
+    #endregion
+
+    #region Constants
+
+    // the moment on the canvas clock the image shows, long enough in for the mist to be rising all along the foot
+    private const double Seconds = 10.0;
+
+    private const double FramesPerSecond = 30.0;
+
+    private const int SettleFrames = 90;
 
     #endregion
 }

@@ -748,7 +748,8 @@ public partial class MainPageViewModel(
     }
 
     // the map as the editor shows it (the View menu's layers included or not), at full size, saved as a PNG to paint
-    // light and glow over
+    // light and glow over. The water and waterfalls are in it too, drawn from copies made for the export: the canvas
+    // keeps drawing its own on its own thread
     private async Task ExportImage()
     {
         if (SelectedMap is not { } map) return;
@@ -756,12 +757,33 @@ public partial class MainPageViewModel(
 
         try
         {
-            await MapImageExporter.Export(Scene.Placed(), MapPixelWidth, MapPixelHeight, path);
+            await MapImageExporter.Export(ExportSprites(map), MapPixelWidth, MapPixelHeight, path);
         }
         catch (Exception exception)
         {
             await navigationService.ShowMessage("Export failed", exception.Message);
         }
+    }
+
+    // the scene in draw order with the water, waterfalls and their mist swapped for fresh copies built the same way
+    private List<(PictureBox Picture, Point World, float Opacity)> ExportSprites(GameMap map)
+    {
+        var waters = WaterBuilder.Create(map, MapPixelWidth, MapPixelHeight, 1.0, MapHeights(map));
+        var falls = WaterBuilder.CreateFalls(map, waters, 1.0);
+        var copies = new Dictionary<PictureBox, PictureBox>();
+        foreach (var (look, water) in _waters)
+        {
+            if (waters.FirstOrDefault(x => x.Look == look).Water is { } copy) copies[water] = copy;
+        }
+
+        foreach (var (area, waterfall) in _falls)
+        {
+            if (falls.FirstOrDefault(x => x.Area == area).Falls is not { } copy) continue;
+            copies[waterfall] = copy;
+            copies[waterfall.Mist] = copy.Mist;
+        }
+
+        return [.. Scene.Placed().Select(x => (copies.GetValueOrDefault(x.Picture, x.Picture), x.World, x.Opacity))];
     }
 
     private bool IsLayerShown(MapLayer layer) => layer.Type switch
