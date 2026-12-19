@@ -1,0 +1,15 @@
+Editor icons (GameMaker\UX\Resources\EngineIcons.cs)
+
+These icons come from game-icons.net and are licensed under
+Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
+They were trimmed, resized and some were layered into one icon for the editor.
+
+Icons by author:
+- caro-asercion: round-potion
+- delapouite: armor-downgrade, armor-upgrade, berry-bush, boulder-dash, bow-arrow, chest, enrage, fire-spell-cast, healing, heart-shield, heart-wings, herbs-bundle, horizontal-flip, house, invisible, knocked-out-stars, night-sleep, path-distance, red-carpet, silenced, sparkles, stack, stone-wall, sword-brandish, trumpet
+- faithtoken: ore
+- lorc: beams-aura, book-cover, breastplate, broken-heart, bubbling-flask, charm, crossed-chains, crossed-slashes, crystal-shine, crystalize, cursed-star, echo-ripples, evil-minion, explosion-rays, fizzing-flask, flat-hammer, footprint, fragmented-sword, heart-drop, heat-haze, imp, mirror-mirror, oak, pointy-sword, poison-gas, punch-blast, raining, rock, saber-slash, shield-reflect, snail, snowflake-2, star-swirl, terror, unlit-bomb, wooden-door
+- skoll: breaking-chain, open-treasure-chest, talk
+
+Authors: Lorc (http://lorcblog.blogspot.com), Delapouite (https://delapouite.com), Skoll, Caro Asercion,
+Faithtoken (http://fungustoken.deviantart.com), and the other game-icons.net contributors listed at https://game-icons.net.

@@ -151,7 +151,7 @@
           </engineGlyphButton:EngineGlyphButton>
 
         <!-- patrol and chase: a module on the page, its settings in a panel so the editor stays the same size -->
-          <engineGlyphButton:EngineGlyphButton Glyph="&#xEA18;"
+          <engineGlyphButton:EngineGlyphButton Glyph="&#xE52D;"
                                                ToolTipService.ToolTip="Patrol &amp; Chase: walk a patrol path or wander a zone, chase the player on sight. Walking into the player runs this page's event touch.">
           <Button.Flyout>
             <Flyout Placement="Right">

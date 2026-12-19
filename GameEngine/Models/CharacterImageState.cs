@@ -1,4 +1,6 @@
-﻿namespace GameEngine.Models;
+﻿using GameLibrary.Utilities;
+
+namespace GameEngine.Models;
 
 /// <summary>
 /// The character picture drawn for an entity and where its walk animation is.
@@ -13,6 +15,14 @@ public class CharacterImageState
     public SceneSprite? Underwater { get; set; }
 
     public bool Wading { get; set; }
+
+    // on a map with heights: the height the character stands at and the pixel it came from, followed step by step, and the map and level it was
+    // worked out for (a new map or a level change starts it again)
+    public MapDepth.Footing? Footing { get; set; }
+
+    public int GroundVersion { get; set; }
+
+    public int GroundLevel { get; set; }
 
     // the character sheet the sprite was made from, a page change can swap it
     public string? ImagePath { get; set; }

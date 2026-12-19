@@ -33,12 +33,32 @@ public static class WaterBuilder
     // waterfalls pour down the cliff faces, over the ground (-100) and under the characters
     public const int FallsZ = -50;
 
+    // how far a waterfall's mist puffs wander from where they rise, map pixels (the library's default for the mist)
+    private const double MistRadius = 16.0;
+
     // what's under the water of someone wading in it, drawn just before the water so the water tints it
     public const int UnderwaterZ = Z - 1;
+
+    // a map with heights (Graphics\Maps\Height\map{id}.png) has its river beds painted in the ground art, so its water
+    // is drawn over the ground (-100) and fills the beds up to the level. Still under flat props (-0.5) and waterfalls
+    public const int OverGroundZ = -90;
+
+    // underwater props on a map with heights lie on the ground's river bed, just under the wading cut and the water
+    public const int UnderwaterPropZ = OverGroundZ - 2;
 
     #endregion
 
     #region Methods
+
+    // where a map's heights are: a PNG the size of the map whose red and green hold a 16-bit height (red the high byte),
+    // read by MercuryLibrary's SceneHeights. A map with no file has no heights and its water is drawn as before
+    public static string HeightPath(string graphicsDirectory, int mapId) => Path.Combine(graphicsDirectory, "Maps", "Height", $"map{mapId}.png");
+
+    // the map's heights, null when it has none
+    public static Task<SceneHeights?> LoadHeights(string graphicsDirectory, int mapId) => SceneHeights.LoadAsync(HeightPath(graphicsDirectory, mapId));
+
+    // where the water is drawn: under the ground as always, over it when the map has heights
+    public static int WaterZ(SceneHeights? heights) => heights is null ? Z : OverGroundZ;
 
     public static bool IsWater(MapArea area) => area.AreaType == MapAreaType.Water && area.Width > 0 && area.Height > 0;
 
@@ -71,12 +91,29 @@ public static class WaterBuilder
         falls.ScaleY = (float) scale;
         falls.Strength = (float) Math.Clamp(area.FallStrength, 0, 1);
         falls.Speed = (float) Math.Max(area.FallSpeed, 0);
+        falls.Approach = (float) Math.Max(area.FallApproach, 0);
         falls.Mist.Density = (float) Math.Max(area.MistDensity, 0);
+        var white = (byte) Math.Round(160 + (95 * Math.Clamp(area.MistBrightness, 0, 1)));
+        falls.Mist.Color = Windows.UI.Color.FromArgb(255, (byte) (white - 6), white, white);
+        falls.Mist.Puffs = Math.Max(area.MistPuffs, 1);
+
+        // the mist's puffs are drawn in screen pixels (the waterfall only scales where they rise from and how wide), so
+        // their sizes and distances are scaled here, or the game's mist is smaller and flatter than the editor's
+        falls.Mist.PuffSize = (float) (Math.Max(area.MistPuffSize, 1) * scale);
+        falls.Mist.Radius = (float) (MistRadius * scale);
+        falls.Mist.Rise = (float) (Math.Max(area.MistRise, 0) * scale);
+        falls.Mist.Duration = (float) Math.Max(area.MistLife, 0.1);
+        falls.Mist.Drift = (float) (area.MistDrift * scale);
+        falls.MistOffsetY = (float) area.MistHeight;
+        falls.MistSpread = (float) Math.Max(area.MistSpread, 0.1);
+
+        // a shaped waterfall falls from the top of its box and only shows inside its shape
+        falls.Clip = Clip(area);
 
         // the water at the middle of its foot is the water it pours into
         var footX = area.OffsetX + (area.Width / 2.0);
         var footY = area.OffsetY + area.Height - 1;
-        var pool = map.Areas.FirstOrDefault(x => IsWater(x) && footX >= x.OffsetX && footX < x.OffsetX + x.Width && footY >= x.OffsetY && footY < x.OffsetY + x.Height);
+        var pool = map.Areas.FirstOrDefault(x => IsWater(x) && x.Contains(footX, footY));
         falls.ChopInto = pool is null ? null : waters.FirstOrDefault(x => x.Look == Look(pool)).Water;
     }
 
@@ -95,24 +132,27 @@ public static class WaterBuilder
     public static IReadOnlyList<WaterLook> Looks(GameMap map) => [.. map.Areas.Where(IsWater).Select(Look).Distinct()];
 
     // the map's water, one for each look, sized to the map (pixels) and drawn at the game's scale. Empty when the map
-    // has no water areas
-    public static IReadOnlyList<(WaterLook Look, Water Water)> Create(GameMap map, double mapWidth, double mapHeight, double scale)
+    // has no water areas. With the map's heights the water fills the ground below each area's level
+    public static IReadOnlyList<(WaterLook Look, Water Water)> Create(GameMap map, double mapWidth, double mapHeight, double scale, SceneHeights? heights)
     {
         return
         [
             .. Looks(map).Select(look =>
             {
-                var water = new Water { Z = Z };
-                Apply(water, map, look, mapWidth, mapHeight, scale);
+                var water = new Water { Z = WaterZ(heights) };
+                Apply(water, map, look, mapWidth, mapHeight, scale, heights);
                 water.DryOut();
                 return (look, water);
             })
         ];
     }
 
-    // brings one look's water up to date with the map's water areas of that look, each body at the level the editor gave it
-    public static void Apply(Water water, GameMap map, WaterLook look, double mapWidth, double mapHeight, double scale)
+    // brings one look's water up to date with the map's water areas of that look, each body at the level the editor gave it.
+    // With heights, a water area fills every pixel inside it whose ground is below the level, raised ground included
+    public static void Apply(Water water, GameMap map, WaterLook look, double mapWidth, double mapHeight, double scale, SceneHeights? heights)
     {
+        water.Heights = heights;
+        water.Z = WaterZ(heights);
         var areas = map.Areas.Where(x => IsWater(x) && Look(x) == look).ToArray();
         water.Width = (float) mapWidth;
         water.Height = (float) mapHeight;
@@ -134,15 +174,24 @@ public static class WaterBuilder
         _ => WaterStyle.Sea
     };
 
+    // a shaped area's corners from its top left, times the scale it's drawn at (a heat haze is sized in the game's pixels).
+    // None for a rectangle
+    public static Vector2[]? Clip(MapArea area, double scale = 1.0)
+    {
+        return area.IsShaped ? [.. area.Points.Select(p => new Vector2((float) (p.X * scale), (float) (p.Y * scale)))] : null;
+    }
+
     #endregion
 
     #region Private Methods
 
+    // a shaped area's water is only inside its shape, its shore sloping in from the shape's edge
     private static WaterRegion Region(MapArea area)
     {
         var bounds = new Rect(area.OffsetX, area.OffsetY, area.Width, area.Height);
+        Vector2[]? outline = area.IsShaped ? [.. area.Outline().Select(p => new Vector2((float) p.X, (float) p.Y))] : null;
         return new WaterRegion(bounds, (float) (area.Level - area.WaterDepth), area.Level, Flow(area.FlowDirection, area.FlowSpeed), (float) area.ShoreWidth,
-            Body(area), (float) Math.Clamp(area.WaterRoughness, 0, 1));
+            Body(area), (float) Math.Clamp(area.WaterRoughness, 0, 1), outline);
     }
 
     // pixels a second the way it runs, north is up the screen

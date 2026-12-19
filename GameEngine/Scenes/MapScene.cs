@@ -54,6 +54,7 @@ public class MapScene(
     ScreenFade screenFade,
     MapWeather mapWeather,
     MapWater mapWater,
+    MapGround mapGround,
     MapPropWater mapPropWater,
     MapDayNight mapDayNight,
     PartyService partyService,
@@ -169,7 +170,8 @@ public class MapScene(
 
         var mapImages = await LoadMapImages(map);
         await mapShadow.Load(map);
-        var (propSprites, footprints, propAnimations, waterProps) = await LoadProps(map);
+        var heights = await WaterBuilder.LoadHeights(locationService.GraphicsDirectory!, map.Id);
+        var (propSprites, footprints, propAnimations, waterProps) = await LoadProps(map, heights);
         mapImages.AddRange(propSprites);
         var environments = await LoadEnvironments(map);
         foreach (var system in _systems) await system.Load(entities);
@@ -186,11 +188,14 @@ public class MapScene(
         mapImages.AddRange(LoadHeatHazes(map));
 
         // the water in the map's water areas (one for each look they have), drawn from code above the underlayment and
-        // under the ground
+        // under the ground, or over the ground filling its river beds when the map has heights
         var mapPixelWidth = map.Width * gameDataService.GridSize;
         var mapPixelHeight = map.Height * gameDataService.GridSize;
-        var waters = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor);
+        var waters = WaterBuilder.Create(map, mapPixelWidth, mapPixelHeight, gameDataService.ScaleFactor, heights);
         mapImages.AddRange(waters.Select(x => new SceneSprite(x.Water)));
+
+        // on a map with heights the ground art hides whoever stands behind it, just after the ground is drawn
+        if (MapDepth.Create(heights, gameDataService.GameSettings.RowsPerLevel, gameDataService.ScaleFactor) is { } depth) mapImages.Add(new SceneSprite(depth));
 
         // waterfalls pour down over the ground into the water, their mist billowing up over the characters
         var scale = gameDataService.ScaleFactor;
@@ -233,6 +238,7 @@ public class MapScene(
             Camera.Follow(null);
             mapWeather.Enter(map);
             mapWater.Enter(map, waters);
+            mapGround.Enter(heights);
             mapPropWater.Enter(map.Guid, waterProps);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
 
@@ -342,13 +348,16 @@ public class MapScene(
 
     // the props placed on the map: each one sorts with the characters by its base (where it meets the ground), and its
     // footprint becomes collision like an area painted in the editor. A flat prop is drawn under everyone, an underwater
-    // prop on the underlayment under the ground and the water. An animated prop plays its strip of frames in a loop, and
-    // a prop that holds water shows it inside its picture
-    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations, List<WaterProp> waterProps)> LoadProps(GameMap map)
+    // prop on the underlayment under the ground and the water (on a map with heights, on the ground's river bed under the
+    // water). An animated prop plays its strip of frames in a loop, and a prop that holds water shows it inside its picture
+    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations, List<WaterProp> waterProps)> LoadProps(GameMap map,
+        SceneHeights? heights)
     {
         var scale = gameDataService.ScaleFactor;
         var folder = Path.Combine(locationService.GraphicsDirectory!, "Props");
-        var underlaymentZ = (int) (map.LayerOptions.FirstOrDefault(x => x.Type == MapLayerType.Underlayment)?.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z);
+        var underlaymentZ = heights is not null
+            ? WaterBuilder.UnderwaterPropZ
+            : (int) (map.LayerOptions.FirstOrDefault(x => x.Type == MapLayerType.Underlayment)?.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z);
         var sprites = new List<SceneSprite>();
         var footprints = new List<MapArea>();
         var animations = new List<PropAnimation>();
@@ -383,6 +392,15 @@ public class MapScene(
                 picture.HeldWaterPath = await graphicsService.GetPropDataPath(held.ImagePath, placed.Flip, prop.BuryDepth, frames);
                 picture.HeldWaterLevel = held.LevelFor(placed.WaterFill ?? prop.WaterFill);
                 picture.HeldWaterStyle = WaterBuilder.Style(prop.WaterStyle);
+            }
+
+            // on a map with heights the prop stands on the ground at its base like a character, so the art in front hides it.
+            // Underwater props lie under the water, which is never hidden
+            if (heights is not null && !prop.Underwater)
+            {
+                var rows = gameDataService.GameSettings.RowsPerLevel;
+                var standing = MapDepth.Start(heights, (float) placed.X, (float) placed.Y - 1, level, rows);
+                picture.GroundRow = MapDepth.GroundRow((float) placed.Y - 1, standing, rows);
             }
 
             var sprite = new SceneSprite(picture)
@@ -440,16 +458,7 @@ public class MapScene(
         return (sprites, footprints, animations, waterProps);
     }
 
-    // a prop is on the level of the highest surface its base point is on (a crate on a raised platform), the ground otherwise.
-    // The base point is the bottom of the picture, the pixel above it is the one standing on the map
-    private static int SurfaceLevel(GameMap map, double x, double y)
-    {
-        return map.Areas
-            .Where(area => area.IsSurface && x >= area.OffsetX && x < area.OffsetX + area.Width && y - 1 >= area.OffsetY && y - 1 < area.OffsetY + area.Height)
-            .Select(area => area.Level)
-            .DefaultIfEmpty(0)
-            .Max();
-    }
+    private static int SurfaceLevel(GameMap map, double x, double y) => MapDepth.SurfaceLevel(map.Areas, x, y);
 
     // heat haze areas shimmer just over the ground layer: the ground bends, the props and characters on it don't
     private IEnumerable<SceneSprite> LoadHeatHazes(GameMap map)
@@ -466,7 +475,8 @@ public class MapScene(
                 Strength = (float) (area.HazeStrength * scale),
                 Scale = (float) (area.HazeRippleSize * scale),
                 Speed = (float) (area.HazeSpeed * scale),
-                Feather = (float) (Math.Min(16.0, Math.Min(area.Width, area.Height) / 4.0) * scale)
+                Feather = (float) (Math.Min(16.0, Math.Min(area.Width, area.Height) / 4.0) * scale),
+                Clip = WaterBuilder.Clip(area, scale)
             };
 
             // no picture to size, it goes exactly where the area is. Sorted after the ground on the ground's z

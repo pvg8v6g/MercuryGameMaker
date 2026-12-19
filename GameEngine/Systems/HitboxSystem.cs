@@ -210,12 +210,8 @@ public class HitboxSystem(IGameDataService gameDataService, IGameStateService ga
         return false;
     }
 
-    // map areas are saved in unscaled map pixels like entity positions
-    public bool Overlaps(MapHitbox box, MapArea area)
-    {
-        var scale = gameDataService.ScaleFactor;
-        return box.Collide(area.OffsetX * scale, area.OffsetY * scale, area.Width * scale, area.Height * scale);
-    }
+    // map areas are saved in unscaled map pixels like entity positions. A shaped area is tested by its shape
+    public bool Overlaps(MapHitbox box, MapArea area) => area.Overlaps(box.X, box.Y, box.Width, box.Height, gameDataService.ScaleFactor);
 
     // the placed hitboxes of every entity whose hitbox module matches, only the ones on the level when one is given
     private IEnumerable<MapHitbox> Placed(Func<EntityHitboxModule, bool> include, int? level = null)

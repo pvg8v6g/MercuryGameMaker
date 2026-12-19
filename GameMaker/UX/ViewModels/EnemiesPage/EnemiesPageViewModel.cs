@@ -20,6 +20,7 @@ using GameMaker.UX.ViewModels.Popups.EnemyArteEditor;
 using MercuryLibrary.Extensions;
 using ContentDialogResult = Microsoft.UI.Xaml.Controls.ContentDialogResult;
 using GameLibrary.Utilities.Collections;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.EnemiesPage;
 
@@ -52,8 +53,8 @@ public partial class EnemiesPageViewModel(
     [
         new("Stats", ""),
         new("Look", ""),
-        new("Artes", ""),
-        new("Drops", "")
+        new("Artes", EngineIcons.Artes),
+        new("Drops", EngineIcons.Drops)
     ];
 
     public int SectionIndex

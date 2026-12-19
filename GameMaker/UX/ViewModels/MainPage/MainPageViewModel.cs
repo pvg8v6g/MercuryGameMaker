@@ -58,6 +58,11 @@ public partial class MainPageViewModel(
     private (MapArea Area, int X, int Y, bool Mist)[] _builtFalls = [];
     private GameMap? _watchedMap;
     private bool _syncingWater;
+
+    // the selected map's heights (Graphics\Maps\Height\map{id}.png) and the file and time they were read from, so saving
+    // a new export shows straight away
+    private SceneHeights? _heights;
+    private (string Path, DateTime Written)? _heightsSource;
     private bool _rebuildingTree;
 
     // canvas state
@@ -95,6 +100,20 @@ public partial class MainPageViewModel(
     public bool IsMapSelected => SelectedMap is { FolderOnly: false };
 
     public bool IsFolderSelected => SelectedMap is { FolderOnly: true };
+
+    // the shown map has a height image: its water's depth comes from the art, so the water area's Depth isn't used
+    public bool MapHasHeights
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
+    // the water area's Depth is shown only where it does something: on maps without a height image
+    public bool ShowWaterDepth
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = true;
 
     public GameMap? CopiedMap
     {
@@ -771,6 +790,9 @@ public partial class MainPageViewModel(
                 PropTool.Props,
                 ShowEnvironments ? MapWaters() : [],
                 ShowEnvironments ? MapFalls() : [],
+                SelectedMap is { } shown ? MapHeights(shown) : null,
+                gameDataService.GameSettings.RowsPerLevel,
+                SelectedMap?.Areas.ToArray() ?? [],
                 MapPixelWidth,
                 MapPixelHeight,
                 TileSize);
@@ -804,14 +826,40 @@ public partial class MainPageViewModel(
         foreach (var gone in _waters.Keys.Except(looks).ToArray()) _waters.Remove(gone);
         if (SelectedMap is not { } selected) return [];
 
+        var heights = MapHeights(selected);
         foreach (var look in looks)
         {
             if (!_waters.TryGetValue(look, out var water)) _waters[look] = water = new Water { Z = WaterBuilder.Z };
-            WaterBuilder.Apply(water, selected, look, MapPixelWidth, MapPixelHeight, 1.0);
+            WaterBuilder.Apply(water, selected, look, MapPixelWidth, MapPixelHeight, 1.0, heights);
             water.DryOut();
         }
 
         return [.. looks.Select(x => _waters[x])];
+    }
+
+    // the map's heights, the same file the game reads. Read once, and again when the file changes; the scene is rebuilt
+    // when they arrive. Null when the map has none
+    private SceneHeights? MapHeights(GameMap map)
+    {
+        var path = locationService.GraphicsDirectory is { } graphics ? WaterBuilder.HeightPath(graphics, map.Id) : null;
+        (string Path, DateTime Written)? source = path is not null && File.Exists(path) ? (path, File.GetLastWriteTimeUtc(path)) : null;
+        if (source == _heightsSource) return _heights;
+
+        _heightsSource = source;
+        MapHasHeights = source is not null;
+        ShowWaterDepth = source is null;
+        _heights = null;
+        if (source is { } file) _ = LoadHeightsAsync(file);
+        return null;
+    }
+
+    private async Task LoadHeightsAsync((string Path, DateTime Written) source)
+    {
+        var heights = await SceneHeights.LoadAsync(source.Path);
+        if (_heightsSource != source) return;
+
+        _heights = heights;
+        RebuildScene();
     }
 
     // the map's waterfalls, drawn just as the game draws them, pouring into the water drawn for the map
@@ -922,7 +970,7 @@ public partial class MainPageViewModel(
 
         foreach (var (look, water) in _waters)
         {
-            WaterBuilder.Apply(water, map, look, MapPixelWidth, MapPixelHeight, 1.0);
+            WaterBuilder.Apply(water, map, look, MapPixelWidth, MapPixelHeight, 1.0, MapHeights(map));
             water.DryOut();
         }
 

@@ -371,7 +371,7 @@ public class PatrolSystem(
     private bool Inside(MapArea area, double x, double y)
     {
         var scale = gameDataService.ScaleFactor;
-        return x >= area.OffsetX * scale && x < (area.OffsetX + area.Width) * scale && y >= area.OffsetY * scale && y < (area.OffsetY + area.Height) * scale;
+        return area.Contains(x / scale, y / scale);
     }
 
     #endregion

@@ -3,6 +3,7 @@ using GameLibrary.Models.States;
 using GameLibrary.Services.GameData;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.StatesPage;
 
@@ -56,7 +57,7 @@ public static class StateFields
     /// </summary>
     public static FieldGroups<State> Effects(IGameDataService data)
     {
-        var state = new FieldGroup<State>("state", "State", "Whether it's good or bad, and how long it lasts.", "")
+        var state = new FieldGroup<State>("state", "State", "Whether it's good or bad, and how long it lasts.", EngineIcons.States)
             .Toggle("Good State", "A buff, ward or regeneration. Artes and items that remove bad states leave good ones alone. Off means it's an ailment or debuff.",
                 x => x.Friendly, (x, v) => x.Friendly = v)
             .Number("Lasts (seconds)", "How long it lasts. 0 lasts until something removes it.", Duration, SetDuration, min: 0)
@@ -65,7 +66,7 @@ public static class StateFields
                 x => x.EndsWhenSourceFalls, (x, v) => x.EndsWhenSourceFalls = v)
             .Toggle("Hidden From the HUD", "It never shows on the battle HUD.", x => x.Hidden, (x, v) => x.Hidden = v);
 
-        var stacks = new FieldGroup<State>(Stacks, "Stacks", "More than one can be on a fighter at once. Every stack adds its changes again, and they share one timer.", "")
+        var stacks = new FieldGroup<State>(Stacks, "Stacks", "More than one can be on a fighter at once. Every stack adds its changes again, and they share one timer.", EngineIcons.Stacks)
             .Whole("Max Stacks", null, x => x.MaxStacks, (x, v) => x.MaxStacks = v, min: 2)
             .Effect(used: x => x.Stackable, add: x =>
             {
@@ -86,7 +87,7 @@ public static class StateFields
                 x.AttributePercents.Clear();
             });
 
-        var elements = new FieldGroup<State>(Elements, "Element Rates", "Makes the holder weaker or stronger against elements.", "")
+        var elements = new FieldGroup<State>(Elements, "Element Rates", "Makes the holder weaker or stronger against elements.", EngineIcons.Element)
             .Amounts("Elements", null, new RecordRows<State, AmountRow<State>>(data.Elements, x => new AmountRow<State>(x, s => s.ElementChanges, 100, unit: "%")),
                 "The rate it sets, added to the fighter's others the way equipment's are: 100 is no change, 50 takes 50 points off, 150 adds 50.")
             .Effect(used: x => x.ElementChanges.Count > 0, add: _ => { }, reset: x => x.ElementChanges.Clear());
@@ -103,7 +104,7 @@ public static class StateFields
                 x.TickAnimation = Guid.Empty;
             });
 
-        var stun = new FieldGroup<State>(Stun, "Stun", "The holder can do nothing: no walking, turning or artes, and a cast is broken.", "")
+        var stun = new FieldGroup<State>(Stun, "Stun", "The holder can do nothing: no walking, turning or artes, and a cast is broken.", EngineIcons.Stun)
             .Toggle("Can Still Use Artes", "It can still use artes where it stands (a root or a snare), but can't walk or turn.", x => x.CanUseArtes, (x, v) => x.CanUseArtes = v)
             .Effect(used: x => x.StunLock, add: x => x.StunLock = true, reset: x =>
             {
@@ -111,7 +112,7 @@ public static class StateFields
                 x.CanUseArtes = false;
             });
 
-        var blockActions = new FieldGroup<State>(BlockActions, "Block Actions", "Stops the holder using artes or items. It can still walk and turn. Bosses aren't immune.", "")
+        var blockActions = new FieldGroup<State>(BlockActions, "Block Actions", "Stops the holder using artes or items. It can still walk and turn. Bosses aren't immune.", EngineIcons.BlockActions)
             .Toggle("Silence", "No artes at all, and a cast is broken.", x => x.Silence, (x, v) => x.Silence = v)
             .Toggle("Seal", "No artes that have a cast time. Instant ones still work.", x => x.Seal, (x, v) => x.Seal = v)
             .Toggle("No Items", null, x => x.NoItems, (x, v) => x.NoItems = v)
@@ -125,19 +126,19 @@ public static class StateFields
         var moveSpeed = Percent(MoveSpeed, "Move Speed", "How fast the holder walks: 100 is normal, 60 is a slow. Several states multiply.", "",
             "Speed (%)", x => x.MoveSpeed, (x, v) => x.MoveSpeed = v, none: 100, start: 60);
 
-        var castSpeed = Percent(CastSpeed, "Cast Time", "How long the holder's casts take: 50 is twice as fast, 0 makes them instant. Several states multiply.", "",
+        var castSpeed = Percent(CastSpeed, "Cast Time", "How long the holder's casts take: 50 is twice as fast, 0 makes them instant. Several states multiply.", "\uE916",
             "Cast Time (%)", x => x.CastSpeed, (x, v) => x.CastSpeed = v, none: 100, start: 50);
 
         var damageTaken = Percent(DamageTaken, "Damage Taken", "How much of all damage the holder takes: 50 is half (a shield), 0 is none (Invincible), 125 is a quarter more (Marked).",
             "", "Damage Taken (%)", x => x.DamageTaken, (x, v) => x.DamageTaken = v, none: 100, start: 50);
 
-        var lifeSteal = Percent(LifeSteal, "Life Steal", "The holder heals by a share of the Life damage its artes deal.", "",
+        var lifeSteal = Percent(LifeSteal, "Life Steal", "The holder heals by a share of the Life damage its artes deal.", EngineIcons.Drain,
             "Life Steal (%)", x => x.LifeSteal, (x, v) => x.LifeSteal = v, none: 0, start: 20);
 
-        var reflect = Percent(Reflect, "Reflect", "A share of the damage the holder takes is dealt straight back to whoever hit it.", "",
+        var reflect = Percent(Reflect, "Reflect", "A share of the damage the holder takes is dealt straight back to whoever hit it.", EngineIcons.Reflect,
             "Reflect (%)", x => x.Reflect, (x, v) => x.Reflect = v, none: 0, start: 30);
 
-        var bodyguard = Percent(Bodyguard, "Bodyguard", "A share of the damage the holder takes goes to whoever applied the state instead. Nothing moves once they've fallen.", "",
+        var bodyguard = Percent(Bodyguard, "Bodyguard", "A share of the damage the holder takes goes to whoever applied the state instead. Nothing moves once they've fallen.", EngineIcons.Bodyguard,
             "Redirected (%)", x => x.Redirect, (x, v) => x.Redirect = v, none: 0, start: 50);
 
         var healThreat = Percent(HealThreat, "Healing Threat", "How much of the usual Threat the holder's healing builds: 0 is none.", "",
@@ -145,19 +146,19 @@ public static class StateFields
 
         var cantFall = Flag(CantFall, "Can't Fall", "A hit that would take the holder's last Life leaves it on 1 instead (Undying).", "", x => x.CantFall, (x, v) => x.CantFall = v);
 
-        var unstoppable = Flag(Unstoppable, "Unstoppable", "The holder can't be knocked back or moved by anyone else's arte. Keep stuns off with Keeps States Off.", "",
+        var unstoppable = Flag(Unstoppable, "Unstoppable", "The holder can't be knocked back or moved by anyone else's arte. Keep stuns off with Keeps States Off.", EngineIcons.Unstoppable,
             x => x.Unstoppable, (x, v) => x.Unstoppable = v);
 
-        var taunt = Flag(Taunt, "Taunt", "An enemy holding it goes after whoever applied it. A party member holding it does far less damage to anyone else.", "",
+        var taunt = Flag(Taunt, "Taunt", "An enemy holding it goes after whoever applied it. A party member holding it does far less damage to anyone else.", EngineIcons.Taunt,
             x => x.Taunt, (x, v) => x.Taunt = v);
 
-        var cloak = Flag(Cloak, "Can't Be Targeted", "A cloak: the AI can't pick the holder as a target or aim at it. An area can still catch it.", "",
+        var cloak = Flag(Cloak, "Can't Be Targeted", "A cloak: the AI can't pick the holder as a target or aim at it. An area can still catch it.", EngineIcons.CantBeTargeted,
             x => x.CantBeTargeted, (x, v) => x.CantBeTargeted = v);
 
-        var fear = Flag(Fear, "Fear", "The holder runs from whoever applied it and can't use artes. The AI drives it, even the leader.", "",
+        var fear = Flag(Fear, "Fear", "The holder runs from whoever applied it and can't use artes. The AI drives it, even the leader.", EngineIcons.Fear,
             x => x.Fear, (x, v) => x.Fear = v);
 
-        var changeSides = new FieldGroup<State>(ChangeSides, "Change Sides", "The holder fights for someone else while it lasts: a charm or a confusion.", "")
+        var changeSides = new FieldGroup<State>(ChangeSides, "Change Sides", "The holder fights for someone else while it lasts: a charm or a confusion.", EngineIcons.Charm)
             .Choice("Fights For", "Everyone else still treats the holder by its own side.", x => x.Team, (x, v) => x.Team = v, Teams)
             .Toggle("The AI Takes Control", "The AI drives the holder, even the leader. Changing sides or a fear does this anyway.", x => x.AiControl, (x, v) => x.AiControl = v)
             .Effect(used: x => x.Team != StateTeam.None || x.AiControl, add: x => x.Team = StateTeam.Source, reset: x =>
@@ -166,7 +167,7 @@ public static class StateFields
                 x.AiControl = false;
             });
 
-        var breaksEarly = new FieldGroup<State>(BreaksEarly, "Breaks Early", "It ends before its time when the holder is hit or acts.", "")
+        var breaksEarly = new FieldGroup<State>(BreaksEarly, "Breaks Early", "It ends before its time when the holder is hit or acts.", EngineIcons.BreaksEarly)
             .Toggle("When Hit", "It ends the moment the holder takes damage (Asleep).", x => x.EndsOnDamage, (x, v) => x.EndsOnDamage = v)
             .Toggle("When Acting", "It ends the moment the holder uses an arte (Hidden).", x => x.EndsOnAction, (x, v) => x.EndsOnAction = v)
             .Effect(used: x => x.EndsOnDamage || x.EndsOnAction, add: x => x.EndsOnDamage = true, reset: x =>
@@ -175,7 +176,7 @@ public static class StateFields
                 x.EndsOnAction = false;
             });
 
-        var keepsStatesOff = new FieldGroup<State>(KeepsStatesOff, "Keeps States Off", "Other states can't be put on the holder while it has this one (a ward).", "")
+        var keepsStatesOff = new FieldGroup<State>(KeepsStatesOff, "Keeps States Off", "Other states can't be put on the holder while it has this one (a ward).", EngineIcons.KeepStatesOff)
             .Toggles("States", null, new RecordRows<State, ToggleRow<State>>(data.States, x => new ToggleRow<State>(x, s => s.ResistStates), leaveOutTarget: true))
             .Effect(used: x => x.ResistStates.Count > 0, add: _ => { }, reset: x => x.ResistStates.Clear());
 

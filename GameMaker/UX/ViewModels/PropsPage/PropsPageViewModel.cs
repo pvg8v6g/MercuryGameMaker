@@ -13,6 +13,7 @@ using GameLibrary.Services.Location;
 using MercuryLibrary.Extensions;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.UX.ViewModels.Fields;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.PropsPage;
 
@@ -252,10 +253,10 @@ public class PropsPageViewModel(
     // common kinds of prop, with a footprint sized to the picture
     public IReadOnlyList<TemplateItem> Templates => field ??=
     [
-        Template("Tree", "Characters walk behind its leaves and bump into its trunk.", "", flat: false, width: 0.3, height: 0.08, bury: 4),
-        Template("Rock or Bush", "Blocks most of its base. Characters walk behind its top.", "", flat: false, width: 0.75, height: 0.3, bury: 2),
-        Template("Building or Wall", "Blocks its whole bottom, so nobody walks into it.", "", flat: false, width: 1.0, height: 0.45, bury: 0),
-        Template("Flat Decoration", "A rug, a puddle, floor stones: drawn under everyone and walked over.", "", flat: true, width: 0, height: 0, bury: 0)
+        Template("Tree", "Characters walk behind its leaves and bump into its trunk.", EngineIcons.Tree, flat: false, width: 0.3, height: 0.08, bury: 4),
+        Template("Rock or Bush", "Blocks most of its base. Characters walk behind its top.", EngineIcons.RockOrBush, flat: false, width: 0.75, height: 0.3, bury: 2),
+        Template("Building or Wall", "Blocks its whole bottom, so nobody walks into it.", EngineIcons.BuildingOrWall, flat: false, width: 1.0, height: 0.45, bury: 0),
+        Template("Flat Decoration", "A rug, a puddle, floor stones: drawn under everyone and walked over.", EngineIcons.FlatDecoration, flat: true, width: 0, height: 0, bury: 0)
     ];
 
     // the image chooser lists every picture in Graphics\Props

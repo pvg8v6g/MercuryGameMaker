@@ -119,6 +119,15 @@
         <Run Text="{x:Bind ViewModel.AreaTool.GridSize, Mode=OneWay}" />
         <Run Text="pixels, the area grid picked in the top bar." />
       </TextBlock>
+      <!-- a shaped area (corners added on the map) can go back to the box round it -->
+      <StackPanel Spacing="6"
+                  Visibility="{x:Bind ViewModel.SelectedArea.IsShaped, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="This area has a shape. W and H stretch it." />
+        <Button Content="Make Rectangle"
+                Command="{x:Bind ViewModel.SelectedArea.MakeRectangleCommand, Mode=OneWay}" />
+      </StackPanel>
       <ComboBox Header="Footstep Sound"
                 HorizontalAlignment="Stretch"
                 ItemsSource="{x:Bind ViewModel.FootstepFiles, Mode=OneWay}"
@@ -182,11 +191,18 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <NumberBox Header="Depth"
+                     Visibility="{x:Bind ViewModel.ShowWaterDepth, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                      Minimum="0.1"
                      SmallChange="0.25"
                      SpinButtonPlacementMode="Inline"
                      Value="{x:Bind ViewModel.SelectedArea.Area.WaterDepth, Mode=TwoWay, FallbackValue=1}"
                      ToolTipService.ToolTip="How far the floor is below the banks, in levels. The banks are at the area's level." />
+          <TextBlock VerticalAlignment="Bottom"
+                     Margin="0,0,0,6"
+                     TextWrapping="Wrap"
+                     Opacity="0.7"
+                     Text="Depth comes from the map's heights."
+                     Visibility="{x:Bind ViewModel.MapHasHeights, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
           <NumberBox Grid.Column="1"
                      Header="Shore Width"
                      Minimum="4"
@@ -250,18 +266,115 @@
                      Value="{x:Bind ViewModel.SelectedArea.Area.FallSpeed, Mode=TwoWay, FallbackValue=150}"
                      ToolTipService.ToolTip="How fast the water falls, in pixels a second." />
         </Grid>
+        <NumberBox Header="Approach"
+                   Minimum="0"
+                   SmallChange="2"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.SelectedArea.Area.FallApproach, Mode=TwoWay, FallbackValue=14}"
+                   ToolTipService.ToolTip="How far up the river above the edge the water is drawn running into the falls, in pixels: it gets smoother and faster as it nears the edge, so the river flows over instead of starting at a line." />
         <CheckBox IsChecked="{x:Bind ViewModel.SelectedArea.Area.ShowMist, Mode=TwoWay, FallbackValue='True'}"
                   behaviors:PointerCursorBehavior.CursorType="Hand"
                   ToolTipService.ToolTip="Spray billowing up off the foot of the falls like smoke, drawn over the characters.">
           Mist
         </CheckBox>
-        <NumberBox Header="Mist Density"
-                   Minimum="0"
-                   SmallChange="0.02"
-                   LargeChange="0.1"
-                   SpinButtonPlacementMode="Inline"
-                   Value="{x:Bind ViewModel.SelectedArea.Area.MistDensity, Mode=TwoWay, FallbackValue=0.1}"
-                   ToolTipService.ToolTip="How thick the mist is. 0.1 is a faint white veil." />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Mist Density"
+                     Minimum="0"
+                     SmallChange="0.02"
+                     LargeChange="0.1"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.SelectedArea.Area.MistDensity, Mode=TwoWay, FallbackValue=0.1}"
+                     ToolTipService.ToolTip="How thick the mist is. 0.1 is a faint white veil." />
+          <Button Grid.Column="1"
+                  VerticalAlignment="Bottom"
+                  Content="Mist Look"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="How the mist looks: brightness, puffs, how high and fast it rises, wind, and where it rises from.">
+            <Button.Flyout>
+              <Flyout Placement="Left">
+                <StackPanel Width="380" Spacing="12">
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Brightness"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistBrightness, Mode=TwoWay, FallbackValue=1}"
+                         ToolTipService.ToolTip="0 is a grey haze, 1 is white spray." />
+              <NumberBox Grid.Column="1" Header="Puffs"
+                         Minimum="1"
+                         SmallChange="5"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistPuffs, Mode=TwoWay, FallbackValue=114}"
+                         ToolTipService.ToolTip="How many puffs of mist there are." />
+            </Grid>
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Puff Size"
+                         Minimum="1"
+                         SmallChange="4"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistPuffSize, Mode=TwoWay, FallbackValue=148}"
+                         ToolTipService.ToolTip="How big a puff is, in pixels." />
+              <NumberBox Grid.Column="1" Header="Rise"
+                         Minimum="0"
+                         SmallChange="5"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistRise, Mode=TwoWay, FallbackValue=75}"
+                         ToolTipService.ToolTip="How high a puff climbs, in pixels." />
+            </Grid>
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Puff Life"
+                         Minimum="0.1"
+                         SmallChange="0.25"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistLife, Mode=TwoWay, FallbackValue=8}"
+                         ToolTipService.ToolTip="How long a puff lasts, in seconds. Shorter is faster." />
+              <NumberBox Grid.Column="1" Header="Drift"
+                         Minimum="-500"
+                         SmallChange="5"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistDrift, Mode=TwoWay, FallbackValue=0}"
+                         ToolTipService.ToolTip="Wind: how far a puff drifts sideways over its life, in pixels. Negative is to the left." />
+            </Grid>
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Height"
+                         Minimum="-1000"
+                         SmallChange="2"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistHeight, Mode=TwoWay, FallbackValue=20}"
+                         ToolTipService.ToolTip="Where the mist rises from, in pixels below where the falls meets the water. Negative is up the falls." />
+              <NumberBox Grid.Column="1" Header="Spread"
+                         Minimum="0.1"
+                         SmallChange="0.1"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.SelectedArea.Area.MistSpread, Mode=TwoWay, FallbackValue=1.1}"
+                         ToolTipService.ToolTip="How wide the mist rises from, times the falls' width." />
+            </Grid>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
       </StackPanel>
     </StackPanel>
     </ScrollViewer>

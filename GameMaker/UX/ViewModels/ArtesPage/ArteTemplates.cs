@@ -1,6 +1,7 @@
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 using GameLibrary.Models.Artes;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
@@ -24,14 +25,14 @@ public static class ArteTemplates
 
     public static IReadOnlyList<ArteTemplate> All { get; } =
     [
-        new("Strike", "A quick hit on the tile in front.", "", x =>
+        new("Strike", "A quick hit on the tile in front.", EngineIcons.Strike, x =>
         {
             Enemies(x, cost: 0, cast: 15, cooldown: 30);
             Damage(x, 1);
             InFront(x);
         }, [ArteFields.Damage]),
 
-        new("Heavy Blow", "A slow, hard hit that knocks back and breaks casts.", "", x =>
+        new("Heavy Blow", "A slow, hard hit that knocks back and breaks casts.", EngineIcons.HeavyBlow, x =>
         {
             Enemies(x, cost: 15, cast: 45, cooldown: 300);
             Damage(x, 2);
@@ -40,7 +41,7 @@ public static class ArteTemplates
             InFront(x);
         }, [ArteFields.Damage]),
 
-        new("Flurry", "Four light hits in a row on the tile in front.", "", x =>
+        new("Flurry", "Four light hits in a row on the tile in front.", EngineIcons.MultipleHits, x =>
         {
             Enemies(x, cost: 10, cast: 20, cooldown: 180);
             Damage(x, 0.4);
@@ -49,7 +50,7 @@ public static class ArteTemplates
             InFront(x);
         }, [ArteFields.Damage]),
 
-        new("Area Burst", "Hits every enemy around the user.", "", x =>
+        new("Area Burst", "Hits every enemy around the user.", EngineIcons.AreaBurst, x =>
         {
             Enemies(x, cost: 20, cast: 60, cooldown: 240);
             Damage(x, 1.2);
@@ -57,52 +58,52 @@ public static class ArteTemplates
             x.TargetsWanted = 2;
         }, [ArteFields.Damage]),
 
-        new("Bolt", "Fires a projectile that hits the first enemy it touches. Its picture and path are set next.", "", x =>
+        new("Bolt", "Fires a projectile that hits the first enemy it touches. Its picture and path are set next.", EngineIcons.Projectile, x =>
         {
             Enemies(x, cost: 12, cast: 45, cooldown: 120);
             Damage(x, 1.2);
             x.Hitboxes.Add(new Area { OffsetX = 0, OffsetY = 0, Width = Tile, Height = Tile });
         }, [ArteFields.Damage], FiresProjectile: true),
 
-        new("Heal", "Heals every ally around the user, the user included.", "", x =>
+        new("Heal", "Heals every ally around the user, the user included.", EngineIcons.Heal, x =>
         {
             Casting(x, EffectScope.Allies, cost: 15, cast: 60, cooldown: 180);
             Damage(x, -1);
             Around(x);
         }, [ArteFields.Damage]),
 
-        new("Cure", "Takes the bad states off every ally around the user.", "", x =>
+        new("Cure", "Takes the bad states off every ally around the user.", EngineIcons.Heal, x =>
         {
             Casting(x, EffectScope.Allies, cost: 10, cast: 45, cooldown: 300);
             x.RemoveNegativeStates = true;
             Around(x);
         }, [ArteFields.RemoveStates]),
 
-        new("Self Buff", "Puts a state on the user. Tick the state under Add States.", "", x =>
+        new("Self Buff", "Puts a state on the user. Tick the state under Add States.", EngineIcons.Buff, x =>
         {
             Casting(x, EffectScope.Self, cost: 10, cast: 30, cooldown: 600);
         }, [ArteFields.AddStates]),
 
-        new("Curse", "Puts a state on the enemy in front. Tick the state under Add States.", "", x =>
+        new("Curse", "Puts a state on the enemy in front. Tick the state under Add States.", EngineIcons.Curse, x =>
         {
             Enemies(x, cost: 10, cast: 45, cooldown: 300);
             InFront(x);
         }, [ArteFields.AddStates]),
 
-        new("Taunt", "Draws the enemies around the user onto them. Tick a taunt state under Add States.", "", x =>
+        new("Taunt", "Draws the enemies around the user onto them. Tick a taunt state under Add States.", EngineIcons.Taunt, x =>
         {
             Enemies(x, cost: 5, cast: 20, cooldown: 600);
             x.Threat = 100;
             Around(x);
         }, [ArteFields.AddStates]),
 
-        new("Damage Over Time Tick", "What a poison or burn state does every tick. Pick it as the state's Tick Arte: it lands on the holder only, with the numbers of whoever applied the state.", "", x =>
+        new("Damage Over Time Tick", "What a poison or burn state does every tick. Pick it as the state's Tick Arte: it lands on the holder only, with the numbers of whoever applied the state.", EngineIcons.Poison, x =>
         {
             Tick(x);
             x.HpDamage = 0.2;
         }, [ArteFields.Damage]),
 
-        new("Healing Over Time Tick", "What a regeneration state does every tick. Pick it as the state's Tick Arte: it heals the holder only, with the numbers of whoever applied the state.", "", x =>
+        new("Healing Over Time Tick", "What a regeneration state does every tick. Pick it as the state's Tick Arte: it heals the holder only, with the numbers of whoever applied the state.", EngineIcons.Heal, x =>
         {
             Tick(x);
             x.HpDamage = -0.2;

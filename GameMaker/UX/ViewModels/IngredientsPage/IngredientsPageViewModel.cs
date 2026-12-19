@@ -3,6 +3,7 @@ using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameMaker.UX.ViewModels.ItemsPage;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.IngredientsPage;
 
@@ -17,5 +18,5 @@ public class IngredientsPageViewModel(IGameDataService gameDataService, IJsonSer
 
     protected override string Kind => "An ingredient for cooking";
 
-    protected override (string title, string glyph) Basics => ("Ingredient", "");
+    protected override (string title, string glyph) Basics => ("Ingredient", EngineIcons.Ingredients);
 }

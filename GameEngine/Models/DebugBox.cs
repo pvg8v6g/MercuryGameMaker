@@ -6,9 +6,10 @@ using Windows.UI;
 namespace GameEngine.Models;
 
 /// <summary>
-/// Where a debug box goes, in scaled map pixels. Worked out on the game loop thread, which can't touch brushes.
+/// Where a debug box goes, in scaled map pixels. Worked out on the game loop thread, which can't touch brushes. A shape
+/// (a shaped area, or a bar along a slanted edge) has its corners, from X and Y; none is the box.
 /// </summary>
-public readonly record struct DebugShape(double X, double Y, double Width, double Height, Color Color);
+public readonly record struct DebugShape(double X, double Y, double Width, double Height, Color Color, (double X, double Y)[]? Corners = null);
 
 /// <summary>
 /// A box drawn over the game to show a hitbox or an area. Made on the ui thread, it holds brushes.
@@ -53,6 +54,13 @@ public partial class DebugBox(DebugShape shape) : PropertyChangedUpdater
 
     public Brush Stroke { get; } = new SolidColorBrush(shape.Color);
 
+    // a shape is drawn by its corners, a box as a rectangle
+    public bool IsShape { get; } = shape.Corners is not null;
+
+    public bool IsBox => !IsShape;
+
+    public PointCollection Corners { get; } = ToPoints(shape.Corners);
+
     #endregion
 
     #region Methods
@@ -63,6 +71,17 @@ public partial class DebugBox(DebugShape shape) : PropertyChangedUpdater
         Y = moved.Y;
         Width = moved.Width;
         Height = moved.Height;
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static PointCollection ToPoints((double X, double Y)[]? corners)
+    {
+        var points = new PointCollection();
+        foreach (var (x, y) in corners ?? []) points.Add(new Windows.Foundation.Point(x, y));
+        return points;
     }
 
     #endregion

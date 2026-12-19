@@ -2,6 +2,7 @@ using GameLibrary.Models.Fighter;
 using GameLibrary.Services.GameData;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.EnemiesPage;
 
@@ -13,7 +14,7 @@ public static class EnemyFields
 {
     public static FieldGroups<Fighter> Effects(IGameDataService data)
     {
-        var enemy = new FieldGroup<Fighter>("enemy", "Enemy", "Its level and what beating it gives the party.", "")
+        var enemy = new FieldGroup<Fighter>("enemy", "Enemy", "Its level and what beating it gives the party.", EngineIcons.Enemies)
             .Whole("Level", null, x => x.Level, (x, v) => x.Level = v, min: 1)
             .Whole("Experience", "Experience the party gets for beating it.", x => x.Experience, (x, v) => x.Experience = v, min: 0)
             .Whole(data.GameSettings.MoneyName, "Money the party gets for beating it.", x => x.MonetaryValue, (x, v) => x.MonetaryValue = v, min: 0)
@@ -40,7 +41,7 @@ public static class EnemyFields
             .Toggle("Flees Casters", "Walks away from enemies that are casting and stays 3 to 4 tiles off until the cast is done.", x => x.FleeDanger, (x, v) => x.FleeDanger = v);
 
     public static FieldGroup<Fighter> ElementRates(IGameDataService data) =>
-        new FieldGroup<Fighter>("elements", "Element Rates", "Makes it weak or strong against elements.", "")
+        new FieldGroup<Fighter>("elements", "Element Rates", "Makes it weak or strong against elements.", EngineIcons.Element)
             .Amounts("Elements", null, new RecordRows<Fighter, AmountRow<Fighter>>(data.Elements, x => new AmountRow<Fighter>(x, f => f.Elements, 100, unit: "%")),
                 "The share of an element's damage it takes, before equipment and states: 100 is normal, 50 is half, 200 is double. Below 0 heals it.")
             .Effect(used: x => x.Elements.Count > 0, add: _ => { }, reset: x => x.Elements.Clear());

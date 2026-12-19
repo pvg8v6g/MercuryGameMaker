@@ -488,10 +488,7 @@ public class MovementRouteSystem(
     {
         var scale = gameDataService.ScaleFactor;
         var tile = Tile;
-        var walls = gameStateService.MapAreas
-            .Where(x => x.AreaType == MapAreaType.Collision && x.Level == level)
-            .Select(x => (X: x.OffsetX * scale, Y: x.OffsetY * scale, Width: x.Width * scale, Height: x.Height * scale))
-            .ToArray();
+        var walls = gameStateService.MapAreas.Where(x => x.AreaType == MapAreaType.Collision && x.Level == level).ToArray();
 
         var open = new List<(int X, int Y)>();
         var seen = new HashSet<(int X, int Y)> { start };
@@ -501,7 +498,7 @@ public class MovementRouteSystem(
             if (cell.X < 0 || cell.Y < 0 || cell.X >= width || cell.Y >= height) continue;
 
             var (x, y) = (cell.X * tile, cell.Y * tile);
-            if (walls.Any(wall => wall.X < x + tile && x < wall.X + wall.Width && wall.Y < y + tile && y < wall.Y + wall.Height)) continue;
+            if (walls.Any(wall => wall.Overlaps(x, y, tile, tile, scale))) continue;
 
             open.Add(cell);
             foreach (var next in new[] { (cell.X + 1, cell.Y), (cell.X - 1, cell.Y), (cell.X, cell.Y + 1), (cell.X, cell.Y - 1) })

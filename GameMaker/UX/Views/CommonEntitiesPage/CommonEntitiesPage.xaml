@@ -2,6 +2,7 @@
       NavigationCacheMode="Required"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:glyphIcon="using:GameMaker.UX.Components.GlyphIcon"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:commonEntitiesPage="using:GameMaker.UX.ViewModels.CommonEntitiesPage"
@@ -36,7 +37,7 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Visibility="{x:Bind ViewModel.Editor, Converter={StaticResource NullToVisibleConverter}, Mode=OneWay}">
-      <FontIcon Glyph="&#xE8F1;"
+      <glyphIcon:GlyphIcon Glyph="&#xE4F9;"
                 FontSize="40"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
       <TextBlock Text="Pick a common entity on the left, or make a new one."

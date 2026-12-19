@@ -2,6 +2,7 @@ using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 using GameLibrary.Models.Items;
 using GameLibrary.Models.States;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ItemsPage;
 
@@ -34,38 +35,38 @@ public static class ItemTemplates
             x.HpPercent = -30;
         }, []),
 
-        new("Mana Potion", "Gives the user back 20 mana.", "", (x, _) =>
+        new("Mana Potion", "Gives the user back 20 mana.", EngineIcons.Mana, (x, _) =>
         {
             Basics(x, EffectScope.Self, ItemUse.Anywhere, ItemSort.Consumable, price: 100);
             x.ManaDamage = -20;
         }, []),
 
-        new("Elixir", "Fully restores the user's Life and mana.", "", (x, _) =>
+        new("Elixir", "Fully restores the user's Life and mana.", EngineIcons.Elixir, (x, _) =>
         {
             Basics(x, EffectScope.Self, ItemUse.Anywhere, ItemSort.Consumable, price: 1000);
             x.HpPercent = -100;
             x.ManaPercent = -100;
         }, []),
 
-        new("Group Heal", "Heals every ally around the user 30 Life.", "", (x, _) =>
+        new("Group Heal", "Heals every ally around the user 30 Life.", EngineIcons.Heal, (x, _) =>
         {
             Basics(x, EffectScope.Allies, ItemUse.BattleOnly, ItemSort.Consumable, price: 250);
             x.HpDamage = -30;
             Around(x);
         }, []),
 
-        new("Cure", "Cures one state on the user. Tick it under Remove States.", "", (x, _) =>
+        new("Cure", "Cures one state on the user. Tick it under Remove States.", EngineIcons.Heal, (x, _) =>
         {
             Basics(x, EffectScope.Self, ItemUse.Anywhere, ItemSort.Consumable, price: 30);
         }, [ItemFields.RemoveStates]),
 
-        new("Remedy", "Takes every bad state off the user.", "", (x, _) =>
+        new("Remedy", "Takes every bad state off the user.", EngineIcons.Heal, (x, _) =>
         {
             Basics(x, EffectScope.Self, ItemUse.Anywhere, ItemSort.Consumable, price: 200);
             x.RemoveNegativeStates = true;
         }, []),
 
-        new("Revive", "Gets a fallen ally next to the user back up with 25% Life.", "", (x, states) =>
+        new("Revive", "Gets a fallen ally next to the user back up with 25% Life.", EngineIcons.Revive, (x, states) =>
         {
             Basics(x, EffectScope.DeadAlly, ItemUse.Anywhere, ItemSort.Consumable, price: 500);
             if (states.FirstOrDefault(s => s.Name == ItemFields.IncapacitatedName) is { } fallen) x.RemoveStates.Add(fallen.Guid);
@@ -73,7 +74,7 @@ public static class ItemTemplates
             Around(x);
         }, []),
 
-        new("Bomb", "Hurts every enemy around the user 80 Life. Only in battle.", "", (x, _) =>
+        new("Bomb", "Hurts every enemy around the user 80 Life. Only in battle.", EngineIcons.Bomb, (x, _) =>
         {
             Basics(x, EffectScope.Enemies, ItemUse.BattleOnly, ItemSort.Consumable, price: 120);
             x.HpDamage = 80;

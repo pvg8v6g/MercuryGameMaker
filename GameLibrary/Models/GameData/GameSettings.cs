@@ -168,6 +168,14 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value ?? string.Empty);
     } = string.Empty;
 
+    // map art with heights: how many map rows one level of height lifts a surface up the picture. It comes from the camera
+    // the art was rendered with (Cordova's terrain: 185)
+    public double RowsPerLevel
+    {
+        get;
+        set => SetField(ref field, Math.Max(1, value));
+    } = 185;
+
     // how many save slots the player has, at least 1
     public int SaveSlots
     {

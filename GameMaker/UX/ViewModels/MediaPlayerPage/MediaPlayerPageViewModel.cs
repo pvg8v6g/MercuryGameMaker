@@ -2,6 +2,7 @@
 using GameLibrary.Commands;
 using GameLibrary.Models.Media;
 using GameLibrary.Services.Media;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.MediaPlayerPage;
 
@@ -130,10 +131,10 @@ public class MediaPlayerPageViewModel(IMediaService mediaService, IAudioService 
         Kinds =
         [
             Load("BGM", "Music", "", "Plays on a loop behind a map or a battle until something else plays.", mediaService.GetBgmPath()),
-            Load("BGS", "Ambience", "", "Loops under the music: rain, wind, a crackling fire, a crowd.", mediaService.GetBgsPath()),
-            Load("ME", "Jingles", "", "A short tune that plays once, like a victory fanfare or an item found.", mediaService.GetMePath()),
+            Load("BGS", "Ambience", EngineIcons.Ambience, "Loops under the music: rain, wind, a crackling fire, a crowd.", mediaService.GetBgsPath()),
+            Load("ME", "Jingles", EngineIcons.Jingles, "A short tune that plays once, like a victory fanfare or an item found.", mediaService.GetMePath()),
             Load("SFX", "Sound Effects", "", "A one-off sound: a sword hit, a door, a menu click.", mediaService.GetSfxPath()),
-            Load("Footsteps", "Footsteps", "", "Played as characters walk, picked by what they're walking on.", mediaService.GetFootstepsPath())
+            Load("Footsteps", "Footsteps", EngineIcons.Footsteps, "Played as characters walk, picked by what they're walking on.", mediaService.GetFootstepsPath())
         ];
 
         var index = Kinds.ToList().FindIndex(x => x.Key == picked);

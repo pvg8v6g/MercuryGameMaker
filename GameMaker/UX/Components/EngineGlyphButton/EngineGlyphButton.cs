@@ -1,10 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using GlyphIconControl = GameMaker.UX.Components.GlyphIcon.GlyphIcon;
 
 namespace GameMaker.UX.Components.EngineGlyphButton;
 
 /// <summary>
-/// A button showing an icon from the Segoe Fluent icon font. Without a Title it is just the icon (its name and what it
+/// A button showing an icon from a glyph code: the editor's own icons (EngineIcons) or the Segoe Fluent icon font. Without a Title it is just the icon (its name and what it
 /// does go in the tooltip). With a Title the caption sits small under the icon, like the map editor's tool rail.
 /// It is a real Button, so Command, Flyout, Style and ToolTipService all work as usual.
 /// </summary>
@@ -19,7 +20,7 @@ public partial class EngineGlyphButton : Button
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(EngineGlyphButton), new PropertyMetadata(null, OnLookChanged));
 
-    private readonly FontIcon _icon = new();
+    private readonly GlyphIconControl _icon = new();
 
     private readonly TextBlock _title = new() { FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center };
 

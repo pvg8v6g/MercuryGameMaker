@@ -3,6 +3,7 @@ using GameLibrary.Models.Artes;
 using GameLibrary.Services.GameData;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Rows;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
@@ -102,7 +103,7 @@ public static class ArteFields
             .Seconds("Cooldown (seconds)", "How long before it can be used again. 0 for none.", x => x.Cooldown, (x, v) => x.Cooldown = v)
             .Choice("Can Be Used", null, x => x.ArteUse, (x, v) => x.ArteUse = v, Uses);
 
-        var damage = new FieldGroup<Arte>(Damage, "Damage or Healing", "Hurts or heals the fighters it lands on, scaled by the user's Power.", "")
+        var damage = new FieldGroup<Arte>(Damage, "Damage or Healing", "Hurts or heals the fighters it lands on, scaled by the user's Power.", EngineIcons.Damage)
             .Number("Life (x Power)", "1 is 1x the user's Power, 0.7 is 70%. A negative number heals.", x => x.HpDamage, (x, v) => x.HpDamage = v)
             .Whole("Mana", "Mana it takes away. A negative number gives mana back.", x => x.ManaDamage, (x, v) => x.ManaDamage = v)
             .Whole("Variance (%)", "How much each hit can swing either way: 10 makes 100 land anywhere from 90 to 110.", x => x.Variance, (x, v) => x.Variance = v, min: 0, max: 100)
@@ -123,7 +124,7 @@ public static class ArteFields
                     x.AlwaysCrits = false;
                 });
 
-        var multiHit = new FieldGroup<Arte>(MultiHit, "Multiple Hits", "Lands more than once on the same spot: a flurry, or healing ground.", "")
+        var multiHit = new FieldGroup<Arte>(MultiHit, "Multiple Hits", "Lands more than once on the same spot: a flurry, or healing ground.", EngineIcons.MultipleHits)
             .Whole("Hits", "How many times it lands. Every hit lands where the first one did.", x => x.Hits, (x, v) => x.Hits = v, min: 2)
             .Seconds("Seconds Between Hits", null, x => x.HitInterval, (x, v) => x.HitInterval = v, min: 0.02)
             .Effect(used: x => x.Hits > 1, add: x => x.Hits = 3, reset: x =>
@@ -132,7 +133,7 @@ public static class ArteFields
                 x.HitInterval = 10;
             });
 
-        var drain = new FieldGroup<Arte>(Drain, "Drain", "The user gets Life or mana back from what it lands.", "")
+        var drain = new FieldGroup<Arte>(Drain, "Drain", "The user gets Life or mana back from what it lands.", EngineIcons.Drain)
             .Whole("Life Steal (%)", "The percent of the Life damage it deals that heals the user.", x => x.LifeSteal, (x, v) => x.LifeSteal = v, min: 0)
             .Whole("Mana per Target", "Mana the user gets back for every fighter it lands on.", x => x.ManaGain, (x, v) => x.ManaGain = v)
             .Effect(used: x => x.LifeSteal > 0 || x.ManaGain != 0, add: x => x.LifeSteal = 25, reset: x =>
@@ -152,7 +153,7 @@ public static class ArteFields
                 x.RandomState = false;
             });
 
-        var removeStates = new FieldGroup<Arte>(RemoveStates, "Remove States", "Takes states off the fighters it lands on: a cure, or a dispel.", "")
+        var removeStates = new FieldGroup<Arte>(RemoveStates, "Remove States", "Takes states off the fighters it lands on: a cure, or a dispel.", EngineIcons.Heal)
             .Toggle("All Bad States", "Every state that isn't Friendly (poisons, stuns, debuffs). It never gets a fallen fighter up: tick Incapacitated for that.", x => x.RemoveNegativeStates, (x, v) => x.RemoveNegativeStates = v)
             .Toggle("All Good States", "Every Friendly state (buffs, wards): a dispel.", x => x.RemovePositiveStates, (x, v) => x.RemovePositiveStates = v)
             .Toggles("States", null, new RecordRows<Arte, ToggleRow<Arte>>(data.States, x => new ToggleRow<Arte>(x, a => a.RemoveStates)))
@@ -167,7 +168,7 @@ public static class ArteFields
             .Toggles("States", null, new RecordRows<Arte, ToggleRow<Arte>>(data.States, x => new ToggleRow<Arte>(x, a => a.UserStates)))
             .Effect(used: x => x.UserStates.Count > 0, add: _ => { }, reset: x => x.UserStates.Clear());
 
-        var knockBack = new FieldGroup<Arte>(KnockBack, "Knock Back", "Pushes every fighter it lands on away. Unstoppable fighters stay put.", "")
+        var knockBack = new FieldGroup<Arte>(KnockBack, "Knock Back", "Pushes every fighter it lands on away. Unstoppable fighters stay put.", EngineIcons.KnockBack)
             .Whole("Tiles", null, x => x.KnockBack, (x, v) => x.KnockBack = v, min: 1)
             .Effect(used: x => x.KnockBack > 0, add: x => x.KnockBack = 1, reset: x => x.KnockBack = 0);
 
@@ -215,14 +216,14 @@ public static class ArteFields
             .Seconds("Seconds", "Artes that already have longer to wait keep their own cooldown.", x => x.TargetCooldown, (x, v) => x.TargetCooldown = v, min: 0.02)
             .Effect(used: x => x.TargetCooldown > 0, add: x => x.TargetCooldown = 180, reset: x => x.TargetCooldown = 0);
 
-        var breaksCast = new FieldGroup<Arte>(BreaksCast, "Break Casts", "Interrupts the cast of every fighter it lands on, whatever their Concentration.", "")
+        var breaksCast = new FieldGroup<Arte>(BreaksCast, "Break Casts", "Interrupts the cast of every fighter it lands on, whatever their Concentration.", EngineIcons.BreakCasts)
             .Effect(used: x => x.BreaksCast, add: x => x.BreaksCast = true, reset: x => x.BreaksCast = false);
 
-        var lastStand = new FieldGroup<Arte>(LastStand, "Last Stand", "Can only be used while the user is low on Life.", "")
+        var lastStand = new FieldGroup<Arte>(LastStand, "Last Stand", "Can only be used while the user is low on Life.", EngineIcons.LastStand)
             .Whole("Usable Below Life (%)", null, x => x.UserLifeBelow, (x, v) => x.UserLifeBelow = v, min: 1, max: 100)
             .Effect(used: x => x.UserLifeBelow > 0, add: x => x.UserLifeBelow = 30, reset: x => x.UserLifeBelow = 0);
 
-        var element = new FieldGroup<Arte>(Element, "Element", "Fire, ice, holy ...: what fighters resist or are weak to.", "")
+        var element = new FieldGroup<Arte>(Element, "Element", "Fire, ice, holy ...: what fighters resist or are weak to.", EngineIcons.Element)
             .Toggles("Elements", null, new RecordRows<Arte, ToggleRow<Arte>>(data.Elements, x => new ToggleRow<Arte>(x, a => a.Elements)))
             .Effect(used: x => x.Elements.Count > 0, add: _ => { }, reset: x => x.Elements.Clear());
 

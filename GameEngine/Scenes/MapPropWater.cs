@@ -93,7 +93,7 @@ public class MapPropWater(IGameStateService gameStateService, IGameDataService g
                 : Vector2.Zero;
             prop.Sprite.X = prop.PlacedX + (offset.X * scale);
             prop.Sprite.Y = prop.PlacedY + (offset.Y * scale);
-            prop.Cut(PropWaterMotion.Waterline((float) prop.Sprite.Height, depth, floats, prop.Draft));
+            prop.Cut(PropWaterMotion.Waterline((float) prop.Sprite.Height, depth, floats, prop.Draft), mapWater.UnderwaterZ);
         }
     }
 
@@ -163,8 +163,9 @@ public sealed class WaterProp(SceneSprite sprite, PropWater mode)
         if (Held is not null) sprite.Picture.HeldWaterLevel = Held.LevelFor(Fill);
     }
 
-    // cuts the picture at the waterline (a row down from its top), none shows it whole
-    public void Cut(float? line)
+    // cuts the picture at the waterline (a row down from its top), none shows it whole. The part below is drawn at the z
+    // given, just before the water
+    public void Cut(float? line, int underZ)
     {
         var picture = sprite.Picture;
         if (line is null)
@@ -175,8 +176,9 @@ public sealed class WaterProp(SceneSprite sprite, PropWater mode)
         }
 
         var width = PropWaterMotion.CutWidth((float) sprite.Width);
-        Under ??= new SceneSprite(new PictureBox { WaterlineSide = WaterlineSide.Below, Z = WaterBuilder.UnderwaterZ });
+        Under ??= new SceneSprite(new PictureBox { WaterlineSide = WaterlineSide.Below });
         var under = Under.Picture;
+        under.Z = underZ;
         under.ImagePath = picture.ImagePath;
         under.ScaleX = picture.ScaleX;
         under.ScaleY = picture.ScaleY;

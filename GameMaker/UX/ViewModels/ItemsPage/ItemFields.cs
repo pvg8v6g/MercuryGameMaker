@@ -6,6 +6,7 @@ using GameMaker.UX.ViewModels.ArtesPage;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Rows;
 using Attribute = GameLibrary.Models.Attributes.Attribute;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ItemsPage;
 
@@ -64,7 +65,7 @@ public static class ItemFields
 
     public static FieldGroups<Consumable> Effects(IGameDataService data)
     {
-        var item = new FieldGroup<Consumable>("item", "Item", "Who it's for, where it can be used, and what it costs.", "")
+        var item = new FieldGroup<Consumable>("item", "Item", "Who it's for, where it can be used, and what it costs.", EngineIcons.Items)
             .Choice("Targets", "Who it lands on, inside its hitboxes (Area & Look).", x => x.EffectScope, (x, v) => x.EffectScope = v, ArteFields.Scopes)
             .Choice("Can Be Used", null, x => x.ItemUse, (x, v) => x.ItemUse = v, Uses)
             .Whole("Price", "What it costs in a shop.", x => x.Cost, (x, v) => x.Cost = v, min: 0)
@@ -75,18 +76,18 @@ public static class ItemFields
         var restoreLife = Amount(RestoreLife, "Restore Life", "Heals a set amount, a percent of the target's maximum Life, or both.", "", "Life",
             x => -x.HpDamage, (x, v) => x.HpDamage = -v, x => -x.HpPercent, (x, v) => x.HpPercent = -v, start: 50);
 
-        var restoreMana = Amount(RestoreMana, "Restore Mana", "Gives back a set amount of mana, a percent of the target's maximum, or both.", "", "Mana",
+        var restoreMana = Amount(RestoreMana, "Restore Mana", "Gives back a set amount of mana, a percent of the target's maximum, or both.", EngineIcons.Mana, "Mana",
             x => -x.ManaDamage, (x, v) => x.ManaDamage = -v, x => -x.ManaPercent, (x, v) => x.ManaPercent = -v, start: 20);
 
-        var damage = Amount(Damage, "Damage", "Hurts a set amount, a percent of the target's maximum Life, or both: a bomb. It ignores Defense.", "", "Life",
+        var damage = Amount(Damage, "Damage", "Hurts a set amount, a percent of the target's maximum Life, or both: a bomb. It ignores Defense.", EngineIcons.Damage, "Life",
             x => x.HpDamage, (x, v) => x.HpDamage = v, x => x.HpPercent, (x, v) => x.HpPercent = v, start: 50);
 
-        var drainMana = Amount(DrainMana, "Drain Mana", "Takes away a set amount of mana, a percent of the target's maximum, or both.", "", "Mana",
+        var drainMana = Amount(DrainMana, "Drain Mana", "Takes away a set amount of mana, a percent of the target's maximum, or both.", EngineIcons.DrainMana, "Mana",
             x => x.ManaDamage, (x, v) => x.ManaDamage = v, x => x.ManaPercent, (x, v) => x.ManaPercent = v, start: 20);
 
         // getting a fallen fighter up is removing Incapacitated, which the battle finds by name
         Guid? Incapacitated() => data.States.FirstOrDefault(x => x.Name == IncapacitatedName)?.Guid;
-        var revive = new FieldGroup<Consumable>(Revive, "Revive", "Gets a fallen fighter back up, with 1 Life unless it also restores some.", "")
+        var revive = new FieldGroup<Consumable>(Revive, "Revive", "Gets a fallen fighter back up, with 1 Life unless it also restores some.", EngineIcons.Revive)
             .Effect(used: x => Incapacitated() is { } id && x.RemoveStates.Contains(id),
                 add: x =>
                 {
@@ -106,7 +107,7 @@ public static class ItemFields
                 x.StateChances.Clear();
             });
 
-        var removeStates = new FieldGroup<Consumable>(RemoveStates, "Remove States", "Cures states on the fighters it lands on: an antidote, a remedy.", "")
+        var removeStates = new FieldGroup<Consumable>(RemoveStates, "Remove States", "Cures states on the fighters it lands on: an antidote, a remedy.", EngineIcons.Heal)
             .Toggle("All Bad States", "Every state that isn't good (poisons, stuns, debuffs). It never gets a fallen fighter up: add Revive for that.",
                 x => x.RemoveNegativeStates, (x, v) => x.RemoveNegativeStates = v)
             .Toggles("States", null, new RecordRows<Consumable, ToggleRow<Consumable>>(data.States, x => new ToggleRow<Consumable>(x, c => c.RemoveStates)))
@@ -117,7 +118,7 @@ public static class ItemFields
                 x.RemoveNegativeStates = false;
             });
 
-        var clearAll = new FieldGroup<Consumable>(ClearAll, "Clear Every State", "Takes off every state, good and bad, and gets a fallen fighter up.", "")
+        var clearAll = new FieldGroup<Consumable>(ClearAll, "Clear Every State", "Takes off every state, good and bad, and gets a fallen fighter up.", EngineIcons.ClearStates)
             .Effect(used: x => x.ClearAllStates, add: x => x.ClearAllStates = true, reset: x => x.ClearAllStates = false);
 
         // Life and Mana aren't attributes of their own, so they get rows made from the game's names for them

@@ -215,7 +215,8 @@ public partial class DebugOverlay(
     private static DebugShape ToShape(MapArea area, double scale)
     {
         var color = area.Color?.GetHex()?.ToColor() ?? AreaColor(area.AreaType);
-        return new DebugShape(area.OffsetX * scale, area.OffsetY * scale, area.Width * scale, area.Height * scale, color);
+        (double X, double Y)[]? corners = area.IsShaped ? [.. area.Outline().Select(p => ((p.X - area.OffsetX) * scale, (p.Y - area.OffsetY) * scale))] : null;
+        return new DebugShape(area.OffsetX * scale, area.OffsetY * scale, area.Width * scale, area.Height * scale, color, corners);
     }
 
     // a collision and a bar on each side it's walled off from, like the editor: moving up onto it comes in through its bottom
@@ -225,6 +226,20 @@ public partial class DebugOverlay(
         yield return box;
 
         var color = AreaColor(MapAreaType.Collision);
+
+        // a shape: a bar just inside each walled off edge
+        if (area.IsShaped)
+        {
+            foreach (var (x1, y1, x2, y2, nx, ny) in AreaShape.WalledEdges(area))
+            {
+                var (ax, ay, bx, by) = (x1 * scale, y1 * scale, x2 * scale, y2 * scale);
+                var (ix, iy) = (-nx * BarSize, -ny * BarSize);
+                yield return new DebugShape(ax, ay, 0, 0, color, [(0, 0), (bx - ax, by - ay), (bx - ax + ix, by - ay + iy), (ix, iy)]);
+            }
+
+            yield break;
+        }
+
         if (area.BlocksUp) yield return new DebugShape(box.X, box.Y + box.Height - BarSize, box.Width, BarSize, color);
         if (area.BlocksDown) yield return new DebugShape(box.X, box.Y, box.Width, BarSize, color);
         if (area.BlocksLeft) yield return new DebugShape(box.X + box.Width - BarSize, box.Y, BarSize, box.Height, color);

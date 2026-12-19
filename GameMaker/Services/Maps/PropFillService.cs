@@ -175,7 +175,12 @@ public class PropFillService(IGameDataService gameDataService, ILocationService 
                 var right = Math.Min(_columns, (area.OffsetX + area.Width + step - 1) / step);
                 var bottom = Math.Min(_rows, (area.OffsetY + area.Height + step - 1) / step);
                 for (var x = left; x < right; x++)
-                for (var y = top; y < bottom; y++) mask[x, y] = true;
+                for (var y = top; y < bottom; y++)
+                {
+                    // a shaped area only takes the cells its shape reaches into
+                    if (area is MapArea { IsShaped: true } shaped && !shaped.Overlaps(x * step, y * step, step, step)) continue;
+                    mask[x, y] = true;
+                }
             }
 
             return mask;

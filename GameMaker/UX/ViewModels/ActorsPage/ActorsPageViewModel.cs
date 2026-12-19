@@ -18,6 +18,7 @@ using GameMaker.UX.Utilities;
 using GameMaker.UX.ViewModels.Fields;
 using MercuryLibrary.Extensions;
 using Microsoft.UI.Xaml.Media.Imaging;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ActorsPage;
 
@@ -70,8 +71,8 @@ public partial class ActorsPageViewModel(
     [
         new("Stats", ""),
         new("Look", ""),
-        new("Equipment", ""),
-        new("Artes", ""),
+        new("Equipment", EngineIcons.Equipment),
+        new("Artes", EngineIcons.Artes),
         new("Dialogue", "")
     ];
 

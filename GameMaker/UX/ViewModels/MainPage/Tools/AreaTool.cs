@@ -10,7 +10,8 @@ namespace GameMaker.UX.ViewModels.MainPage.Tools;
 
 /// <summary>
 /// Areas mode: click or drag on empty cells to draw an area, drag an area to move it. Everything stays on the
-/// area grid (48 is a tile, smaller makes finer collisions).
+/// area grid (48 is a tile, smaller makes finer collisions). The selected area can be shaped: press on its edge to put
+/// a corner there, drag a corner to move it (on the 4 px step grid), right-click a corner to take it away.
 /// </summary>
 public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater, IMapTool
 {
@@ -19,6 +20,15 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
     private MapAreaModel? _drag;
     private Point _dragOffset;
     private Point? _drawStart;
+
+    // the corner of the selected area being dragged
+    private (MapAreaModel Area, int Index)? _corner;
+
+    // corners sit on the character step grid
+    private const int CornerSnap = 4;
+
+    // how near a corner or an edge a press has to be to pick it, map pixels
+    private const double Reach = 6;
 
     #endregion
 
@@ -70,6 +80,8 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
 
     public void Pressed(Point world, bool leftButton)
     {
+        if (PressCorner(world, leftButton)) return;
+
         var cell = Cell(world);
         var area = editor.Areas.LastOrDefault(x => x.Contains(world.X, world.Y));
         editor.Select(area);
@@ -88,6 +100,13 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
 
     public void Moved(Point world, bool inside)
     {
+        if (_corner is var (shaped, index))
+        {
+            var (x, y) = Corner(world);
+            shaped.MoveCorner(index, x, y);
+            return;
+        }
+
         var cell = Cell(world);
         if (_drag is not null)
         {
@@ -104,6 +123,7 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
     public void Released()
     {
         _drag = null;
+        _corner = null;
         if (_drawStart is null) return;
 
         _drawStart = null;
@@ -183,6 +203,34 @@ public partial class AreaTool(MainPageViewModel editor) : PropertyChangedUpdater
     #endregion
 
     #region Private Methods
+
+    // the selected area's corners and edges come before anything else: a left press grabs a corner, or puts a new one on
+    // the edge and grabs that, a right press takes a corner away
+    private bool PressCorner(Point world, bool leftButton)
+    {
+        if (editor.SelectedArea is not { } area) return false;
+
+        if (area.CornerAt(world.X, world.Y, Reach) is { } corner)
+        {
+            if (leftButton) _corner = (area, corner);
+            else area.RemoveCorner(corner);
+            return true;
+        }
+
+        if (!leftButton || area.EdgeAt(world.X, world.Y, Reach) is not { } edge) return false;
+
+        var (x, y) = Corner(world);
+        _corner = (area, area.AddCorner(edge, x, y));
+        return true;
+    }
+
+    // a corner's spot: on the step grid, on the map
+    private (int X, int Y) Corner(Point world)
+    {
+        var x = Math.Clamp(Math.Round(world.X / CornerSnap) * CornerSnap, 0, editor.MapPixelWidth);
+        var y = Math.Clamp(Math.Round(world.Y / CornerSnap) * CornerSnap, 0, editor.MapPixelHeight);
+        return ((int) x, (int) y);
+    }
 
     // inclusive of both cells so a single click draws a one cell area
     private void UpdateDrawPreview(Point cell)

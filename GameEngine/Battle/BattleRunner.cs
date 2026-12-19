@@ -585,8 +585,7 @@ public class BattleRunner(
         var scale = gameDataService.ScaleFactor;
         return gameStateService.MapAreas.Any(area =>
             area.AreaType == MapAreaType.Collision && area.Level == level && area.Blocks(facing) &&
-            fronts.Any(front => front.X < (area.OffsetX + area.Width) * scale && area.OffsetX * scale < front.X + front.Width &&
-                                front.Y < (area.OffsetY + area.Height) * scale && area.OffsetY * scale < front.Y + front.Height));
+            fronts.Any(front => area.Overlaps(front.X, front.Y, front.Width, front.Height, scale)));
     }
 
     private static Rect FrontHalf(MapHitbox box, Direction facing) => facing switch

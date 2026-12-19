@@ -24,7 +24,8 @@ public class CharacterImageSystem(
     IGraphicsService graphicsService,
     HitboxSystem hitboxSystem,
     MapShadow mapShadow,
-    MapWater mapWater) : IEntitySystem
+    MapWater mapWater,
+    MapGround mapGround) : IEntitySystem
 {
     #region Properties
 
@@ -138,6 +139,7 @@ public class CharacterImageSystem(
         // standing in a cast shadow darkens the character, judged by where the feet are, not by what overlaps on screen
         sprite.Picture.Brightness = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
         Wade(entity, state, sprite, position, viewport);
+        Stand(entity, state, sprite, position, viewport);
     }
 
     #endregion
@@ -146,6 +148,38 @@ public class CharacterImageSystem(
 
     // a page's actions and the actions inside its branches and switch cases
     private static IEnumerable<PageAction> AllActions(IEnumerable<PageAction> actions) => PageActions.All(actions);
+
+    // on a map with heights the character stands on the ground at their feet, lifted by the height they stand at, and the
+    // map art nearer the camera hides them (the part under the water too). They follow the ground up slopes and over bumps
+    // and keep their height where their feet go behind a wall or a ledge
+    private void Stand(MapEntity entity, CharacterImageState state, SceneSprite sprite, PositionModule position, Rect viewport)
+    {
+        if (mapGround.Heights is not { } heights || entity.IsErased)
+        {
+            state.Footing = null;
+            sprite.Picture.GroundRow = null;
+            state.Underwater?.Picture.GroundRow = null;
+            return;
+        }
+
+        var scale = gameDataService.ScaleFactor;
+        var rows = mapGround.RowsPerLevel;
+        var x = (float) ((position.X / scale) + (viewport.Width / 2.0));
+        var feetY = (float) ((sprite.SortY ?? position.Y) / scale) - 1;
+        var level = HitboxSystem.Level(position);
+        // a new map, a level change or a jump across the map (a Set Position, a cutscene) starts their height afresh
+        var footing = state.Footing is { } last && state.GroundVersion == mapGround.Version && state.GroundLevel == level && !MapDepth.Jumped(last, x, feetY)
+            ? MapDepth.Follow(heights, x, feetY, level, last, rows)
+            : new MapDepth.Footing(MapDepth.Start(heights, x, feetY, level, rows), x, feetY);
+        var height = footing.Height;
+        state.Footing = footing;
+        state.GroundVersion = mapGround.Version;
+        state.GroundLevel = level;
+
+        var row = MapDepth.GroundRow(feetY, height, rows);
+        sprite.Picture.GroundRow = row;
+        state.Underwater?.Picture.GroundRow = row;
+    }
 
     // in the water the character is cut at the waterline: above it they're drawn as always, below it a copy is drawn
     // under the water so the water tints it, and the water rings them there with its ripples coming off them
@@ -163,7 +197,10 @@ public class CharacterImageSystem(
             return;
         }
 
-        var line = (float) (viewport.Height - 1 - Math.Min(depth * SubmergedPerDepth, MostSubmerged));
+        // on a map with heights the depth is in levels, and the water buries them as deep as the art draws it (the same rows a
+        // level lifts the rock walls); the water areas' own depth uses the old scale
+        var perDepth = mapGround.Heights is null ? SubmergedPerDepth : (float) mapGround.RowsPerLevel;
+        var line = (float) (viewport.Height - 1 - Math.Min(depth * perDepth, MostSubmerged));
         var under = state.Underwater ??= new SceneSprite(new PictureBox { WaterlineSide = WaterlineSide.Below });
         var picture = under.Picture;
         picture.ImagePath = sprite.Picture.ImagePath;
@@ -174,7 +211,7 @@ public class CharacterImageSystem(
         picture.BlendMode = sprite.Picture.BlendMode;
         picture.Brightness = sprite.Picture.Brightness;
         entity.State<AppearanceState>().Tint.ApplyTo(picture);
-        picture.Z = WaterBuilder.UnderwaterZ;
+        picture.Z = mapWater.UnderwaterZ;
         under.X = sprite.X;
         under.Y = sprite.Y;
         under.Width = sprite.Width;

@@ -9,6 +9,7 @@ using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.GrowthsPage;
 
@@ -55,7 +56,7 @@ public partial class GrowthsPageViewModel(IGameDataService gameDataService, IJso
     public IReadOnlyList<TemplateItem> Templates => field ??=
     [
         Template("Life", "Plenty to start with, and up to ten times that at the cap.", "\uE95E", 100, 1000, 0.2),
-        Template("Mana", "A small pool that grows steadily.", "\uE945", 20, 300, 0),
+        Template("Mana", "A small pool that grows steadily.", EngineIcons.Mana, 20, 300, 0),
         Template("Main Attribute", "What the discipline is best at: a strong start and a high top.", "\uE734", 12, 250, 0),
         Template("Minor Attribute", "Something it's not built for: low all the way.", "\uE738", 5, 120, 0),
         Template("Late Bloomer", "Weak early on, catching up fast near the cap.", "\uE74A", 5, 300, -0.8),

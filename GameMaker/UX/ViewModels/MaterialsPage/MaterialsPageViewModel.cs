@@ -3,6 +3,7 @@ using GameLibrary.Models.Items;
 using GameLibrary.Services.GameData;
 using GameLibrary.Services.Json;
 using GameMaker.UX.ViewModels.ItemsPage;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.MaterialsPage;
 
@@ -16,5 +17,5 @@ public class MaterialsPageViewModel(IGameDataService gameDataService, IJsonServi
 
     protected override string Kind => "A crafting material or a valuable to sell";
 
-    protected override (string title, string glyph) Basics => ("Material", "");
+    protected override (string title, string glyph) Basics => ("Material", EngineIcons.Materials);
 }

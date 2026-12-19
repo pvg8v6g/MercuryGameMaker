@@ -37,7 +37,16 @@
                    Height="{x:Bind Height, Mode=OneWay}"
                    Fill="{x:Bind Fill}"
                    Stroke="{x:Bind Stroke}"
-                   StrokeThickness="1" />
+                   StrokeThickness="1"
+                   Visibility="{x:Bind IsBox}" />
+        <!-- a shaped area, or a bar along a slanted edge -->
+        <Polygon Canvas.Left="{x:Bind X, Mode=OneWay}"
+                 Canvas.Top="{x:Bind Y, Mode=OneWay}"
+                 Points="{x:Bind Corners}"
+                 Fill="{x:Bind Fill}"
+                 Stroke="{x:Bind Stroke}"
+                 StrokeThickness="1"
+                 Visibility="{x:Bind IsShape}" />
       </Canvas>
     </DataTemplate>
   </Page.Resources>

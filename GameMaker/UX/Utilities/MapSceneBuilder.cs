@@ -24,18 +24,24 @@ public static class MapSceneBuilder
         IEnumerable<MapPropModel> props,
         IEnumerable<Water> waters,
         IEnumerable<(MapArea Area, Waterfall Falls)> falls,
+        SceneHeights? heights,
+        double rowsPerLevel,
+        IReadOnlyList<MapArea> areas,
         double mapWidth,
         double mapHeight,
         int tileSize)
     {
         foreach (var layer in layers) scene.AddImage(layer.Layer, layer.ImagePath);
         foreach (var environment in environments) AddEnvironment(scene, environment, mapWidth, mapHeight);
-        foreach (var water in waters) scene.AddDrawn(water, WaterBuilder.Z);
+        foreach (var water in waters) scene.AddDrawn(water, water.Z);
         foreach (var (area, waterfall) in falls)
         {
             scene.AddDrawn(waterfall, WaterBuilder.FallsZ, area.OffsetX, area.OffsetY);
             if (area.ShowMist) scene.AddPlacedBy(waterfall.Mist, WaterBuilder.SprayZ);
         }
+
+        // on a map with heights the ground art hides whoever stands behind it, as in the game
+        if (MapDepth.Create(heights, rowsPerLevel, 1.0) is { } depth) scene.AddDrawn(depth, MapDepth.Z);
 
         foreach (var entity in entities)
         {
@@ -43,16 +49,35 @@ public static class MapSceneBuilder
             if (entity.Sprite is not { ImagePath: { } path, Rect: { } rect }) continue;
             var (x, y) = EntitySpritePosition(entity, rect, tileSize);
             entity.Picture = scene.Add(path, x, y, entity.DrawZ, rect);
+
+            // they stand where the game starts them: the ground under their feet, near their level
+            if (heights is null) continue;
+            var feetY = (float) (entity.Y + tileSize - 1);
+            var standing = MapDepth.Start(heights, (float) (entity.X + (tileSize / 2.0)), feetY, (int) Math.Round(entity.Z), rowsPerLevel);
+            entity.Picture.GroundRow = MapDepth.GroundRow(feetY, standing, rowsPerLevel);
         }
 
         // props stand with the characters (same z) sorted by their base, flat props sit just under everyone and underwater
-        // props lie on the underlayment, under the ground and the water. An animated prop shows its first frame
-        var underlaymentZ = layers.FirstOrDefault(x => x.Layer.Type == MapLayerType.Underlayment)?.Layer.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z;
+        // props lie on the underlayment, under the ground and the water (on a map with heights, on the ground's river bed
+        // under the water). An animated prop shows its first frame
+        var underlaymentZ = heights is not null
+            ? WaterBuilder.UnderwaterPropZ
+            : layers.FirstOrDefault(x => x.Layer.Type == MapLayerType.Underlayment)?.Layer.Z ?? MapLayer.Defaults(MapLayerType.Underlayment).Z;
         foreach (var prop in props)
         {
             var z = prop.Prop.Underwater ? underlaymentZ : prop.Prop.Flat ? -0.5 : 0.0;
             prop.Picture = scene.Add(prop.ImagePath, prop.X, prop.Y, z, new Rect(0, 0, prop.ImageWidth, prop.ImageHeight),
                 sortBottom: prop.Prop.Flat && !prop.Prop.Underwater ? null : prop.SortBottom);
+
+            // on a map with heights a prop stands on the ground at its base, as in the game
+            if (heights is not null && !prop.Prop.Underwater)
+            {
+                var baseX = prop.Placed.X;
+                var baseY = prop.Placed.Y;
+                var level = prop.Placed.Level ?? MapDepth.SurfaceLevel(areas, baseX, baseY);
+                var standing = MapDepth.Start(heights, (float) baseX, (float) baseY - 1, level, rowsPerLevel);
+                prop.Picture.GroundRow = MapDepth.GroundRow((float) baseY - 1, standing, rowsPerLevel);
+            }
             if (prop.HeldWaterPath is null) continue;
             prop.Picture.HeldWaterPath = prop.HeldWaterPath;
             prop.Picture.HeldWaterLevel = prop.HeldWaterLevel;

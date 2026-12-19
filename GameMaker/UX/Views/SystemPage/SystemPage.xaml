@@ -46,6 +46,25 @@
         </StackPanel>
       </Border>
 
+      <!-- map art with heights: who is in front -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Map Art Heights"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="For maps with a height image (Graphics\Maps\Height). How many map rows one level of height lifts a surface up the picture. It comes from the camera the art was rendered with, so it's the same for every map rendered the same way."
+                       TextWrapping="Wrap"
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <NumberBox Header="Rows per level"
+                     Width="160"
+                     Minimum="1"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.Settings.RowsPerLevel, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
+
       <!-- the volume and pitch a new sound starts with -->
       <Border Style="{StaticResource FieldCardStyle}">
         <StackPanel Spacing="14">

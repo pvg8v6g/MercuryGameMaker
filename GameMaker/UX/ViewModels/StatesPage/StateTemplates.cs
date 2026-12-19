@@ -1,5 +1,6 @@
 using GameLibrary.Enumerations;
 using GameLibrary.Models.States;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.StatesPage;
 
@@ -14,36 +15,36 @@ public static class StateTemplates
 {
     public static IReadOnlyList<StateTemplate> All { get; } =
     [
-        new("Poison", "Hurts the holder every second. Pick the tick arte that does the damage.", "", x =>
+        new("Poison", "Hurts the holder every second. Pick the tick arte that does the damage.", EngineIcons.Poison, x =>
         {
             Bad(x, seconds: 10);
         }, [StateFields.OverTime]),
 
-        new("Regeneration", "Heals the holder every second. Pick the tick arte that does the healing.", "", x =>
+        new("Regeneration", "Heals the holder every second. Pick the tick arte that does the healing.", EngineIcons.Heal, x =>
         {
             Good(x, seconds: 10);
         }, [StateFields.OverTime]),
 
-        new("Stun", "The holder can't do anything for a moment.", "", x =>
+        new("Stun", "The holder can't do anything for a moment.", EngineIcons.Stun, x =>
         {
             Bad(x, seconds: 2);
             x.StunLock = true;
         }, []),
 
-        new("Sleep", "The holder can't do anything until it's hit.", "", x =>
+        new("Sleep", "The holder can't do anything until it's hit.", EngineIcons.Sleep, x =>
         {
             Bad(x, seconds: 8);
             x.StunLock = true;
             x.EndsOnDamage = true;
         }, []),
 
-        new("Slow", "The holder walks at 60% speed.", "", x =>
+        new("Slow", "The holder walks at 60% speed.", EngineIcons.Slow, x =>
         {
             Bad(x, seconds: 5);
             x.MoveSpeed = 60;
         }, []),
 
-        new("Silence", "The holder can't use artes.", "", x =>
+        new("Silence", "The holder can't use artes.", EngineIcons.Silence, x =>
         {
             Bad(x, seconds: 4);
             x.Silence = true;
@@ -55,24 +56,24 @@ public static class StateTemplates
             x.DamageTaken = 50;
         }, []),
 
-        new("Buff", "Raises attributes for a while. Pick which ones.", "", x =>
+        new("Buff", "Raises attributes for a while. Pick which ones.", EngineIcons.Buff, x =>
         {
             Good(x, seconds: 15);
         }, [StateFields.Attributes]),
 
-        new("Debuff", "Lowers attributes for a while. Pick which ones.", "", x =>
+        new("Debuff", "Lowers attributes for a while. Pick which ones.", EngineIcons.Debuff, x =>
         {
             Bad(x, seconds: 15);
         }, [StateFields.Attributes]),
 
-        new("Taunt", "Enemies holding it go after whoever applied it.", "", x =>
+        new("Taunt", "Enemies holding it go after whoever applied it.", EngineIcons.Taunt, x =>
         {
             Bad(x, seconds: 4);
             x.Taunt = true;
             x.EndsWhenSourceFalls = true;
         }, []),
 
-        new("Charm", "The holder fights for whoever applied it.", "", x =>
+        new("Charm", "The holder fights for whoever applied it.", EngineIcons.Charm, x =>
         {
             Bad(x, seconds: 6);
             x.Team = StateTeam.Source;

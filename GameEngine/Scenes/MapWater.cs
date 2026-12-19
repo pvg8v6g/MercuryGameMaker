@@ -33,6 +33,9 @@ public class MapWater(IGameStateService gameStateService)
 
     public bool IsChanging => _changes.Count > 0;
 
+    // what's under the water of someone wading or a prop standing in it, drawn just before the map's water
+    public int UnderwaterZ => _waters.Length > 0 ? _waters[0].Z - 1 : WaterBuilder.UnderwaterZ;
+
     #endregion
 
     #region Methods
@@ -124,8 +127,7 @@ public class MapWater(IGameStateService gameStateService)
     {
         if (_waters.Length == 0) return 0;
 
-        var under = _areas.Any(area => x >= area.OffsetX && x < area.OffsetX + area.Width && y >= area.OffsetY && y < area.OffsetY + area.Height &&
-                                       level <= area.Level + 0.01);
+        var under = _areas.Any(area => area.Contains(x, y) && level <= area.Level + 0.01);
         return under ? DepthAt(x, y) : 0;
     }
 

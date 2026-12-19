@@ -1,15 +1,18 @@
-﻿using GameLibrary.Enumerations;
+﻿using GameLibrary.Commands;
+using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
 using GameLibrary.Utilities;
 using MercuryLibrary.WinUI3Components;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace GameMaker.UX.Models.MainPage;
 
 /// <summary>
 /// An area drawn on the map. The area stores pixels, the editor works in cells of the area grid
-/// (48 pixels is a tile, smaller cells make finer collisions).
+/// (48 pixels is a tile, smaller cells make finer collisions). An area can be given a shape: points put on its edge and
+/// moved, the area is then the shape they make.
 /// </summary>
 public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedUpdater
 {
@@ -22,6 +25,10 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     private static readonly Brush WaterfallBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 90, 200, 230));
     private static readonly Brush FootstepBrush = new SolidColorBrush(ColorHelper.FromArgb(110, 80, 200, 110));
     private static readonly Brush LevelChangeBrush = new SolidColorBrush(ColorHelper.FromArgb(120, 240, 170, 40));
+    private static readonly Brush SelectedBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 0xFB, 0xED, 0xAF));
+
+    // how wide a corner handle is drawn, pixels
+    public const double HandleSize = 10;
 
     #endregion
 
@@ -61,9 +68,11 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
             OnPropertyChanged(nameof(Label));
             OnPropertyChanged(nameof(IsFootstep));
             OnPropertyChanged(nameof(IsCollision));
+            OnPropertyChanged(nameof(Bars));
             OnPropertyChanged(nameof(IsHeatHaze));
             OnPropertyChanged(nameof(IsWater));
             OnPropertyChanged(nameof(IsWaterfall));
+            OnPropertyChanged(nameof(Handles));
             OnBlocksChanged();
         }
     }
@@ -77,6 +86,44 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     public bool IsWater => area.AreaType == MapAreaType.Water;
 
     public bool IsWaterfall => area.AreaType == MapAreaType.Waterfall;
+
+    public bool IsShaped => area.IsShaped;
+
+    public RelayCommand MakeRectangleCommand => field ??= new RelayCommand(MakeRectangle);
+
+    // the area's edge from its top left, drawn as its fill
+    public PointCollection Outline
+    {
+        get
+        {
+            var points = new PointCollection();
+            foreach (var (x, y) in area.Outline()) points.Add(new Point(x - area.OffsetX, y - area.OffsetY));
+            return points;
+        }
+    }
+
+    public Brush? OutlineStroke => IsSelected ? SelectedBrush : null;
+
+    // the corners that can be dragged, shown on the selected area
+    public AreaHandle[] Handles => IsSelected
+        ? [.. area.Outline().Select((p, i) => new AreaHandle(p.X - area.OffsetX - (HandleSize / 2), p.Y - area.OffsetY - (HandleSize / 2), HandleSize, i))]
+        : [];
+
+    // a collision's walled off sides: every edge facing a side it blocks gets a bar, an edge without one can be walked onto
+    public AreaBar[] Bars
+    {
+        get
+        {
+            if (!IsCollision) return [];
+
+            // drawn just inside the edge
+            return
+            [
+                .. AreaShape.WalledEdges(area).Select(e => new AreaBar(e.X1 - area.OffsetX - (e.NormalX * 2), e.Y1 - area.OffsetY - (e.NormalY * 2),
+                    e.X2 - area.OffsetX - (e.NormalX * 2), e.Y2 - area.OffsetY - (e.NormalY * 2)))
+            ];
+        }
+    }
 
     // the level the area is on, a level change area moves whoever steps into it to this level
     public int Level
@@ -134,15 +181,6 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
             OnBlocksChanged();
         }
     }
-
-    // a bar on the side a collision is walled off from: moving up onto the area comes in through its bottom edge
-    public bool ShowBottomBar => IsCollision && area.BlocksUp;
-
-    public bool ShowTopBar => IsCollision && area.BlocksDown;
-
-    public bool ShowRightBar => IsCollision && area.BlocksLeft;
-
-    public bool ShowLeftBar => IsCollision && area.BlocksRight;
 
     // the level shows on any area off the ground, and always on a level change so it's clear where it leads
     public string Label
@@ -215,12 +253,15 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
         }
     }
 
+    // a shape is stretched to the new size
     public int CellWidth
     {
         get => area.Width / cellSize;
         set
         {
-            area.Width = Math.Max(1, value) * cellSize;
+            var width = Math.Max(1, value) * cellSize;
+            if (area.IsShaped && area.Width > 0) area.Points = [.. area.Points.Select(p => p with { X = (int) Math.Round(p.X * (double) width / area.Width) })];
+            area.Width = width;
             OnBoundsChanged();
         }
     }
@@ -230,7 +271,9 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
         get => area.Height / cellSize;
         set
         {
-            area.Height = Math.Max(1, value) * cellSize;
+            var height = Math.Max(1, value) * cellSize;
+            if (area.IsShaped && area.Height > 0) area.Points = [.. area.Points.Select(p => p with { Y = (int) Math.Round(p.Y * (double) height / area.Height) })];
+            area.Height = height;
             OnBoundsChanged();
         }
     }
@@ -238,16 +281,79 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
     public bool IsSelected
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (!SetField(ref field, value)) return;
+            OnPropertyChanged(nameof(OutlineStroke));
+            OnPropertyChanged(nameof(Handles));
+        }
     }
 
     #endregion
 
     #region Methods
 
-    public bool Contains(double worldX, double worldY)
+    public bool Contains(double worldX, double worldY) => area.Contains(worldX, worldY);
+
+    // the corner within reach of a point (map pixels), or none
+    public int? CornerAt(double worldX, double worldY, double reach)
     {
-        return worldX >= X && worldX < X + Width && worldY >= Y && worldY < Y + Height;
+        var outline = area.Outline();
+        for (var i = 0; i < outline.Length; i++)
+        {
+            if (Math.Abs(outline[i].X - worldX) <= reach && Math.Abs(outline[i].Y - worldY) <= reach) return i;
+        }
+
+        return null;
+    }
+
+    // the edge within reach of a point (map pixels), by the index of the corner it starts at, or none
+    public int? EdgeAt(double worldX, double worldY, double reach)
+    {
+        var outline = area.Outline();
+        for (var i = 0; i < outline.Length; i++)
+        {
+            if (AreaShape.Distance(outline[i], outline[(i + 1) % outline.Length], worldX, worldY) <= reach) return i;
+        }
+
+        return null;
+    }
+
+    // a new corner on the edge after corner `after`, at a point on the map. The rectangle becomes a shape first
+    public int AddCorner(int after, int worldX, int worldY)
+    {
+        Shape();
+        var index = after + 1;
+        area.Points.Insert(index, new AreaPoint(worldX - area.OffsetX, worldY - area.OffsetY));
+        Fit();
+        return index;
+    }
+
+    public void MoveCorner(int index, int worldX, int worldY)
+    {
+        Shape();
+        if (index < 0 || index >= area.Points.Count) return;
+
+        area.Points[index] = new AreaPoint(worldX - area.OffsetX, worldY - area.OffsetY);
+        Fit();
+    }
+
+    // a shape keeps at least three corners
+    public bool RemoveCorner(int index)
+    {
+        Shape();
+        if (area.Points.Count <= 3 || index < 0 || index >= area.Points.Count) return false;
+
+        area.Points.RemoveAt(index);
+        Fit();
+        return true;
+    }
+
+    // back to the box round the shape
+    public void MakeRectangle()
+    {
+        area.Points = [];
+        OnBoundsChanged();
     }
 
     public void MoveTo(int x, int y)
@@ -261,16 +367,33 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
 
     #region Private Methods
 
+    // the rectangle's corners become the shape's first points
+    private void Shape()
+    {
+        if (area.IsShaped) return;
+        area.Points = [new AreaPoint(0, 0), new AreaPoint(area.Width, 0), new AreaPoint(area.Width, area.Height), new AreaPoint(0, area.Height)];
+    }
+
+    // the area's box is kept round its corners, the points measured from its top left
+    private void Fit()
+    {
+        var left = area.Points.Min(p => p.X);
+        var top = area.Points.Min(p => p.Y);
+        area.Points = [.. area.Points.Select(p => new AreaPoint(p.X - left, p.Y - top))];
+        area.OffsetX += left;
+        area.OffsetY += top;
+        area.Width = Math.Max(1, area.Points.Max(p => p.X));
+        area.Height = Math.Max(1, area.Points.Max(p => p.Y));
+        OnBoundsChanged();
+    }
+
     private void OnBlocksChanged()
     {
         OnPropertyChanged(nameof(BlocksUp));
         OnPropertyChanged(nameof(BlocksDown));
         OnPropertyChanged(nameof(BlocksLeft));
         OnPropertyChanged(nameof(BlocksRight));
-        OnPropertyChanged(nameof(ShowBottomBar));
-        OnPropertyChanged(nameof(ShowTopBar));
-        OnPropertyChanged(nameof(ShowRightBar));
-        OnPropertyChanged(nameof(ShowLeftBar));
+        OnPropertyChanged(nameof(Bars));
     }
 
     private void OnBoundsChanged()
@@ -283,6 +406,10 @@ public partial class MapAreaModel(MapArea area, int cellSize) : PropertyChangedU
         OnPropertyChanged(nameof(CellY));
         OnPropertyChanged(nameof(CellWidth));
         OnPropertyChanged(nameof(CellHeight));
+        OnPropertyChanged(nameof(Outline));
+        OnPropertyChanged(nameof(Handles));
+        OnPropertyChanged(nameof(Bars));
+        OnPropertyChanged(nameof(IsShaped));
     }
 
     #endregion

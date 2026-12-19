@@ -19,6 +19,7 @@ using GameMaker.Services.Testing;
 using GameMaker.UX.Components.GridArea;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.ViewModels.Popups.EntityEditor;
+using GameMaker.UX.Resources;
 
 namespace GameMaker.UX.ViewModels.ArtesPage;
 
@@ -60,9 +61,9 @@ public class ArtesPageViewModel(
 
     public SectionItem[] Sections { get; } =
     [
-        new("Effects", ""),
+        new("Effects", EngineIcons.Artes),
         new("Area & Look", ""),
-        new("Projectiles", ""),
+        new("Projectiles", EngineIcons.Projectile),
         new("AI", "")
     ];
 
