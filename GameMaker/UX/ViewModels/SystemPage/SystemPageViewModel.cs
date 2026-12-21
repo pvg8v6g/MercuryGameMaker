@@ -9,7 +9,7 @@ namespace GameMaker.UX.ViewModels.SystemPage;
 
 /// <summary>
 /// The game as a whole (Settings\GameSettings.data): the name on the title screen, how many save slots the player has,
-/// the volume and pitch a sound starts with when it's picked anywhere in the editor, and day and night.
+/// the volume and pitch a sound starts with when it's picked anywhere in the editor, day and night, and character shadows.
 /// </summary>
 public class SystemPageViewModel(IGameDataService gameDataService) : BaseViewModel
 {
@@ -32,6 +32,20 @@ public class SystemPageViewModel(IGameDataService gameDataService) : BaseViewMod
 
     public TimeOfDaySettings TimeOfDay => Settings.TimeOfDay;
 
+    public ShadowSettings Shadows => Settings.Shadows;
+
+    // the number box works in doubles, the setting in whole lights
+    public double ShadowLights
+    {
+        get => Shadows.MostLights;
+        set
+        {
+            if (double.IsNaN(value) || (int) Math.Round(value) == Shadows.MostLights) return;
+            Shadows.MostLights = (int) Math.Round(value);
+            OnPropertyChanged();
+        }
+    }
+
     // the four times of day, in the order the day goes through them
     public ObservableCollection<DayPhaseRow> Phases { get; } = [];
 
@@ -50,6 +64,8 @@ public class SystemPageViewModel(IGameDataService gameDataService) : BaseViewMod
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(SaveSlots));
         OnPropertyChanged(nameof(TimeOfDay));
+        OnPropertyChanged(nameof(Shadows));
+        OnPropertyChanged(nameof(ShadowLights));
         RebuildPhases();
         return Task.CompletedTask;
     }

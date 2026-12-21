@@ -256,6 +256,97 @@
             </Flyout>
           </Button.Flyout>
           </engineGlyphButton:EngineGlyphButton>
+
+          <!-- a carried light: a module on the page, the light goes wherever the entity walks -->
+          <engineGlyphButton:EngineGlyphButton Glyph="&#xE82F;"
+                                               ToolTipService.ToolTip="Light and shadow: a light this page's entity carries wherever it goes, such as a guard's torch or a glowing wisp, and whether its character throws shadows.">
+          <Button.Flyout>
+            <Flyout Placement="Right">
+              <StackPanel Width="320"
+                          Spacing="10">
+                <CheckBox Content="Casts a Shadow"
+                          IsChecked="{x:Bind ViewModel.CastsShadow, Mode=TwoWay}"
+                          ToolTipService.ToolTip="This page's character throws shadows (System page, Shadows). Off for a ghost, a wisp or anything that floats." />
+                <CheckBox Content="Carries a Light"
+                          IsChecked="{x:Bind ViewModel.CarriesLight, Mode=TwoWay}"
+                          ToolTipService.ToolTip="This page's entity carries a light. Off removes it from the page." />
+                <StackPanel Spacing="10"
+                            Visibility="{x:Bind ViewModel.CarriesLight, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                  <ComboBox Header="Kind"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{markup:EnumValues EnumType=enums:LightKind}"
+                            ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                            SelectedItem="{x:Bind ViewModel.CarriedLight.Kind, Mode=TwoWay}"
+                            ToolTipService.ToolTip="Picking a kind sets its colour, reach and flicker." />
+                  <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <NumberBox Header="Reach (px)"
+                               Minimum="1"
+                               SmallChange="10"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.CarriedLight.Light.Radius, Mode=TwoWay, FallbackValue=240}" />
+                    <NumberBox Grid.Column="1"
+                               Header="Held Up (levels)"
+                               Minimum="0"
+                               SmallChange="0.05"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.CarriedLight.Light.Elevation, Mode=TwoWay, FallbackValue=0.25}"
+                               ToolTipService.ToolTip="How high it's held above the ground, in levels. 0.25 is about hand height for a chibi." />
+                  </Grid>
+                  <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox Header="Shows"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{markup:EnumValues EnumType=enums:LayerShows}"
+                              ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                              SelectedItem="{x:Bind ViewModel.CarriedLight.Shows, Mode=TwoWay}"
+                              ToolTipService.ToolTip="Always is lit at any hour. At Night fades in with the time of day." />
+                    <DropDownButton Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Content="Color">
+                      <DropDownButton.Flyout>
+                        <Flyout Placement="Bottom">
+                          <ColorPicker IsAlphaEnabled="False"
+                                       IsMoreButtonVisible="True"
+                                       IsColorSliderVisible="True"
+                                       IsHexInputVisible="True"
+                                       Color="{x:Bind ViewModel.CarriedLight.PickerColor, Mode=TwoWay}" />
+                        </Flyout>
+                      </DropDownButton.Flyout>
+                    </DropDownButton>
+                  </Grid>
+                  <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <NumberBox Header="Brightness"
+                               Minimum="0"
+                               SmallChange="0.1"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.CarriedLight.Light.Intensity, Mode=TwoWay, FallbackValue=1}" />
+                    <NumberBox Grid.Column="1"
+                               Header="Flicker"
+                               Minimum="0"
+                               Maximum="1"
+                               SmallChange="0.05"
+                               SpinButtonPlacementMode="Inline"
+                               Value="{x:Bind ViewModel.CarriedLight.Light.Flicker, Mode=TwoWay, FallbackValue=0}" />
+                  </Grid>
+                  <CheckBox Content="Casts Shadows"
+                            IsChecked="{x:Bind ViewModel.CarriedLight.Light.CastsShadows, Mode=TwoWay, FallbackValue=True}"
+                            ToolTipService.ToolTip="On a map with heights, walls and cliffs in the way throw shadows." />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+          </engineGlyphButton:EngineGlyphButton>
         </StackPanel>
 
         <TextBlock Text="Conditions" />

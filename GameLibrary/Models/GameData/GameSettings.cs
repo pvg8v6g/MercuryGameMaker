@@ -253,5 +253,12 @@ public partial class GameSettings : PropertyChangedUpdater
         set => SetField(ref field, value);
     } = new();
 
+    // character shadows: under the feet, from the sun and moon, and from lights (System page)
+    public ShadowSettings Shadows
+    {
+        get;
+        set => SetField(ref field, value);
+    } = new();
+
     #endregion
 }

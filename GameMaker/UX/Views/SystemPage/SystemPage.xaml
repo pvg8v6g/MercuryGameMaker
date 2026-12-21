@@ -200,6 +200,88 @@
           </StackPanel>
         </StackPanel>
       </Border>
+
+      <!-- character shadows: under the feet, from the sun and moon, and from lights -->
+      <Border Style="{StaticResource FieldCardStyle}">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Shadows"
+                       FontSize="17"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="Every character throws shadows drawn from their own picture: a soft one under the feet, one from the sun by day and the moon by night on outdoor maps (it turns and stretches with the clock, and weather dulls it), and one away from each nearby torch or lamp that reaches them. A page can turn its character's shadows off in its Light settings."
+                       Style="{StaticResource FieldCaptionStyle}" />
+          </StackPanel>
+          <ToggleSwitch Header="Character shadows"
+                        IsOn="{x:Bind ViewModel.Shadows.Enabled, Mode=TwoWay}" />
+          <StackPanel Spacing="14"
+                      Visibility="{x:Bind ViewModel.Shadows.Enabled, Mode=OneWay}">
+            <NumberBox Header="Under the feet (0 to 1)"
+                       Width="180"
+                       HorizontalAlignment="Left"
+                       Minimum="0"
+                       Maximum="1"
+                       SmallChange="0.05"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Shadows.Contact, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How dark the soft shadow right under everyone's feet is. 0 turns it off." />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="24">
+              <ToggleSwitch Header="Sun and moon"
+                            IsOn="{x:Bind ViewModel.Shadows.Sun, Mode=TwoWay}"
+                            ToolTipService.ToolTip="A shadow from the sun by day and the moon by night, on outdoor maps only (never indoors or on a map with Darkness)." />
+              <NumberBox Header="Sun (0 to 1)"
+                         Width="180"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Shadows.SunStrength, Mode=TwoWay}"
+                         ToolTipService.ToolTip="How dark the sun's shadow is at midday." />
+              <ToggleSwitch Header="Moon at night"
+                            IsOn="{x:Bind ViewModel.Shadows.Moon, Mode=TwoWay}"
+                            ToolTipService.ToolTip="A shadow from the moon at night as well. Off by default: next to a torch's shadow, two shadows can read as too much." />
+              <NumberBox Header="Moon (0 to 1)"
+                         Width="180"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Shadows.MoonStrength, Mode=TwoWay}"
+                         ToolTipService.ToolTip="How dark the moon's shadow is. The night's tint darkens it further." />
+              <NumberBox Header="Sun's hour without a clock"
+                         Width="200"
+                         Minimum="0"
+                         Maximum="23.99"
+                         SmallChange="1"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Shadows.SunHour, Mode=TwoWay}"
+                         ToolTipService.ToolTip="Where the sun stands when day and night is off. 15 is mid-afternoon, so shadows fall a little east." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="24">
+              <ToggleSwitch Header="From lights"
+                            IsOn="{x:Bind ViewModel.Shadows.Lights, Mode=TwoWay}"
+                            ToolTipService.ToolTip="Torches, lamps, campfires and the leader's lantern throw shadows away from themselves at night and on dark maps. A light blocked by a wall throws none." />
+              <NumberBox Header="Lights (0 to 1)"
+                         Width="180"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Shadows.LightStrength, Mode=TwoWay}"
+                         ToolTipService.ToolTip="How dark a light's shadow is right next to a bright light." />
+              <NumberBox Header="Lights per character"
+                         Width="180"
+                         Minimum="0"
+                         Maximum="8"
+                         SmallChange="1"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.ShadowLights, Mode=TwoWay}"
+                         ToolTipService.ToolTip="How many lights each character takes a shadow from at once, the brightest first." />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </Page>

@@ -6,6 +6,7 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:propsPage="using:GameMaker.UX.ViewModels.PropsPage"
+      xmlns:lights="using:GameMaker.UX.Models.Lights"
       xmlns:engineListView="using:GameMaker.UX.Components.EngineListView"
       xmlns:engineTextBox="using:GameMaker.UX.Components.EngineTextBox"
       xmlns:fields="using:GameMaker.UX.Components.Fields"
@@ -172,6 +173,141 @@
                                          HorizontalAlignment="Left"
                                          Text="{x:Bind ViewModel.SelectedEntity.SortOffset, Mode=TwoWay, FallbackValue='0', UpdateSourceTrigger=PropertyChanged}"
                                          Tooltip="Negative moves the line up (for long roots or a wide base), positive moves it down." />
+          </StackPanel>
+        </Border>
+
+        <!-- the lights it carries -->
+        <Border Style="{StaticResource FieldCardStyle}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Lights"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="A torch's flame, a lamp post's lamp: every copy placed on a map lights itself. X and Y are where the light shows in the picture, from its top left. How high it is comes from the picture, since the prop stands on the ground at its bottom."
+                         Style="{StaticResource FieldCaptionStyle}" />
+            </StackPanel>
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Lights, Mode=OneWay}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="16" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="lights:LightModel">
+                  <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="16">
+                      <ComboBox Header="Kind"
+                                Width="160"
+                                ItemsSource="{extensions:EnumValues EnumType=enums:LightKind}"
+                                ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                                SelectedItem="{x:Bind Kind, Mode=TwoWay}"
+                                ToolTipService.ToolTip="Picking a kind sets its colour, reach and flicker. Change any of them afterwards." />
+                      <NumberBox Header="X (px)"
+                                 Width="130"
+                                 SpinButtonPlacementMode="Inline"
+                                 Value="{x:Bind Light.X, Mode=TwoWay}" />
+                      <NumberBox Header="Y (px)"
+                                 Width="130"
+                                 SpinButtonPlacementMode="Inline"
+                                 Value="{x:Bind Light.Y, Mode=TwoWay}" />
+                      <NumberBox Header="Reach (px)"
+                                 Width="150"
+                                 Minimum="1"
+                                 SmallChange="10"
+                                 SpinButtonPlacementMode="Inline"
+                                 Value="{x:Bind Light.Radius, Mode=TwoWay}" />
+                      <Button VerticalAlignment="Bottom"
+                              Command="{x:Bind RemoveCommand}"
+                              ToolTipService.ToolTip="Remove this light.">
+                        <SymbolIcon Symbol="Delete" />
+                      </Button>
+                    </StackPanel>
+                    <ToggleButton Content="More"
+                                  IsChecked="{x:Bind ShowsMore, Mode=TwoWay}" />
+                    <StackPanel Spacing="10"
+                                Visibility="{x:Bind ShowsMore, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                      <StackPanel Orientation="Horizontal"
+                                  Spacing="16">
+                        <ComboBox Header="Shows"
+                                  Width="160"
+                                  ItemsSource="{extensions:EnumValues EnumType=enums:LayerShows}"
+                                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                                  SelectedItem="{x:Bind Shows, Mode=TwoWay}"
+                                  ToolTipService.ToolTip="At night it fades in with the time of day. On a map with Darkness (a cave) it is always lit." />
+                        <DropDownButton VerticalAlignment="Bottom"
+                                        Content="Color">
+                          <DropDownButton.Flyout>
+                            <Flyout Placement="Bottom">
+                              <ColorPicker IsAlphaEnabled="False"
+                                           IsMoreButtonVisible="True"
+                                           IsColorSliderVisible="True"
+                                           IsHexInputVisible="True"
+                                           Color="{x:Bind PickerColor, Mode=TwoWay}" />
+                            </Flyout>
+                          </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <CheckBox VerticalAlignment="Bottom"
+                                  Content="Casts Shadows"
+                                  IsChecked="{x:Bind Light.CastsShadows, Mode=TwoWay}"
+                                  ToolTipService.ToolTip="On a map with heights, walls and cliffs in the way throw shadows." />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal"
+                                  Spacing="16">
+                        <NumberBox Header="Brightness"
+                                   Width="140"
+                                   Minimum="0"
+                                   SmallChange="0.1"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.Intensity, Mode=TwoWay}" />
+                        <NumberBox Header="Soft Edge"
+                                   Width="140"
+                                   Minimum="0"
+                                   Maximum="1"
+                                   SmallChange="0.05"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.Softness, Mode=TwoWay}" />
+                        <NumberBox Header="Flicker"
+                                   Width="140"
+                                   Minimum="0"
+                                   Maximum="1"
+                                   SmallChange="0.05"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.Flicker, Mode=TwoWay}" />
+                        <NumberBox Header="Flicker Speed"
+                                   Width="150"
+                                   Minimum="0"
+                                   SmallChange="0.1"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.FlickerSpeed, Mode=TwoWay}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal"
+                                  Spacing="16">
+                        <NumberBox Header="Cone Width (°)"
+                                   Width="150"
+                                   Minimum="1"
+                                   Maximum="360"
+                                   SmallChange="15"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.ConeWidth, Mode=TwoWay}"
+                                   ToolTipService.ToolTip="360 shines all round. Less makes a beam." />
+                        <NumberBox Header="Cone Direction (°)"
+                                   Width="170"
+                                   SmallChange="15"
+                                   SpinButtonPlacementMode="Inline"
+                                   Value="{x:Bind Light.ConeDirection, Mode=TwoWay}"
+                                   ToolTipService.ToolTip="Which way the beam points: 0 east, 90 south, 180 west, 270 north." />
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+            <Button Command="{x:Bind ViewModel.AddLightCommand}">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8">
+                <SymbolIcon Symbol="Add" />
+                <TextBlock Text="Add a Light" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Border>
 

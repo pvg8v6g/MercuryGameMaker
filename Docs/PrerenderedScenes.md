@@ -112,6 +112,8 @@ Goal: characters are hidden pixel by pixel by anything nearer the camera, by the
 
 ### Step 4: lighting and shadows
 
+In progress (2026-12-20): placed, prop, carried, lantern and arte lights are built (library 1.0.40 `PointLight`; they stop at walls using the heights). Map Darkness and Set Light are built too. See `Docs\Lighting.md`. Character shadows were built 2026-12-21 (library 1.0.41). Still to do: normals.
+
 Goal: torches, lamps, the day and night sun and spell effects shade the scenery by its normals and stop at walls; cliffs and buildings cast shadows from their heights instead of a painted Shadow layer.
 
 1. Pipeline: a normal pass for terrain, buildings and rooms. Characters get `$Name_normal.png` rebuilt from the user's hand-edited sheets (never ask the user to edit normal maps).

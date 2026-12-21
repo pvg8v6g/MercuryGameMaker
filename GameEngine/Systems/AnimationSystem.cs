@@ -25,7 +25,7 @@ namespace GameEngine.Systems;
 /// Runs after the character images so the animation sits on the character where it was drawn this update.
 /// An animation can play behind: on its target's level under every character and prop, over the ground.
 /// </summary>
-public class AnimationSystem(IGameDataService gameDataService, IGraphicsService graphicsService, IAudioService audioService) : IEntitySystem
+public class AnimationSystem(IGameDataService gameDataService, IGraphicsService graphicsService, IAudioService audioService, MapGround mapGround) : IEntitySystem
 {
     #region Constants
 
@@ -186,6 +186,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             ShowFrame(playing, centerX, centerY);
             ShowDistortions(playing, centerX, centerY);
             ShowEffekseers(playing, centerX, centerY);
+            ShowLights(playing, centerX, centerY, Feet(entity));
             if (playing.Animation.PlaysBehind) PutBehind(playing, behind);
             PutGroundBehind(playing, behind);
         }
@@ -230,6 +231,7 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             ShowFrame(playing, centerX, centerY);
             ShowDistortions(playing, centerX, centerY);
             ShowEffekseers(playing, centerX, centerY);
+            ShowLights(playing, centerX, centerY, null);
         }
     }
 
@@ -337,6 +339,50 @@ public class AnimationSystem(IGameDataService gameDataService, IGraphicsService 
             sprite.Y = centerY + (y * scale);
             playing.Showing.Add(sprite);
         }
+    }
+
+    // the lights the animation gives off on this frame, around the middle of the target, faded in and out at their ends.
+    // On a map with heights each stands over the target's feet, held up to its spot; without heights (or on the screen)
+    // it's a flat circle on its spot. A light is drawn over the whole map, so its sprite sits at the map's top left
+    private void ShowLights(PlayingAnimation playing, double centerX, double centerY, double? feetY)
+    {
+        var scale = gameDataService.ScaleFactor;
+        var frame = playing.Frame;
+        var heights = feetY is null ? null : mapGround.Heights;
+        var rows = mapGround.RowsPerLevel;
+        foreach (var layer in playing.Animation.Lights.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            var sprite = playing.Distortion(layer, () => LightBuilder.Create(layer.Light, null, rows, scale));
+            var point = (PointLight) sprite.Picture;
+            var (x, y) = Placed(playing, layer.X, layer.Y);
+            var spotX = (centerX / scale) + x;
+            var spotY = (centerY / scale) + y;
+            point.Heights = heights;
+            point.GroundX = (float) spotX;
+            if (heights is not null && feetY is { } feet && rows > 0)
+            {
+                point.GroundY = (float) ((feet / scale) - 1);
+                point.Elevation = (float) Math.Max(0.0, ((feet / scale) - spotY) / rows);
+            }
+            else
+            {
+                point.GroundY = (float) spotY;
+                point.Elevation = 0;
+            }
+
+            point.Intensity = (float) layer.Light.Intensity * layer.FadeAt(frame);
+            sprite.X = 0;
+            sprite.Y = 0;
+            playing.Showing.Add(sprite);
+        }
+    }
+
+    // the bottom of the character as it's drawn, or of the tile it stands on (scaled map pixels)
+    private double? Feet(MapEntity entity)
+    {
+        var scale = gameDataService.ScaleFactor;
+        if (entity.State<CharacterImageState>().Sprite is { } sprite) return sprite.Y + (sprite.Height * scale);
+        return entity.GetModule<PositionModule>() is { } position ? position.Y + (gameDataService.GridSize * scale) : null;
     }
 
     // the Effekseer effects playing on this frame, around the middle of the target. Each one starts when it first shows

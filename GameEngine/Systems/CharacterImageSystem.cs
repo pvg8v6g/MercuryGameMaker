@@ -24,6 +24,7 @@ public class CharacterImageSystem(
     IGraphicsService graphicsService,
     HitboxSystem hitboxSystem,
     MapShadow mapShadow,
+    MapCharacterShadows characterShadows,
     MapWater mapWater,
     MapGround mapGround) : IEntitySystem
 {
@@ -137,9 +138,13 @@ public class CharacterImageSystem(
         sprite.SortY = position.Y + (viewport.Height * gameDataService.ScaleFactor);
 
         // standing in a cast shadow darkens the character, judged by where the feet are, not by what overlaps on screen
-        sprite.Picture.Brightness = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
+        var exposure = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
+        sprite.Picture.Brightness = exposure;
         Wade(entity, state, sprite, position, viewport);
         Stand(entity, state, sprite, position, viewport);
+
+        // the shadows they throw, once they stand where they'll be drawn
+        characterShadows.Shade(entity, state, sprite, image, exposure);
     }
 
     #endregion

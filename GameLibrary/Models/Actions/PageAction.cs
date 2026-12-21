@@ -55,6 +55,7 @@ namespace GameLibrary.Models.Actions;
 [JsonDerivedType(typeof(WaterLevelAction), "water_level_action")]
 [JsonDerivedType(typeof(WaterSplashAction), "water_splash_action")]
 [JsonDerivedType(typeof(PropWaterAction), "prop_water_action")]
+[JsonDerivedType(typeof(SetLightAction), "set_light_action")]
 public abstract partial class PageAction : PropertyChangedUpdater
 {
     #region Properties

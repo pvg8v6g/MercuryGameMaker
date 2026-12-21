@@ -157,6 +157,38 @@
                       ItemsSource="{extensions:EnumValues EnumType=enums:MapDayTint}"
                       SelectedItem="{x:Bind ViewModel.Editor.SelectedMap.DayTint, Mode=TwoWay}"
                       ToolTipService.ToolTip="With day and night on (System page): Auto tints the map unless it is an interior. Layers set to show at night or by day follow the clock either way." />
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <NumberBox Header="Darkness"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Editor.SelectedMap.Darkness, Mode=TwoWay, FallbackValue=0}"
+                         ToolTipService.ToolTip="For caves and dark rooms: how dark the map is at any hour, 0 to 1. Its lights show all day. 0 leaves the map to the clock." />
+              <DropDownButton Grid.Column="1"
+                              VerticalAlignment="Bottom"
+                              Content="Color"
+                              ToolTipService.ToolTip="The colour the darkness tends to.">
+                <DropDownButton.Flyout>
+                  <Flyout Placement="Bottom">
+                    <StackPanel Spacing="10">
+                      <ColorPicker IsAlphaEnabled="False"
+                                   IsMoreButtonVisible="True"
+                                   IsColorSliderVisible="True"
+                                   IsHexInputVisible="True"
+                                   Color="{x:Bind ViewModel.Editor.Map.DarknessPickerColor, Mode=TwoWay}" />
+                      <Button Content="Default Color"
+                              HorizontalAlignment="Stretch"
+                              Command="{x:Bind ViewModel.Editor.Map.DefaultDarknessColorCommand}" />
+                    </StackPanel>
+                  </Flyout>
+                </DropDownButton.Flyout>
+              </DropDownButton>
+            </Grid>
             <TextBox Header="Location tags"
                      PlaceholderText="camp, town"
                      Text="{x:Bind ViewModel.Editor.SelectedMap.TagsText, Mode=TwoWay, FallbackValue=''}"

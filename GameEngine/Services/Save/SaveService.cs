@@ -142,6 +142,8 @@ public class SaveService(
         gameStateService.SkitCooldown = file.SkitCooldown;
         Replace(gameStateService.WaterLevels, file.WaterLevels);
         Replace(gameStateService.PropWaterFills, file.PropWaterFills ?? []);
+        Replace(gameStateService.LightStates, file.LightStates ?? []);
+        gameStateService.LeaderLight = file.LeaderLight;
     }
 
     #endregion
@@ -219,7 +221,9 @@ public class SaveService(
             TalkPacing = new Dictionary<Guid, string>(gameStateService.TalkPacing),
             SkitCooldown = gameStateService.SkitCooldown,
             WaterLevels = new Dictionary<string, double>(gameStateService.WaterLevels),
-            PropWaterFills = new Dictionary<string, double>(gameStateService.PropWaterFills)
+            PropWaterFills = new Dictionary<string, double>(gameStateService.PropWaterFills),
+            LightStates = gameStateService.LightStates.ToDictionary(x => x.Key, x => new LightState { IsOn = x.Value.IsOn, Color = x.Value.Color }),
+            LeaderLight = gameStateService.LeaderLight
         };
     }
 

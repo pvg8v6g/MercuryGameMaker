@@ -236,6 +236,49 @@ public class EntityEditorViewModel : BaseViewModel<Page>
 
     public MovementModule? Movement => SelectedPage?.Modules.OfType<MovementModule>().FirstOrDefault();
 
+    // a light the page's entity carries wherever it goes (a guard's torch), a module the page has or doesn't
+    public bool CarriesLight
+    {
+        get => SelectedPage?.Modules.OfType<LightModule>().Any() == true;
+        set
+        {
+            if (SelectedPage is null || value == CarriesLight) return;
+            if (value)
+            {
+                var module = new LightModule();
+                GameLibrary.Utilities.LightPresets.Apply(module.Light, GameLibrary.Enumerations.LightKind.Torch);
+                module.Light.Elevation = 0.25;
+                SelectedPage.Modules.Add(module);
+            }
+            else
+            {
+                foreach (var module in SelectedPage.Modules.OfType<LightModule>().ToArray()) SelectedPage.Modules.Remove(module);
+            }
+
+            OnPropertyChanged();
+            RefreshCarriedLight();
+        }
+    }
+
+    // whether this page's character throws shadows (System page, Shadows); a page without a character has none to throw
+    public bool CastsShadow
+    {
+        get => SelectedPage?.Modules.OfType<CharacterImageModule>().FirstOrDefault()?.CastsShadow ?? true;
+        set
+        {
+            if (SelectedPage?.Modules.OfType<CharacterImageModule>().FirstOrDefault() is not { } image || image.CastsShadow == value) return;
+            image.CastsShadow = value;
+            OnPropertyChanged();
+        }
+    }
+
+    // the carried light's settings, for the flyout
+    public GameMaker.UX.Models.Lights.LightModel? CarriedLight
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
+
     public PatrolModule? Patrol => SelectedPage?.Modules.OfType<PatrolModule>().FirstOrDefault();
 
     // the paths on the entity's map, to pick the one it patrols. None first
@@ -366,6 +409,15 @@ public class EntityEditorViewModel : BaseViewModel<Page>
         RefreshPatrol();
         OnPropertyChanged(nameof(Moves));
         OnPropertyChanged(nameof(Movement));
+        OnPropertyChanged(nameof(CarriesLight));
+        OnPropertyChanged(nameof(CastsShadow));
+        RefreshCarriedLight();
+    }
+
+    private void RefreshCarriedLight()
+    {
+        var module = SelectedPage?.Modules.OfType<LightModule>().FirstOrDefault();
+        CarriedLight = module is null ? null : new GameMaker.UX.Models.Lights.LightModel(module.Light, _ => CarriesLight = false);
     }
 
     // the dropdown's own string for a saved name (a new string the dropdown can't match loops forever), None when it's gone

@@ -172,6 +172,17 @@
                        HorizontalAlignment="Center" />
           </StackPanel>
         </RadioButton>
+        <RadioButton Style="{StaticResource ToolRailButtonStyle}"
+                     GroupName="MapEditMode"
+                     IsChecked="{x:Bind ViewModel.IsLightMode, Mode=TwoWay}"
+                     ToolTipService.ToolTip="Lights: click the map to place a light of the picked kind, click a light to pick it, drag it to move it, drag the picked light's ring to change its reach. Double-click a light for its settings. Delete removes, arrows nudge (Shift: a tile), Ctrl+C / Ctrl+V copy and paste. Turn on Night in the View menu to see the map at night.">
+          <StackPanel Spacing="2">
+            <SymbolIcon Symbol="Highlight" />
+            <TextBlock Text="Lights"
+                       FontSize="10"
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
         </StackPanel>
       </StackPanel>
 
@@ -287,6 +298,33 @@
                     Visibility="{x:Bind ViewModel.PathTool.HasSelectedPath, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                     behaviors:PointerCursorBehavior.CursorType="Hand" />
           </StackPanel>
+
+          <!-- Lights: the kind a click places, the rest is in its popup (Edit or double-click a light) -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="10"
+                      Visibility="{x:Bind ViewModel.IsLightMode, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <ComboBox MinWidth="150"
+                      VerticalAlignment="Center"
+                      ItemsSource="{x:Bind ViewModel.LightTool.Kinds}"
+                      ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                      SelectedItem="{x:Bind ViewModel.LightTool.NewKind, Mode=TwoWay}"
+                      ToolTipService.ToolTip="The kind of light a click places: its colour, reach, height and flicker. Change them afterwards in its settings." />
+            <Button Content="Edit..."
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.EditSelectionCommand}"
+                    Visibility="{x:Bind ViewModel.LightTool.HasSelectedLight, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand"
+                    ToolTipService.ToolTip="The picked light's settings (or double-click it)" />
+            <Button Content="Delete"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.DeleteSelectionCommand}"
+                    Visibility="{x:Bind ViewModel.LightTool.HasSelectedLight, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    behaviors:PointerCursorBehavior.CursorType="Hand" />
+            <ToggleButton Content="Night"
+                          VerticalAlignment="Center"
+                          IsChecked="{x:Bind ViewModel.ShowNight, Mode=TwoWay}"
+                          ToolTipService.ToolTip="Show the map at midnight, with lights set to show at night lit (the same as Night in the View menu)." />
+          </StackPanel>
         </StackPanel>
 
         <StackPanel Grid.Column="1"
@@ -323,6 +361,8 @@
                                       IsChecked="{x:Bind ViewModel.ShowLight, Mode=TwoWay}" />
                 <ToggleMenuFlyoutItem Text="Environment"
                                       IsChecked="{x:Bind ViewModel.ShowEnvironments, Mode=TwoWay}" />
+                <ToggleMenuFlyoutItem Text="Night"
+                                      IsChecked="{x:Bind ViewModel.ShowNight, Mode=TwoWay}" />
               </MenuFlyout>
             </DropDownButton.Flyout>
           </DropDownButton>
@@ -675,6 +715,43 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Canvas>
+
+              <!-- Lights (the light is drawn by the canvas): a dot on its spot, a ring at its reach and its name, while placing lights -->
+              <ItemsControl IsHitTestVisible="False"
+                            ItemsSource="{x:Bind ViewModel.LightTool.Markers}"
+                            Visibility="{x:Bind ViewModel.IsLightMode, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <Canvas />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="mainPageModels:LightMarker">
+                    <Canvas>
+                      <Ellipse Canvas.Left="{x:Bind ReachLeft}"
+                               Canvas.Top="{x:Bind ReachTop}"
+                               Width="{x:Bind ReachDiameter}"
+                               Height="{x:Bind ReachDiameter}"
+                               Stroke="{x:Bind ReachStroke}"
+                               StrokeThickness="{x:Bind ReachThickness}"
+                               StrokeDashArray="{x:Bind ReachDash}" />
+                      <Ellipse Canvas.Left="{x:Bind Left}"
+                               Canvas.Top="{x:Bind Top}"
+                               Width="{x:Bind Diameter}"
+                               Height="{x:Bind Diameter}"
+                               Fill="{x:Bind Fill}"
+                               Stroke="{x:Bind Ring}"
+                               StrokeThickness="2" />
+                      <TextBlock Canvas.Left="{x:Bind Left}"
+                                 Canvas.Top="{x:Bind Top}"
+                                 Margin="22,0,0,0"
+                                 FontSize="11"
+                                 Text="{x:Bind Name}"
+                                 Visibility="{x:Bind HasName, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Canvas>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
 
               <!-- Props (the picture is drawn by the canvas): a box round the selected one -->
               <ItemsControl ItemsSource="{x:Bind ViewModel.PropTool.Props}">

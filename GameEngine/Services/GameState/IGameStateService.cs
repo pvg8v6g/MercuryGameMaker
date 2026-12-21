@@ -59,6 +59,13 @@ public interface IGameStateService
     // starts as full as the editor says; saved with the game
     Dictionary<string, double> PropWaterFills { get; }
 
+    // what Set Light left named lights as, by "map/light name" (MapDayNight.Key). A light not in it is as the editor
+    // made it; saved with the game
+    Dictionary<string, LightState> LightStates { get; }
+
+    // the lantern Set Light gave the party's leader, none when they carry nothing; saved with the game
+    GameLibrary.Models.GameMaps.MapLight? LeaderLight { get; set; }
+
     MapEntity? Player { get; set; }
 
     List<MapEntity> MapEntities { get; }

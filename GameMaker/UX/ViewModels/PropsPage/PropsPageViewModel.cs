@@ -14,6 +14,8 @@ using MercuryLibrary.Extensions;
 using GameLibrary.Utilities.ComponentModels;
 using GameMaker.UX.ViewModels.Fields;
 using GameMaker.UX.Resources;
+using GameMaker.UX.Models.Lights;
+using GameLibrary.Models.GameMaps;
 
 namespace GameMaker.UX.ViewModels.PropsPage;
 
@@ -180,6 +182,13 @@ public class PropsPageViewModel(
         private set => SetField(ref field, value);
     } = string.Empty;
 
+    // the lights it carries, each one placed by where it shows in the picture
+    public LightModel[] Lights
+    {
+        get;
+        private set => SetField(ref field, value);
+    } = [];
+
     public CroppedImage? PropImage
     {
         get;
@@ -280,6 +289,9 @@ public class PropsPageViewModel(
     // a starting footprint: a strip across the bottom middle of the picture, about where a trunk or a rock's base is
     public RelayCommand AddBaseFootprintCommand => new(AddBaseFootprint);
 
+    // a torch to start with, at the middle of the picture's top quarter
+    public RelayCommand AddLightCommand => field ??= new RelayCommand(AddLight);
+
     #endregion
 
     #region Actions
@@ -302,6 +314,7 @@ public class PropsPageViewModel(
         OnPropertyChanged(nameof(WaterStyle));
         OnPropertyChanged(nameof(WaterDraft));
         Footprint = SelectedEntity?.Footprint ?? [];
+        RefreshLights();
         await RefreshImage();
     }
 
@@ -321,6 +334,25 @@ public class PropsPageViewModel(
     private void OnPropChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshInsights();
 
     private void AddBaseFootprint() => AddBaseFootprint(0.3, 0.08);
+
+    private void AddLight()
+    {
+        if (SelectedEntity is null) return;
+
+        var frameWidth = (_imageSize?.Width ?? 48) / SelectedEntity.FrameCount();
+        var light = new MapLight { X = (int) (frameWidth / 2), Y = (int) ((_imageSize?.Height ?? 48) / 4) };
+        LightPresets.Apply(light, LightKind.Torch);
+        SelectedEntity.Lights.Add(light);
+        RefreshLights();
+    }
+
+    private void RemoveLight(LightModel model)
+    {
+        SelectedEntity?.Lights.Remove(model.Light);
+        RefreshLights();
+    }
+
+    private void RefreshLights() => Lights = SelectedEntity is null ? [] : [.. SelectedEntity.Lights.Select(x => new LightModel(x, RemoveLight))];
 
     // a box across the bottom middle of the picture, this share of its width and height
     private void AddBaseFootprint(double widthShare, double heightShare)

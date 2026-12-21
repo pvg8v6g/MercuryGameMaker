@@ -78,6 +78,9 @@ public class MapWeather(IGameDataService gameDataService, IGameStateService game
 
     public bool IsChanging => _switching || Math.Abs(_intensity - _target) > 0.0001;
 
+    // how far weather (rain, snow, ash or fog) hides the sun on this map, 0 clear to 1, for the sun's shadows
+    public double Overcast => _showing is { Type: not WeatherType.None } ? Math.Clamp(_intensity, 0, 1) : 0;
+
     #endregion
 
     #region Methods

@@ -738,6 +738,119 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+              <!-- a light the animation gives off, drawn from code -->
+              <Button Style="{StaticResource AnimationToolButtonStyle}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Give off light, starting on this frame: a fireball lighting the dark ground it passes, a heal's glow, the flash of a strike. In the game it lights the night and dark caves, and stops at walls on maps with heights.">
+                <StackPanel Spacing="2">
+                  <FontIcon Glyph="&#xE82F;"
+                            FontSize="20" />
+                  <TextBlock Text="Light"
+                             FontSize="10"
+                             HorizontalAlignment="Center" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="Left">
+                    <ScrollViewer MaxHeight="640"
+                                  VerticalScrollBarVisibility="Auto">
+                      <StackPanel Width="340"
+                                  Spacing="10">
+                        <CheckBox Content="Start a Light On This Frame"
+                                  IsChecked="{x:Bind ViewModel.StartsLight, Mode=TwoWay}" />
+                        <StackPanel Spacing="10"
+                                    Visibility="{x:Bind ViewModel.StartsLight, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                          <TextBlock TextWrapping="Wrap"
+                                     Foreground="{StaticResource LightYellowBrush}"
+                                     Text="The light shines from X, Y (from the middle of the target), fading in and out over its fade frames. It moves and turns with the animation. Here it shows as a glow; in the game it pushes back the dark." />
+                          <ComboBox Header="Kind"
+                                    HorizontalAlignment="Stretch"
+                                    ItemsSource="{extensions:EnumValues EnumType=enums:LightKind}"
+                                    ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                                    SelectedItem="{x:Bind ViewModel.FrameLightModel.Kind, Mode=TwoWay}"
+                                    ToolTipService.ToolTip="Picking a kind sets its colour, reach and flicker." />
+                          <Grid ColumnSpacing="10"
+                                RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                              <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <NumberBox Header="X"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.X, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="Across from the middle of the target, in pixels." />
+                            <NumberBox Grid.Column="1"
+                                       Header="Y"
+                                       SmallChange="4"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Y, Mode=TwoWay, FallbackValue=0}"
+                                       ToolTipService.ToolTip="Up (negative) or down from the middle of the target, in pixels." />
+                            <NumberBox Grid.Row="1"
+                                       Header="Frames"
+                                       Minimum="1"
+                                       SmallChange="1"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Frames, Mode=TwoWay, FallbackValue=30}"
+                                       ToolTipService.ToolTip="How many frames it shines (60 is a second)." />
+                            <NumberBox Grid.Row="1"
+                                       Grid.Column="1"
+                                       Header="Fade Frames"
+                                       Minimum="0"
+                                       SmallChange="1"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.FadeFrames, Mode=TwoWay, FallbackValue=6}"
+                                       ToolTipService.ToolTip="How many frames it takes to fade in at its start and out at its end. 0 flashes on and off." />
+                            <NumberBox Grid.Row="2"
+                                       Header="Reach (px)"
+                                       Minimum="1"
+                                       SmallChange="10"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Light.Radius, Mode=TwoWay, FallbackValue=200}" />
+                            <NumberBox Grid.Row="2"
+                                       Grid.Column="1"
+                                       Header="Brightness"
+                                       Minimum="0"
+                                       SmallChange="0.1"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Light.Intensity, Mode=TwoWay, FallbackValue=1}" />
+                            <NumberBox Grid.Row="3"
+                                       Header="Flicker"
+                                       Minimum="0"
+                                       Maximum="1"
+                                       SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Light.Flicker, Mode=TwoWay, FallbackValue=0}" />
+                            <NumberBox Grid.Row="3"
+                                       Grid.Column="1"
+                                       Header="Soft Edge"
+                                       Minimum="0"
+                                       Maximum="1"
+                                       SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline"
+                                       Value="{x:Bind ViewModel.FrameLight.Light.Softness, Mode=TwoWay, FallbackValue=0.9}" />
+                          </Grid>
+                          <CheckBox Content="Casts Shadows"
+                                    IsChecked="{x:Bind ViewModel.FrameLight.Light.CastsShadows, Mode=TwoWay, FallbackValue=True}"
+                                    ToolTipService.ToolTip="On a map with heights, walls and cliffs in the way throw shadows." />
+                          <ColorPicker Color="{x:Bind ViewModel.FrameLightModel.PickerColor, Mode=TwoWay}"
+                                       IsAlphaEnabled="False"
+                                       IsMoreButtonVisible="True"
+                                       IsColorSliderVisible="True"
+                                       IsColorChannelTextInputVisible="True"
+                                       IsHexInputVisible="True"
+                                       ToolTipService.ToolTip="The colour of the light." />
+                        </StackPanel>
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <!-- shimmering air around the target, a fire spell's heat -->
               <Button Style="{StaticResource AnimationToolButtonStyle}"
                       behaviors:PointerCursorBehavior.CursorType="Hand"

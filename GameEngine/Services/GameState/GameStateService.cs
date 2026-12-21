@@ -47,6 +47,10 @@ public class GameStateService : IGameStateService
 
     public Dictionary<string, double> PropWaterFills { get; } = [];
 
+    public Dictionary<string, LightState> LightStates { get; } = [];
+
+    public GameLibrary.Models.GameMaps.MapLight? LeaderLight { get; set; }
+
     public MapEntity? Player { get; set; }
 
     public List<MapEntity> MapEntities { get; } = [];

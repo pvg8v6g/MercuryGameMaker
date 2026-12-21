@@ -61,6 +61,7 @@ public class AnimationsPageViewModel(
     private AnimationHeatHaze? _watchedHeatHaze;
     private AnimationLightning? _watchedLightning;
     private AnimationSmoke? _watchedSmoke;
+    private AnimationLight? _watchedLight;
 
     // shockwaves, heat and lightning are drawn over the actor and under the cells, like the game
     private const int DistortionZ = -1;
@@ -267,6 +268,30 @@ public class AnimationsPageViewModel(
     }
 
     public AnimationSmoke? FrameSmoke => SelectedEntity?.Smokes.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // a light the animation gives off, starting on this frame
+    public bool StartsLight
+    {
+        get => FrameLight is not null;
+        set
+        {
+            if (SelectedEntity is null || value == StartsLight) return;
+
+            if (value) SelectedEntity.Lights.Add(new AnimationLight { Frame = SelectedFrame });
+            else SelectedEntity.Lights.Remove(FrameLight!);
+            RefreshFrameDistortions();
+            _ = RebuildSprites();
+        }
+    }
+
+    public AnimationLight? FrameLight => SelectedEntity?.Lights.FirstOrDefault(x => x.Frame == SelectedFrame);
+
+    // the frame's light for its kind and colour pickers
+    public GameMaker.UX.Models.Lights.LightModel? FrameLightModel
+    {
+        get;
+        private set => SetField(ref field, value);
+    }
 
     // the smoke's colour for the colour picker (saved as #RRGGBB)
     public Windows.UI.Color SmokeColor
@@ -531,7 +556,7 @@ public class AnimationsPageViewModel(
     }
 
     private static System.Collections.Specialized.INotifyCollectionChanged[] Parts(Animation animation) =>
-        [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Smokes, animation.Effekseers, animation.Sounds];
+        [animation.Effects, animation.TargetTints, animation.Shockwaves, animation.HeatHazes, animation.Lightnings, animation.Smokes, animation.Effekseers, animation.Lights, animation.Sounds];
 
     private void OnDescribedChanged(object? sender, EventArgs e)
     {
@@ -599,6 +624,21 @@ public class AnimationsPageViewModel(
         _watchedSmoke = FrameSmoke;
         if (_watchedSmoke is not null) _watchedSmoke.PropertyChanged += OnFrameDistortionChanged;
 
+        if (_watchedLight is not null)
+        {
+            _watchedLight.PropertyChanged -= OnFrameDistortionChanged;
+            _watchedLight.Light.PropertyChanged -= OnFrameDistortionChanged;
+        }
+
+        _watchedLight = FrameLight;
+        if (_watchedLight is not null)
+        {
+            _watchedLight.PropertyChanged += OnFrameDistortionChanged;
+            _watchedLight.Light.PropertyChanged += OnFrameDistortionChanged;
+        }
+
+        FrameLightModel = FrameLight is { } light ? new GameMaker.UX.Models.Lights.LightModel(light.Light, _ => StartsLight = false) : null;
+
         OnPropertyChanged(nameof(StartsShockwave));
         OnPropertyChanged(nameof(FrameShockwave));
         OnPropertyChanged(nameof(StartsHeatHaze));
@@ -609,6 +649,8 @@ public class AnimationsPageViewModel(
         OnPropertyChanged(nameof(StartsSmoke));
         OnPropertyChanged(nameof(FrameSmoke));
         OnPropertyChanged(nameof(SmokeColor));
+        OnPropertyChanged(nameof(StartsLight));
+        OnPropertyChanged(nameof(FrameLight));
         OnPropertyChanged(nameof(StartsEffekseer));
         OnPropertyChanged(nameof(FrameEffekseer));
         OnPropertyChanged(nameof(FrameEffekseerFile));
@@ -738,6 +780,17 @@ public class AnimationsPageViewModel(
             var cloud = new Smoke { Z = DistortionZ, X = (int) (centerX + smoke.X), Y = (int) (centerY + smoke.Y) };
             smoke.ApplyTo(cloud, frame - smoke.Frame, 1.0, smoke.Frame);
             yield return cloud;
+        }
+
+        // lights glow over the preview as they would on lit ground, faded in and out at their ends
+        foreach (var layer in animation.Lights.Where(x => frame >= x.Frame && frame <= x.LastFrame))
+        {
+            var light = LightBuilder.Create(layer.Light, null, 1.0, 1.0);
+            light.GroundX = (float) (centerX + layer.X);
+            light.GroundY = (float) (centerY + layer.Y);
+            light.Elevation = 0;
+            light.Intensity = (float) layer.Light.Intensity * layer.FadeAt(frame);
+            yield return light;
         }
     }
 

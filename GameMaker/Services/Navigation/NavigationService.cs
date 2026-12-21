@@ -24,6 +24,7 @@ using GameMaker.UX.Views.MainWindow;
 using GameMaker.UX.Views.Popups.ActionEditor;
 using GameMaker.UX.Views.Popups.AreaEditor;
 using GameMaker.UX.Views.Popups.PathEditor;
+using GameMaker.UX.Views.Popups.LightEditor;
 using GameMaker.UX.Views.Popups.PropEditor;
 using GameMaker.UX.Views.Popups.BranchActionEditor;
 using GameMaker.UX.Views.Popups.DialogueEditor;
@@ -226,6 +227,12 @@ public partial class NavigationService(Func<Type, EngineTask> engineTaskFactory)
     {
         if (PopupHost.Current is null) return;
         await PopupHost.Current.ShowAsync(new PathEditorPopup(viewModel));
+    }
+
+    public async Task ShowLightEditorPopup(MainPageViewModel viewModel)
+    {
+        if (PopupHost.Current is null) return;
+        await PopupHost.Current.ShowAsync(new LightEditorPopup(viewModel));
     }
 
     public async Task<ContentDialogResult> ShowMapIdConflictPopup(MapIdConflictViewModel viewModel)

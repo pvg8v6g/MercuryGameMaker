@@ -62,6 +62,9 @@ public partial class MainPageViewModel(
     // the selected map's heights (Graphics\Maps\Height\map{id}.png) and the file and time they were read from, so saving
     // a new export shows straight away
     private SceneHeights? _heights;
+
+    // the darkness drawn over the map with Night on (View) or on a dark map
+    private LightMap? _lightMap;
     private (string Path, DateTime Written)? _heightsSource;
     private bool _rebuildingTree;
 
@@ -146,11 +149,14 @@ public partial class MainPageViewModel(
 
     public PathTool PathTool => field ??= new PathTool(this);
 
+    public LightTool LightTool => field ??= new LightTool(this);
+
     private IMapTool ActiveTool => EditMode switch
     {
         MapEditMode.Areas => AreaTool,
         MapEditMode.Props => PropTool,
         MapEditMode.Paths => PathTool,
+        MapEditMode.Lights => LightTool,
         _ => EntityTool
     };
 
@@ -165,12 +171,16 @@ public partial class MainPageViewModel(
             OnPropertyChanged(nameof(IsAreaMode));
             OnPropertyChanged(nameof(IsPropMode));
             OnPropertyChanged(nameof(IsPathMode));
+            OnPropertyChanged(nameof(IsLightMode));
             OnPropertyChanged(nameof(PathsVisible));
             DeleteSelectionCommand.RaiseCanExecuteChanged();
             EditSelectionCommand.RaiseCanExecuteChanged();
             ApplyFocus();
             PropTool.OnModeChanged();
             Select(null);
+
+            // the Lights tool keeps its picked light between visits, so what's selected changes with the mode
+            OnSelectionChanged();
             OnSnapSizeChanged();
             PasteSelectionCommand.RaiseCanExecuteChanged();
         }
@@ -212,6 +222,15 @@ public partial class MainPageViewModel(
         set
         {
             if (value) EditMode = MapEditMode.Paths;
+        }
+    }
+
+    public bool IsLightMode
+    {
+        get => EditMode == MapEditMode.Lights;
+        set
+        {
+            if (value) EditMode = MapEditMode.Lights;
         }
     }
 
@@ -298,6 +317,17 @@ public partial class MainPageViewModel(
             RebuildScene();
         }
     } = true;
+
+    // the map as it looks at midnight: the night tint (or the map's darkness) with the lights lit, as in the game
+    public bool ShowNight
+    {
+        get;
+        set
+        {
+            SetField(ref field, value);
+            RebuildScene();
+        }
+    }
 
     // what a test opens in and draws over the game: global settings kept in config.json, the engine reads the overlays from there
     // a test opens in a window unless full screen is picked (full screen tears on some graphics drivers)
@@ -460,12 +490,13 @@ public partial class MainPageViewModel(
 
     public string MapsPanelGlyph => IsMapsPanelExpanded ? "" : "";
 
-    public bool HasNoSelection => SelectedEntity is null && SelectedArea is null && SelectedProp is null;
+    public bool HasNoSelection => SelectedEntity is null && SelectedArea is null && SelectedProp is null && !(IsLightMode && LightTool.HasSelectedLight);
 
     // the status bar: what's selected and the grid the cursor snaps to
     public string SelectionText => SelectedEntity is { } entity ? $"Entity: {entity.Name}"
         : SelectedArea is { } area ? $"Area: {area.Label}"
         : SelectedProp is { } prop ? $"Prop: {prop.Prop.Name}"
+        : IsLightMode && LightTool.SelectedLight?.Light is { } light ? $"Light: {(string.IsNullOrEmpty(light.Name) ? light.Kind.ToString() : light.Name)}"
         : "Nothing selected";
 
     public string SnapText => $"Grid {SnapSize} px";
@@ -813,6 +844,9 @@ public partial class MainPageViewModel(
                 ShowEnvironments ? MapWaters() : [],
                 ShowEnvironments ? MapFalls() : [],
                 SelectedMap is { } shown ? MapHeights(shown) : null,
+                SelectedMap is { } lit ? EditorLightMap(lit) : null,
+                LightTool.CreatePoints(SelectedMap is { } heightsMap ? MapHeights(heightsMap) : null, gameDataService.GameSettings.RowsPerLevel),
+                LightsLevel,
                 gameDataService.GameSettings.RowsPerLevel,
                 SelectedMap?.Areas.ToArray() ?? [],
                 MapPixelWidth,
@@ -839,6 +873,39 @@ public partial class MainPageViewModel(
         OnPropertyChanged(nameof(PropsOverlayOpacity));
         OnPropertyChanged(nameof(PathsOpacity));
         PathTool.Refresh();
+        LightTool.Refresh();
+    }
+
+    // the Lights tool picked or let go of a light
+    public void OnLightSelectionChanged() => OnSelectionChanged();
+
+    // how far a light shows in the editor: as the game shows it at midnight with Night on (View), or by day without. A
+    // dark map (a cave) is night for its lights at any hour. A light that's off doesn't show
+    public float LightsLevel(MapLight light)
+    {
+        var night = ShowNight || SelectedMap is { Darkness: > 0 };
+        var lights = night ? gameDataService.GameSettings.TimeOfDay.LookAt(0).Lights : 0;
+        if (SelectedMap is { Darkness: > 0 }) lights = 1;
+        return LightBuilder.Level(light, lights);
+    }
+
+    // the darkness over the map in the editor (the night tint with Night on, darkened by the map's own darkness), none
+    // when the map is drawn by day and has no darkness of its own
+    private LightMap? EditorLightMap(GameMap map)
+    {
+        var tinted = map.DayTint switch
+        {
+            MapDayTint.On => true,
+            MapDayTint.Off => false,
+            _ => !map.Interior
+        };
+        var tint = ShowNight && tinted ? gameDataService.GameSettings.TimeOfDay.LookAt(0).Tint : Microsoft.UI.Colors.White;
+        var ambient = LightBuilder.Darker(tint, LightBuilder.Darkness(map));
+        if (ambient == Microsoft.UI.Colors.White) return null;
+
+        _lightMap ??= new LightMap { Z = LightBuilder.TintZ, Glow = LightBuilder.Glow };
+        _lightMap.Ambient = ambient;
+        return _lightMap;
     }
 
     // the water of the map's water areas, one for each look, drawn just as the game draws it
@@ -913,6 +980,7 @@ public partial class MainPageViewModel(
         if (_watchedMap is not null)
         {
             _watchedMap.Areas.CollectionChanged -= OnAreasChanged;
+            _watchedMap.PropertyChanged -= OnMapLookChanged;
             foreach (var area in _watchedMap.Areas) area.PropertyChanged -= OnWaterChanged;
         }
 
@@ -923,7 +991,14 @@ public partial class MainPageViewModel(
         if (map is null) return;
 
         map.Areas.CollectionChanged += OnAreasChanged;
+        map.PropertyChanged += OnMapLookChanged;
         foreach (var area in map.Areas) area.PropertyChanged += OnWaterChanged;
+    }
+
+    // the map's darkness or tint changed (Map Settings): the darkness over it and its lights show the change
+    private void OnMapLookChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(GameMap.Darkness) or nameof(GameMap.DarknessColor) or nameof(GameMap.DayTint) or nameof(GameMap.Interior)) RebuildScene();
     }
 
     private void OnAreasChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -1007,12 +1082,14 @@ public partial class MainPageViewModel(
         if (!IsMapSelected || SelectedMap is not { } map)
         {
             PathTool.Load(null);
+            LightTool.Load(null);
             return;
         }
 
         foreach (var entity in map.Entities) Entities.Add(new MapEntityModel(entity, TileSize));
         foreach (var area in map.Areas) Areas.Add(new MapAreaModel(area, AreaTool.GridSize));
         PathTool.Load(map);
+        LightTool.Load(map);
     }
 
     // the grid shows what the cursor snaps to
@@ -1177,6 +1254,7 @@ public partial class MainPageViewModel(
         else if (SelectedArea is not null) await navigationService.ShowAreaEditorPopup(this);
         else if (SelectedProp is not null) await navigationService.ShowPropEditorPopup(this);
         else if (IsPathMode && PathTool.HasSelectedPath) await navigationService.ShowPathEditorPopup(this);
+        else if (IsLightMode && LightTool.HasSelectedLight) await navigationService.ShowLightEditorPopup(this);
     }
 
     // fills the map with props by a fill set (Forest, Desert, Snow), made and edited in the popup

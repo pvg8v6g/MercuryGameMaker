@@ -57,6 +57,8 @@ public class MapScene(
     MapGround mapGround,
     MapPropWater mapPropWater,
     MapDayNight mapDayNight,
+    MapLights mapLights,
+    MapCharacterShadows characterShadows,
     PartyService partyService,
     BattleSpawner battleSpawner,
     ScreenLayers screenLayers,
@@ -171,7 +173,7 @@ public class MapScene(
         var mapImages = await LoadMapImages(map);
         await mapShadow.Load(map);
         var heights = await WaterBuilder.LoadHeights(locationService.GraphicsDirectory!, map.Id);
-        var (propSprites, footprints, propAnimations, waterProps) = await LoadProps(map, heights);
+        var (propSprites, footprints, propAnimations, waterProps, propLights) = await LoadProps(map, heights);
         mapImages.AddRange(propSprites);
         var environments = await LoadEnvironments(map);
         foreach (var system in _systems) await system.Load(entities);
@@ -204,6 +206,10 @@ public class MapScene(
             mapImages.Add(new SceneSprite(falls) { X = area.OffsetX * scale, Y = area.OffsetY * scale });
             if (area.ShowMist) mapImages.Add(new SceneSprite(falls.Mist) { PlacesItself = true });
         }
+
+        // the lights placed on the map and the ones its props carry, drawn from code; on a map with heights they stop at walls
+        var lights = map.Lights.Select(x => (Point: LightBuilder.Create(x, heights, gameDataService.GameSettings.RowsPerLevel, scale), Light: x, x.Name))
+            .Concat(propLights).ToList();
 
         lock (_lock)
         {
@@ -241,6 +247,8 @@ public class MapScene(
             mapGround.Enter(heights);
             mapPropWater.Enter(map.Guid, waterProps);
             mapDayNight.Enter(map, TimedLayers(map, mapImages, environments));
+            mapLights.Enter(map.Guid, lights);
+            characterShadows.Enter(map);
 
             // a transfer stays paused until the new map has faded in, the first map of the game starts straight away
             if (_phase == TransferPhase.Loading) _phase = TransferPhase.FadingIn;
@@ -350,8 +358,8 @@ public class MapScene(
     // footprint becomes collision like an area painted in the editor. A flat prop is drawn under everyone, an underwater
     // prop on the underlayment under the ground and the water (on a map with heights, on the ground's river bed under the
     // water). An animated prop plays its strip of frames in a loop, and a prop that holds water shows it inside its picture
-    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations, List<WaterProp> waterProps)> LoadProps(GameMap map,
-        SceneHeights? heights)
+    private async Task<(List<SceneSprite> sprites, List<MapArea> footprints, List<PropAnimation> animations, List<WaterProp> waterProps,
+        List<(PointLight Point, MapLight Light, string? Name)> lights)> LoadProps(GameMap map, SceneHeights? heights)
     {
         var scale = gameDataService.ScaleFactor;
         var folder = Path.Combine(locationService.GraphicsDirectory!, "Props");
@@ -362,6 +370,8 @@ public class MapScene(
         var footprints = new List<MapArea>();
         var animations = new List<PropAnimation>();
         var waterProps = new List<WaterProp>();
+        var lights = new List<(PointLight Point, MapLight Light, string? Name)>();
+        var rowsPerLevel = gameDataService.GameSettings.RowsPerLevel;
         foreach (var placed in map.Props)
         {
             if (gameDataService.Props.ById(placed.PropGuid) is not { ImageName: { } imageName } prop) continue;
@@ -440,6 +450,12 @@ public class MapScene(
                 animations.Add(animation);
             }
 
+            // a torch or lamp post lights itself wherever it stands; Set Light finds them by the placed prop's name
+            foreach (var light in prop.Lights)
+            {
+                lights.Add((LightBuilder.Create(light, placed.X, placed.Y, width, height, placed.Flip, heights, rowsPerLevel, scale), light, placed.Name));
+            }
+
             foreach (var area in prop.Footprint)
             {
                 var offsetX = placed.Flip ? width - area.OffsetX - area.Width : area.OffsetX;
@@ -455,7 +471,7 @@ public class MapScene(
             }
         }
 
-        return (sprites, footprints, animations, waterProps);
+        return (sprites, footprints, animations, waterProps, lights);
     }
 
     private static int SurfaceLevel(GameMap map, double x, double y) => MapDepth.SurfaceLevel(map.Areas, x, y);
@@ -669,6 +685,7 @@ public class MapScene(
 
         // the clock runs while the player is free on a story map: not in menus, cutscenes or a fight
         mapDayNight.Update(!paused && !frozen && gameStateService.Battle is null && !gameStateService.IsPlayerBusy);
+        mapLights.Update(gameStateService.MapEntities, gameStateService.Player);
         screenLayers.Update(Camera);
         if (!paused)
         {
@@ -681,7 +698,7 @@ public class MapScene(
         // firelight keeps moving even while the map is paused
         _flicker.Update(mapDayNight.Level);
 
-        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapWeather.Sprites()).Concat(mapWater.Sprites()).Concat(mapPropWater.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
+        renderer.Render(_mapImages.Concat(_environments.SelectMany(x => x.Current)).Concat(CharacterSprites()).Concat(mapDayNight.Sprites()).Concat(mapLights.Sprites()).Concat(mapWeather.Sprites()).Concat(mapWater.Sprites()).Concat(mapPropWater.Sprites()).Concat(animationSystem.Sprites(gameStateService.MapEntities)).Concat(battleDrops.Sprites).Concat(itemPopups.Sprites).Concat(BalloonSprites()), Camera);
         debugOverlay.Update(map, Camera);
         if (paused) return;
 
@@ -930,13 +947,14 @@ public class MapScene(
         return new Point(position.X + (tile / 2.0), position.Y + (tile / 2.0));
     }
 
-    // a wading character is drawn twice: above the water as always, and the part under it before the water
+    // a wading character is drawn twice: above the water as always, and the part under it before the water. Their
+    // shadows go just before them
     private IEnumerable<SceneSprite> CharacterSprites()
     {
         return gameStateService.MapEntities
             .Where(x => x.HasModule<CharacterImageModule>())
             .Select(x => x.State<CharacterImageState>())
-            .SelectMany(x => x.Wading ? new[] { x.Sprite, x.Underwater } : [x.Sprite])
+            .SelectMany(x => x.Wading ? new[] { x.Sprite, x.Underwater } : [x.Shadow, x.Sprite])
             .OfType<SceneSprite>();
     }
 

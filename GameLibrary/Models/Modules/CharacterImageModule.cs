@@ -19,4 +19,11 @@ public partial class CharacterImageModule : Module
         get;
         set => SetField(ref field, value);
     }
+
+    // throws shadows (System page, Shadows); off for a ghost, a wisp or anything that floats
+    public bool CastsShadow
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 }

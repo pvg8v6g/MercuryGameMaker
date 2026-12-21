@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
+using GameLibrary.Models.GameMaps;
 
 namespace GameLibrary.Models.Props;
 
@@ -100,6 +101,11 @@ public partial class Prop : BaseModel
         get;
         set => SetField(ref field, value);
     } = 4;
+
+    // the lights it carries (a torch's flame, a lamp post's lamp), so every placed copy lights itself. X/Y is where the
+    // light shows in the picture, from its top left (the first frame's). The prop stands on the ground at the bottom
+    // of its picture, so how high the light is comes from the picture and Elevation isn't used
+    public ObservableCollection<MapLight> Lights { get; init; } = [];
 
     #endregion
 

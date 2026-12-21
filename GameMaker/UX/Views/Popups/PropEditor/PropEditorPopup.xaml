@@ -22,7 +22,7 @@
       <TextBox Header="Name"
                PlaceholderText="None"
                Text="{x:Bind ViewModel.SelectedProp.Name, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
-               ToolTipService.ToolTip="A name events find it by, like Farm Trough for Set Prop Water. Props with the same name change together." />
+               ToolTipService.ToolTip="A name events find it by, like Farm Trough for Set Prop Water, or Altar for Set Light on a prop carrying lights. Props with the same name change together." />
       <StackPanel Spacing="10"
                   Visibility="{x:Bind ViewModel.SelectedProp.HoldsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
         <CheckBox Content="Own Fill"

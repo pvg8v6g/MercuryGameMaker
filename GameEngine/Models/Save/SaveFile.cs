@@ -107,6 +107,11 @@ public class SaveFile
     // how full pages left the props that hold water, by "map/prop name"
     public Dictionary<string, double> PropWaterFills { get; set; } = [];
 
+    // what Set Light left named lights as, by "map/light name", and the leader's lantern (none: no lantern)
+    public Dictionary<string, LightState> LightStates { get; set; } = [];
+
+    public GameLibrary.Models.GameMaps.MapLight? LeaderLight { get; set; }
+
     #endregion
 }
 

@@ -25,6 +25,9 @@ public static class MapSceneBuilder
         IEnumerable<Water> waters,
         IEnumerable<(MapArea Area, Waterfall Falls)> falls,
         SceneHeights? heights,
+        LightMap? lightMap,
+        IEnumerable<PointLight> lights,
+        Func<MapLight, float> lightsLevel,
         double rowsPerLevel,
         IReadOnlyList<MapArea> areas,
         double mapWidth,
@@ -42,6 +45,10 @@ public static class MapSceneBuilder
 
         // on a map with heights the ground art hides whoever stands behind it, as in the game
         if (MapDepth.Create(heights, rowsPerLevel, 1.0) is { } depth) scene.AddDrawn(depth, MapDepth.Z);
+
+        // the night (or a dark map's darkness) over everything, pushed back by the lights placed on the map
+        if (lightMap is not null) scene.AddDrawn(lightMap, LightBuilder.TintZ);
+        foreach (var light in lights) scene.AddDrawn(light, LightBuilder.Z);
 
         foreach (var entity in entities)
         {
@@ -78,6 +85,14 @@ public static class MapSceneBuilder
                 var standing = MapDepth.Start(heights, (float) baseX, (float) baseY - 1, level, rowsPerLevel);
                 prop.Picture.GroundRow = MapDepth.GroundRow((float) baseY - 1, standing, rowsPerLevel);
             }
+            // the lights the prop carries, where they show in its picture
+            foreach (var light in prop.Prop.Lights)
+            {
+                var point = LightBuilder.Create(light, prop.Placed.X, prop.Placed.Y, prop.ImageWidth, prop.ImageHeight, prop.Placed.Flip, heights, rowsPerLevel, 1.0);
+                point.Intensity = (float) light.Intensity * lightsLevel(light);
+                scene.AddDrawn(point, LightBuilder.Z);
+            }
+
             if (prop.HeldWaterPath is null) continue;
             prop.Picture.HeldWaterPath = prop.HeldWaterPath;
             prop.Picture.HeldWaterLevel = prop.HeldWaterLevel;

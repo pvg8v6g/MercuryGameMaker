@@ -262,6 +262,94 @@ public class ActionEditorViewModel(
 
     public bool IsPropWater => Action is PropWaterAction;
 
+    public SetLightAction? AsSetLight => Action as SetLightAction;
+
+    public bool IsSetLight => Action is SetLightAction;
+
+    // named lights, or the leader's lantern
+    public object SetLightTarget
+    {
+        get => AsSetLight?.Target ?? GameLibrary.Enumerations.LightTarget.Named;
+        set
+        {
+            if (AsSetLight is null || value is not GameLibrary.Enumerations.LightTarget target || AsSetLight.Target == target) return;
+            AsSetLight.Target = target;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SetLightIsNamed));
+            OnPropertyChanged(nameof(SetLightIsLeader));
+        }
+    }
+
+    public bool SetLightIsNamed => AsSetLight?.Target != GameLibrary.Enumerations.LightTarget.Leader;
+
+    public bool SetLightIsLeader => AsSetLight?.Target == GameLibrary.Enumerations.LightTarget.Leader;
+
+    public object SetLightSwitch
+    {
+        get => AsSetLight?.Switch ?? GameLibrary.Enumerations.LightSwitch.TurnOn;
+        set
+        {
+            if (AsSetLight is null || value is not GameLibrary.Enumerations.LightSwitch change) return;
+            AsSetLight.Switch = change;
+            OnPropertyChanged();
+        }
+    }
+
+    public object SetLightLanternKind
+    {
+        get => AsSetLight?.LanternKind ?? GameLibrary.Enumerations.LightKind.Lamp;
+        set
+        {
+            if (AsSetLight is null || value is not GameLibrary.Enumerations.LightKind kind) return;
+            AsSetLight.LanternKind = kind;
+            OnPropertyChanged();
+        }
+    }
+
+    public Windows.UI.Color SetLightPickerColor
+    {
+        get => (AsSetLight?.Color).ToColorOr(Microsoft.UI.Colors.Orange);
+        set
+        {
+            if (AsSetLight is null || value == SetLightPickerColor) return;
+            AsSetLight.Color = value.ToHex();
+            OnPropertyChanged();
+        }
+    }
+
+    // the names Set Light can pick on its map (the page's own unless another is picked): named lights, and the names of
+    // placed props that carry lights
+    public string[] SetLightNames
+    {
+        get
+        {
+            var map = AsSetLight?.MapId is { } id ? GameMaps.FirstOrDefault(x => x.Guid == id) : homeMap;
+            if (map is null) return [];
+            var lights = map.Lights.Select(x => x.Name);
+            var props = map.Props.Where(x => gameDataService.Props.FirstOrDefault(p => p.Guid == x.PropGuid)?.Lights.Count > 0).Select(x => x.Name);
+            return [.. lights.Concat(props).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Order()];
+        }
+    }
+
+    public void ClearSetLightMap()
+    {
+        SetLightMapId = null;
+        OnPropertyChanged(nameof(SetLightMapId));
+    }
+
+    // the map whose lights Set Light changes, none is the map the page runs on
+    public Guid? SetLightMapId
+    {
+        get => AsSetLight?.MapId;
+        set
+        {
+            if (AsSetLight is null) return;
+            AsSetLight.MapId = value;
+            AsSetLight.MapName = GameMaps.FirstOrDefault(x => x.Guid == value)?.Name;
+            OnPropertyChanged(nameof(SetLightNames));
+        }
+    }
+
     // the names given to props that hold water on the map Set Prop Water changes (the page's own map unless another is picked)
     public string[] PropWaterNames
     {

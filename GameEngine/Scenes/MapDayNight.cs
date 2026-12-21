@@ -3,6 +3,7 @@ using GameEngine.Services.Time;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
 using GameLibrary.Models.TimeOfDay;
+using GameLibrary.Utilities;
 using MercuryLibrary.ImageComponents;
 using Windows.UI;
 
@@ -13,17 +14,19 @@ namespace GameEngine.Scenes;
 /// and Light layers push that darkness back, so a lamp shows the ground around it as it looks by day (in its own
 /// colour) and never brighter; a little of each light is added on top as a glow. The layers set to show at night or by
 /// day fade with the time. An interior isn't tinted unless its map says so, and its lights are drawn as before. Set Time fades the tint and the lights to the new time; a new map
-/// shows its time straight away (the screen is black while it loads).
+/// shows its time straight away (the screen is black while it loads). A map with Darkness (a cave) is that dark at any
+/// hour, with or without day and night: the darker of it and the clock's tint shows, and its lights are always lit.
+/// The lights drawn from code (MapLights) ask LightsLevel how far to show.
 /// </summary>
 public class MapDayNight(TimeOfDayService timeOfDay)
 {
     #region Constants
 
-    // over the map, its parallax and everyone on it, under the light layers (200)
-    private const int TintZ = 150;
+    // over the map, its parallax and everyone on it, under the light layers and the lights drawn from code (200)
+    private const int TintZ = LightBuilder.TintZ;
 
     // the share of each light also added over the scene, so flames still look hot
-    private const float Glow = 0.2f;
+    private const float Glow = LightBuilder.Glow;
 
     #endregion
 
@@ -34,6 +37,10 @@ public class MapDayNight(TimeOfDayService timeOfDay)
 
     private SceneSprite? _sprite;
     private bool _tinted;
+
+    // the map's own darkness at any hour (white when it has none)
+    private Color _dark = Microsoft.UI.Colors.White;
+    private bool _isDark;
 
     // the map's layers that follow the time, with the opacity each was loaded at
     private (PictureBox Picture, float Opacity, LayerShows Shows, bool Flickers)[] _layers = [];
@@ -67,6 +74,8 @@ public class MapDayNight(TimeOfDayService timeOfDay)
             MapDayTint.Off => false,
             _ => !map.Interior
         };
+        _isDark = map.Darkness > 0;
+        _dark = LightBuilder.Darkness(map);
         _layers = [.. layers.Where(x => x.Shows != LayerShows.Always).Select(x => (x.Picture, x.Picture.Opacity, x.Shows, x.Flickers))];
         _fadeLeft = 0;
         Look();
@@ -107,7 +116,7 @@ public class MapDayNight(TimeOfDayService timeOfDay)
 
     public IEnumerable<SceneSprite> Sprites()
     {
-        if (!timeOfDay.Enabled || !_tinted) yield break;
+        if (!_isDark && (!timeOfDay.Enabled || !_tinted)) yield break;
 
         _sprite ??= new SceneSprite(_lightMap);
         yield return _sprite;
@@ -132,22 +141,37 @@ public class MapDayNight(TimeOfDayService timeOfDay)
         _lights = lights;
     }
 
+    // the clock's tint where the map follows it, darkened by the map's own darkness
+    private Color Ambient()
+    {
+        var tint = timeOfDay.Enabled && _tinted ? _tint : Microsoft.UI.Colors.White;
+        return !_isDark ? tint : LightBuilder.Darker(tint, _dark);
+    }
+
     // the flickering layers are set by the flicker, which asks Level; the steady ones are set here
     private void Apply()
     {
-        _lightMap.Ambient = _tint;
+        _lightMap.Ambient = Ambient();
         foreach (var layer in _layers.Where(x => !x.Flickers)) layer.Picture.Opacity = layer.Opacity * Level(layer.Shows);
     }
 
-    // with day and night off every layer shows as it is
-    private float Level(LayerShows shows) => !timeOfDay.Enabled
-        ? 1
-        : shows switch
+    // how far a light drawn from code (MapLights) shows by its Shows setting, the same as a layer set that way
+    public float LightsLevel(LayerShows shows) => Level(shows);
+
+    // with day and night off every layer shows as it is, unless the map is dark
+    // and on a dark map it is always night for them
+    private float Level(LayerShows shows)
+    {
+        if (!timeOfDay.Enabled && !_isDark) return 1;
+
+        var lights = _isDark ? 1.0 : _lights;
+        return shows switch
         {
-            LayerShows.AtNight => (float) _lights,
-            LayerShows.ByDay => (float) (1.0 - _lights),
+            LayerShows.AtNight => (float) lights,
+            LayerShows.ByDay => (float) (1.0 - lights),
             _ => 1
         };
+    }
 
     #endregion
 }

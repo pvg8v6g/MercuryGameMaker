@@ -7,6 +7,7 @@ namespace GameLibrary.Models.Modules;
 [JsonDerivedType(typeof(EntityHitboxModule), "entityHitbox")]
 [JsonDerivedType(typeof(FaceModule), "face")]
 [JsonDerivedType(typeof(InputModule), "input")]
+[JsonDerivedType(typeof(LightModule), "light")]
 [JsonDerivedType(typeof(MovementModule), "movement")]
 [JsonDerivedType(typeof(PatrolModule), "patrol")]
 [JsonDerivedType(typeof(PositionModule), "position")]

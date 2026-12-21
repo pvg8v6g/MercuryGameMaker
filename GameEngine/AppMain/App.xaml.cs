@@ -132,6 +132,7 @@ public partial class App
         services.AddSingleton<IActionHandler, EntityTintHandler>();
         services.AddSingleton<IActionHandler, WeatherHandler>();
         services.AddSingleton<IActionHandler, TimeOfDayHandler>();
+        services.AddSingleton<IActionHandler, SetLightHandler>();
         services.AddSingleton<IActionHandler, WaterLevelHandler>();
         services.AddSingleton<IActionHandler, PropWaterHandler>();
         services.AddSingleton<IActionHandler, WaterSplashHandler>();
@@ -176,8 +177,10 @@ public partial class App
         services.AddSingleton<MapGround>();
         services.AddSingleton<MapPropWater>();
         services.AddSingleton<MapDayNight>();
+        services.AddSingleton<MapLights>();
         services.AddSingleton<TimeOfDayService>();
         services.AddSingleton<MapShadow>();
+        services.AddSingleton<MapCharacterShadows>();
         services.AddSingleton<DebugOverlay>();
         services.AddSingleton<MapScene>();
 

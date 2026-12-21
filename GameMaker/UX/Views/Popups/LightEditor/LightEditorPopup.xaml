@@ -1,0 +1,150 @@
+<UserControl x:Class="GameMaker.UX.Views.Popups.LightEditor.LightEditorPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:popup="using:GameMaker.UX.Components.Popup"
+             xmlns:enums="using:GameLibrary.Enumerations"
+             xmlns:extensions="using:GameLibrary.MarkupExtensions"
+             mc:Ignorable="d">
+  <popup:PopupShell Title="Light"
+                    PrimaryButtonText="Done">
+    <StackPanel Width="420"
+                Spacing="14">
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBox Header="Name"
+                 PlaceholderText="None"
+                 Text="{x:Bind ViewModel.LightTool.SelectedLight.Light.Name, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                 ToolTipService.ToolTip="Set Light finds lights by this name: every light on the map with it changes together (the altar's braziers). Leave it empty for lights nothing changes." />
+        <ComboBox Grid.Column="1"
+                  Header="Kind"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:LightKind}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.LightTool.SelectedLight.Kind, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Picking a kind sets its colour, reach, height and flicker. Change any of them afterwards." />
+      </Grid>
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <NumberBox Header="Reach (px)"
+                   Minimum="1"
+                   SmallChange="10"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.Radius, Mode=TwoWay, FallbackValue=240}"
+                   ToolTipService.ToolTip="How far it lights, in map pixels. You can also drag the ring on the map." />
+        <NumberBox Grid.Column="1"
+                   Header="Height (levels)"
+                   Minimum="0"
+                   SmallChange="0.05"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.Elevation, Mode=TwoWay, FallbackValue=0.3}"
+                   ToolTipService.ToolTip="How high above the ground it is, in levels: a wall torch is about 0.3, a campfire 0.1. On a map with heights a higher light reaches over low walls." />
+      </Grid>
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <ComboBox Header="Shows"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:LayerShows}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.LightTool.SelectedLight.Shows, Mode=TwoWay}"
+                  ToolTipService.ToolTip="At Night fades in with the time of day. On a map with Darkness (a cave) it's always lit. Turn on Night in the View menu to see night lights in the editor." />
+        <DropDownButton Grid.Column="1"
+                        VerticalAlignment="Bottom"
+                        Content="Color">
+          <DropDownButton.Flyout>
+            <Flyout Placement="Bottom">
+              <ColorPicker IsAlphaEnabled="False"
+                           IsMoreButtonVisible="True"
+                           IsColorSliderVisible="True"
+                           IsHexInputVisible="True"
+                           Color="{x:Bind ViewModel.LightTool.SelectedLight.PickerColor, Mode=TwoWay}" />
+            </Flyout>
+          </DropDownButton.Flyout>
+        </DropDownButton>
+      </Grid>
+      <StackPanel Orientation="Horizontal"
+                  Spacing="20">
+        <CheckBox Content="Starts Lit"
+                  IsChecked="{x:Bind ViewModel.LightTool.SelectedLight.Light.IsOn, Mode=TwoWay, FallbackValue=True}"
+                  ToolTipService.ToolTip="Off: it starts dark until a Set Light lights it (give it a name)." />
+        <CheckBox Content="Casts Shadows"
+                  IsChecked="{x:Bind ViewModel.LightTool.SelectedLight.Light.CastsShadows, Mode=TwoWay, FallbackValue=True}"
+                  ToolTipService.ToolTip="On a map with heights, walls, cliffs and boulders in the way throw shadows, so the light stops at walls." />
+      </StackPanel>
+
+      <ToggleButton Content="More"
+                    IsChecked="{x:Bind ViewModel.LightTool.SelectedLight.ShowsMore, Mode=TwoWay, FallbackValue=False}" />
+      <StackPanel Spacing="12"
+                  Visibility="{x:Bind ViewModel.LightTool.SelectedLight.ShowsMore, Mode=OneWay, FallbackValue=False, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Brightness"
+                     Minimum="0"
+                     SmallChange="0.1"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.Intensity, Mode=TwoWay, FallbackValue=1}"
+                     ToolTipService.ToolTip="1 shows the ground as it looks by day at the light. Lower is dimmer." />
+          <NumberBox Grid.Column="1"
+                     Header="Soft Edge"
+                     Minimum="0"
+                     Maximum="1"
+                     SmallChange="0.05"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.Softness, Mode=TwoWay, FallbackValue=0.8}"
+                     ToolTipService.ToolTip="How much of its reach fades softly, 0 to 1." />
+        </Grid>
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Flicker"
+                     Minimum="0"
+                     Maximum="1"
+                     SmallChange="0.05"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.Flicker, Mode=TwoWay, FallbackValue=0}"
+                     ToolTipService.ToolTip="0 is steady, 1 a guttering flame." />
+          <NumberBox Grid.Column="1"
+                     Header="Flicker Speed"
+                     Minimum="0"
+                     SmallChange="0.1"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.FlickerSpeed, Mode=TwoWay, FallbackValue=1}" />
+        </Grid>
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <NumberBox Header="Cone Width (°)"
+                     Minimum="1"
+                     Maximum="360"
+                     SmallChange="15"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.ConeWidth, Mode=TwoWay, FallbackValue=360}"
+                     ToolTipService.ToolTip="360 shines all round. Less makes a beam (a lighthouse, a lit doorway)." />
+          <NumberBox Grid.Column="1"
+                     Header="Cone Direction (°)"
+                     SmallChange="15"
+                     SpinButtonPlacementMode="Inline"
+                     Value="{x:Bind ViewModel.LightTool.SelectedLight.Light.ConeDirection, Mode=TwoWay, FallbackValue=90}"
+                     ToolTipService.ToolTip="Which way the beam points: 0 east, 90 south, 180 west, 270 north." />
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+  </popup:PopupShell>
+</UserControl>

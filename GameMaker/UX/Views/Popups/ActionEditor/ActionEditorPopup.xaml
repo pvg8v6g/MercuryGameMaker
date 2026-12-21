@@ -588,6 +588,88 @@
                    ToolTipService.ToolTip="0.3 is a footstep, 1 something dropped in, 2 a boulder. From 0.7 up drops fly out too." />
       </StackPanel>
 
+      <StackPanel x:Name="SetLightPanel" x:Load="{x:Bind ViewModel.IsSetLight}" Spacing="10">
+        <TextBlock Foreground="{StaticResource LightGreyBrush}"
+                   TextWrapping="Wrap"
+                   Text="Lights or puts out lights by name: every light on the map with the name (Lights tool, double-click a light) and the lights of every placed prop with the name (Props tool, double-click the prop). Or gives the party's leader a lantern to carry, or takes it away. It fades over the fade time and stays as set, in the save too, until another Set Light." />
+        <ComboBox Header="Light"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:LightTarget}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.SetLightTarget, Mode=TwoWay}" />
+        <StackPanel Spacing="10"
+                    Visibility="{x:Bind ViewModel.SetLightIsNamed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox Header="Map" PlaceholderText="This map" HorizontalAlignment="Stretch"
+                      ItemsSource="{x:Bind ViewModel.GameMaps, Mode=OneWay}"
+                      SelectedValue="{x:Bind ViewModel.SetLightMapId, Mode=TwoWay, FallbackValue={x:Null}}"
+                      SelectedValuePath="Guid"
+                      ToolTipService.ToolTip="The map the lights are on. Leave it empty for the map the page runs on, or pick another (a switch here lighting a hall elsewhere).">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="gamemaps:GameMap">
+                  <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="1"
+                    VerticalAlignment="Bottom"
+                    Content="This Map"
+                    Click="{x:Bind ViewModel.ClearSetLightMap}"
+                    ToolTipService.ToolTip="Change the lights on the map the page runs on." />
+          </Grid>
+          <ComboBox Header="Name" PlaceholderText="Pick the lights" HorizontalAlignment="Stretch"
+                    ItemsSource="{x:Bind ViewModel.SetLightNames, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.AsSetLight.LightName, Mode=TwoWay}"
+                    ToolTipService.ToolTip="Every light, and every prop carrying lights, on the map with this name." />
+        </StackPanel>
+        <ComboBox Header="Switch"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:LightSwitch}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.SetLightSwitch, Mode=TwoWay}"
+                  ToolTipService.ToolTip="Leave As Is only changes the colour." />
+        <ComboBox Header="Lantern"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{extensions:EnumValues EnumType=enums:LightKind}"
+                  ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                  SelectedItem="{x:Bind ViewModel.SetLightLanternKind, Mode=TwoWay}"
+                  Visibility="{x:Bind ViewModel.SetLightIsLeader, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                  ToolTipService.ToolTip="The kind of light the leader carries: its colour, reach and flicker." />
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <CheckBox Content="Change Colour"
+                    VerticalAlignment="Center"
+                    IsChecked="{x:Bind ViewModel.AsSetLight.ChangeColor, Mode=TwoWay, FallbackValue=False}"
+                    ToolTipService.ToolTip="The lights fade to a new colour (the altar flames turning blue)." />
+          <DropDownButton Grid.Column="1"
+                          Content="Colour"
+                          IsEnabled="{x:Bind ViewModel.AsSetLight.ChangeColor, Mode=OneWay, FallbackValue=False}">
+            <DropDownButton.Flyout>
+              <Flyout Placement="Bottom">
+                <ColorPicker IsAlphaEnabled="False"
+                             IsMoreButtonVisible="True"
+                             IsColorSliderVisible="True"
+                             IsHexInputVisible="True"
+                             Color="{x:Bind ViewModel.SetLightPickerColor, Mode=TwoWay}" />
+              </Flyout>
+            </DropDownButton.Flyout>
+          </DropDownButton>
+        </Grid>
+        <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"
+                                     Text="{x:Bind ViewModel.AsSetLight.FadeTime, Mode=TwoWay, FallbackValue='1000', UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTipService.ToolTip="How long the lights take to light, go out or change colour. Another map's lights are simply set." />
+        <CheckBox Content="Wait For Completion"
+                  IsChecked="{x:Bind ViewModel.AsSetLight.WaitForCompletion, Mode=TwoWay, FallbackValue=False}"
+                  ToolTipService.ToolTip="The page waits until this map's lights have finished fading" />
+      </StackPanel>
+
       <!-- Fade Media -->
       <StackPanel x:Name="FadeMediaPanel" x:Load="{x:Bind ViewModel.IsFadeMedia}" Spacing="10">
         <engineTextBox:EngineTextBox Header="Fade Time (ms)" InputType="Integer"

@@ -5,5 +5,6 @@ public enum MapEditMode
     Entities,
     Areas,
     Props,
-    Paths
+    Paths,
+    Lights
 }

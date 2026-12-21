@@ -72,6 +72,8 @@ public interface INavigationService
 
     Task ShowPathEditorPopup(MainPageViewModel viewModel);
 
+    Task ShowLightEditorPopup(MainPageViewModel viewModel);
+
     Task<ContentDialogResult> ShowMapIdConflictPopup(MapIdConflictViewModel viewModel);
 
     Task ShowGameStartPopup(GameStartViewModel viewModel);

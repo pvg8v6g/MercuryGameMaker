@@ -190,3 +190,30 @@ public class WeatherHandler(IGameDataService gameDataService, MapWeather mapWeat
 
     protected override ActionResult Update(PageRun run, WeatherAction action) => mapWeather.IsChanging ? ActionResult.Busy : ActionResult.Done;
 }
+
+/// <summary>
+/// Set Light: lights or puts out the lights with a name (on this map they fade while you watch, on another map it's kept
+/// for when you get there), or gives the leader a lantern or takes it away, and can change their colour. With wait for
+/// completion the page holds until this map's fade is done.
+/// </summary>
+public class SetLightHandler(IGameDataService gameDataService, IGameStateService gameStateService, MapLights mapLights) : ActionHandler<SetLightAction>
+{
+    protected override ActionResult Start(PageRun run, SetLightAction action)
+    {
+        var color = action.ChangeColor ? action.Color : null;
+        var updates = gameDataService.Updates(action.FadeTime);
+        if (action.Target == LightTarget.Leader)
+        {
+            mapLights.ChangeLeader(action.Switch, action.LanternKind, color, updates);
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(action.LightName) || (action.MapId ?? gameStateService.ActiveMap?.Guid) is not { } map) return ActionResult.Done;
+            mapLights.Change(map, action.LightName, action.Switch, color, updates);
+        }
+
+        return action.WaitForCompletion && mapLights.IsChanging ? ActionResult.Busy : ActionResult.Done;
+    }
+
+    protected override ActionResult Update(PageRun run, SetLightAction action) => mapLights.IsChanging ? ActionResult.Busy : ActionResult.Done;
+}

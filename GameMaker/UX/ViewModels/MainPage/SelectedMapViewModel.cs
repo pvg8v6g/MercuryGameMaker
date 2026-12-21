@@ -143,6 +143,18 @@ public partial class SelectedMapViewModel(
         private set => SetField(ref field, value);
     }
 
+    // the colour a dark map (cave, shuttered room) tends to
+    public Windows.UI.Color DarknessPickerColor
+    {
+        get => (Map?.DarknessColor).ToColorOr(GameMap.DefaultDarknessColor.ToColor());
+        set
+        {
+            if (Map is null || value == DarknessPickerColor) return;
+            Map.DarknessColor = value.ToHex();
+            OnPropertyChanged();
+        }
+    }
+
     public string? SelectedBgm
     {
         get => AudioFiles.NameOf(Map?.Bgm);
@@ -176,6 +188,13 @@ public partial class SelectedMapViewModel(
     public RelayCommand PlayBgsCommand => field ??= new RelayCommand(PlayBgs, () => Map?.Bgs is not null);
 
     public RelayCommand StopAudioCommand => field ??= new RelayCommand(StopAudio);
+
+    public RelayCommand DefaultDarknessColorCommand => field ??= new RelayCommand(() =>
+    {
+        if (Map is null) return;
+        Map.DarknessColor = GameMap.DefaultDarknessColor;
+        OnPropertyChanged(nameof(DarknessPickerColor));
+    });
 
     #endregion
 
@@ -212,6 +231,7 @@ public partial class SelectedMapViewModel(
         RefreshLayers();
         OnPropertyChanged(nameof(SelectedBgm));
         OnPropertyChanged(nameof(SelectedBgs));
+        OnPropertyChanged(nameof(DarknessPickerColor));
         RefreshWeather();
         PlayBgmCommand.RaiseCanExecuteChanged();
         PlayBgsCommand.RaiseCanExecuteChanged();

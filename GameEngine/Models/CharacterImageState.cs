@@ -16,6 +16,9 @@ public class CharacterImageState
 
     public bool Wading { get; set; }
 
+    // the shadows the character throws (under the feet, from the sun or moon, from lights), drawn just before them
+    public SceneSprite? Shadow { get; set; }
+
     // on a map with heights: the height the character stands at and the pixel it came from, followed step by step, and the map and level it was
     // worked out for (a new map or a level change starts it again)
     public MapDepth.Footing? Footing { get; set; }

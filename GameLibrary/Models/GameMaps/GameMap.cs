@@ -76,6 +76,22 @@ public partial class GameMap : BaseModel
         set => SetField(ref field, value);
     }
 
+    // how dark the map is at any hour (a cave, a shuttered room), 0 to 1: its lights matter all day. 0 leaves it to the clock
+    public double Darkness
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 1));
+    }
+
+    // the colour the darkness tends to, a deep blue by default
+    public string DarknessColor
+    {
+        get;
+        set => SetField(ref field, value);
+    } = DefaultDarknessColor;
+
+    public const string DefaultDarknessColor = "#141A2A";
+
     // the map's own weather (ash over a volcano), it shows here whatever the world's weather is. None uses the world's
     public WeatherSettings? Weather
     {
@@ -177,6 +193,9 @@ public partial class GameMap : BaseModel
 
     // the trees, rocks and the like placed on this map, each one points at a prop in the catalogue
     public ObservableCollection<MapProp> Props { get; init; } = [];
+
+    // lights placed on the map, drawn from code
+    public ObservableCollection<MapLight> Lights { get; init; } = [];
 
     // the lines patrolling entities walk, drawn with the paths tool
     public ObservableCollection<PatrolPath> PatrolPaths { get; init; } = [];
