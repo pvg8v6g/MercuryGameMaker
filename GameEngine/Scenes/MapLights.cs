@@ -211,6 +211,7 @@ public class MapLights(IGameDataService gameDataService, IGameStateService gameS
         point.GroundX = (float) ((feetX / scale) + light.X);
         point.GroundY = (float) ((feetY / scale) - 1 + light.Y);
         point.Elevation = (float) light.Elevation;
+        LightBuilder.SetFooting(point, new System.Numerics.Vector2(point.GroundX, point.GroundY), (float) (light.Elevation * mapGround.RowsPerLevel));
         if (heights is null) point.GroundY -= (float) (light.Elevation * mapGround.RowsPerLevel);
     }
 

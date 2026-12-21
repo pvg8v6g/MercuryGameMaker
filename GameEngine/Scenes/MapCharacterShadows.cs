@@ -50,6 +50,12 @@ public class MapCharacterShadows(
     private const float ContactShare = 0.5f;
     private const float ContactFlatness = 0.35f;
 
+    // the land's sun shadows go over the ground art and under the water, the depth and everything standing
+    private const int TerrainZ = -97;
+
+    // a character in the land's full shadow is darkened this much (stops), as in a painted Shadow layer's
+    private const float TerrainExposure = -1.0f;
+
     // the sun rises and sets this far into the day's first and last light (hours), when there's no Dawn or Night
     private const double DefaultSunrise = 6;
     private const double DefaultSunset = 20;
@@ -60,6 +66,9 @@ public class MapCharacterShadows(
 
     private bool _outdoors;
 
+    // the land's own shadows from the sun on this map, when it's outdoors and has heights
+    private SceneSprite? _terrain;
+
     #endregion
 
     #region Methods
@@ -68,6 +77,41 @@ public class MapCharacterShadows(
     public void Enter(GameMap map)
     {
         _outdoors = !map.Interior && map.Darkness <= 0;
+        var scale = (float) gameDataService.ScaleFactor;
+        _terrain = _outdoors && mapGround.Heights is { } heights
+            ? new SceneSprite(new SunShadow { Heights = heights, RowsPerUnit = (float) mapGround.RowsPerLevel, ScaleX = scale, ScaleY = scale, Z = TerrainZ, Opacity = 0 })
+            : null;
+    }
+
+    // the land's sun shadows, turned to where the sun is now
+    public IEnumerable<SceneSprite> Sprites()
+    {
+        if (_terrain is not { Picture: SunShadow sunShadow } terrain) yield break;
+
+        var settings = gameDataService.GameSettings.Shadows;
+        var sky = settings.Enabled && settings.Sun && settings.Terrain ? SkyAt(settings) : null;
+        sunShadow.Opacity = sky is { } s ? (float) (settings.TerrainStrength * s.Opacity / Math.Max(s.Strength, 0.001)) : 0f;
+        if (sky is not { } at || sunShadow.Opacity <= 0.005f) yield break;
+
+        sunShadow.Direction = at.Direction;
+        sunShadow.Length = at.Length;
+        sunShadow.Color = settings.Color.ToColorOr(Colors.Black);
+        yield return terrain;
+    }
+
+    // how much darker a character is standing in the land's sun shadow (stops, 0 in the sun), judged at their feet's
+    // ground spot and their chest's height
+    public float SunExposure(CharacterImageState state, SceneSprite sprite, double frameHeight)
+    {
+        if (_terrain is not { Picture: SunShadow { Opacity: > 0.005f } sunShadow }) return 0f;
+
+        var scale = gameDataService.ScaleFactor;
+        var rows = mapGround.RowsPerLevel;
+        var height = (float) (state.Footing?.Height ?? 0);
+        var feetY = (float) ((sprite.SortY ?? sprite.Y) / scale) - 1;
+        var ground = new Vector2((float) ((sprite.X / scale) + (sprite.Width / 2.0)), MapDepth.GroundRow(feetY, height, rows));
+        var shade = sunShadow.ShadeAt(ground, height + (float) (frameHeight * Chest / rows));
+        return shade * TerrainExposure * Math.Min(sunShadow.Opacity * 2f, 1f);
     }
 
     // the character's shadows this update: none when they're hidden, erased, wading or set to throw none
@@ -92,6 +136,7 @@ public class MapCharacterShadows(
         shadow.GroundRow = picture.GroundRow;
         shadow.Color = settings.Color.ToColorOr(Colors.Black);
         shadow.Contact = (float) settings.Contact;
+        shadow.Softness = (float) settings.Softness;
         shadow.ContactWidth = (float) viewport.Width * ContactShare;
         shadow.ContactHeight = shadow.ContactWidth * ContactFlatness;
 
@@ -117,6 +162,17 @@ public class MapCharacterShadows(
     // Standing in a cliff's cast shadow (exposure below 0) there's no sun to throw one
     private ShadowCast? Sky(ShadowSettings settings, float exposure)
     {
+        if (SkyAt(settings) is not { } sky) return null;
+
+        var opacity = sky.Opacity * (1.0 + Math.Min(exposure, 0f));
+        return opacity <= 0.005 ? null : new ShadowCast(sky.Direction, sky.Length, (float) opacity);
+    }
+
+    // where the sun (or the moon) is now: the way shadows fall, how long they are for the height of what throws them, and
+    // how strong a character's is (its strength setting, how far it has cleared the horizon and the weather), with the
+    // strength setting on its own so the land's shadows can use theirs instead
+    private (float Direction, float Length, double Opacity, double Strength)? SkyAt(ShadowSettings settings)
+    {
         var hour = timeOfDay.Enabled ? timeOfDay.Hour : settings.SunHour;
         var (rise, set) = SunHours();
         var day = Span(rise, set, hour);
@@ -126,13 +182,13 @@ public class MapCharacterShadows(
         // how high in the sky, 0 at the horizon and 1 overhead; the shadow fades in as it clears the horizon
         var up = Math.Sin(Math.PI * t);
         var showing = SmoothStep(0.0, 0.15, up);
-        var opacity = strength * showing * (1.0 - (mapWeather.Overcast * WeatherDulls)) * (1.0 + Math.Min(exposure, 0f));
+        var opacity = strength * showing * (1.0 - (mapWeather.Overcast * WeatherDulls));
         if (opacity <= 0.005) return null;
 
         // it falls west in the morning, north at midday and east in the evening (0 east, 90 south)
         var direction = (float) (180.0 + (180.0 * t));
         var length = NoonLength + ((HorizonLength - NoonLength) * (float) Math.Pow(1.0 - up, 2.0));
-        return new ShadowCast(direction, length, (float) opacity);
+        return (direction, length, opacity, strength);
     }
 
     // the brightest lights that reach the character, each throwing a shadow straight away from itself. A light low down
@@ -154,7 +210,9 @@ public class MapCharacterShadows(
         {
             if (carrier == entity || light.Intensity <= 0 || light.Opacity <= 0) continue;
 
-            var away = feet - new Vector2(light.GroundX, light.GroundY);
+            // away from where the light stands on the floor (a torch's foot), not where its flame shows
+            var (floor, up) = LightBuilder.Footing(light, rows);
+            var away = feet - floor;
             var distance = away.Length();
             if (distance < 4 || distance > light.Radius) continue;
 
@@ -163,7 +221,7 @@ public class MapCharacterShadows(
             var strength = Math.Min(1f, light.Intensity * light.Opacity) * reach;
             if (strength <= 0.01f) continue;
 
-            var above = light.Elevation * rows;
+            var above = up;
             var length = above > tall * 1.05
                 ? distance / (float) (above - tall)
                 : 0.5f + (distance / Math.Max(light.Radius, 1f));

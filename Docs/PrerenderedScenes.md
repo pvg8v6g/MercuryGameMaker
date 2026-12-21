@@ -112,7 +112,7 @@ Goal: characters are hidden pixel by pixel by anything nearer the camera, by the
 
 ### Step 4: lighting and shadows
 
-In progress (2026-12-20): placed, prop, carried, lantern and arte lights are built (library 1.0.40 `PointLight`; they stop at walls using the heights). Map Darkness and Set Light are built too. See `Docs\Lighting.md`. Character shadows were built 2026-12-21 (library 1.0.41). Still to do: normals.
+In progress (2026-12-20): placed, prop, carried, lantern and arte lights are built (library 1.0.40 `PointLight`; they stop at walls using the heights). Map Darkness and Set Light are built too. See `Docs\Lighting.md`. Character shadows were built 2026-12-21 (library 1.0.41). Library 1.0.42 (2026-12-21): lights shade by the way surfaces face, worked out from the heights (no normal pass needed for that), walls are found on a floor plan made from the heights, and the land throws its own sun shadows (`SunShadow`, in the game on outdoor maps with heights). Still to do: trying it on Cordova's maps with heights, height slices for the rest of the island, the editor drawing the land's shadows, retiring the painted Shadow layer map by map, and a normal pass only if the heights' facing isn't enough (characters' normals).
 
 Goal: torches, lamps, the day and night sun and spell effects shade the scenery by its normals and stop at walls; cliffs and buildings cast shadows from their heights instead of a painted Shadow layer.
 

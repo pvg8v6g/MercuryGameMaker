@@ -138,7 +138,9 @@ public class CharacterImageSystem(
         sprite.SortY = position.Y + (viewport.Height * gameDataService.ScaleFactor);
 
         // standing in a cast shadow darkens the character, judged by where the feet are, not by what overlaps on screen
-        var exposure = mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor);
+        // (the painted Shadow layer's, or the land's own sun shadows from its heights, whichever is deeper)
+        var exposure = Math.Min(mapShadow.Exposure(position.X, sprite.SortY.Value, viewport.Width * gameDataService.ScaleFactor),
+            characterShadows.SunExposure(state, sprite, viewport.Height));
         sprite.Picture.Brightness = exposure;
         Wade(entity, state, sprite, position, viewport);
         Stand(entity, state, sprite, position, viewport);

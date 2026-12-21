@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.GameMaps;
 using MercuryLibrary.ImageComponents;
@@ -24,7 +26,24 @@ public static class LightBuilder
 
     #endregion
 
+    #region Fields
+
+    // where each light stands on the floor and how far up the screen it shows above that (map pixels). Without heights a
+    // prop's light is drawn where its flame is, with no elevation, so the PointLight alone can't tell where its foot is;
+    // character shadows are thrown away from the foot
+    private static readonly ConditionalWeakTable<PointLight, StrongBox<(Vector2 Floor, float Up)>> Footings = [];
+
+    #endregion
+
     #region Methods
+
+    // where the light stands on the floor (map pixels) and how far above that it shows, for the shadows it throws
+    public static (Vector2 Floor, float Up) Footing(PointLight point, double rowsPerLevel) =>
+        Footings.TryGetValue(point, out var box) ? box.Value : (new Vector2(point.GroundX, point.GroundY), (float) (point.Elevation * rowsPerLevel));
+
+    // records where a light stands on the floor; a carried light calls it every time it moves
+    public static void SetFooting(PointLight point, Vector2 floor, float up) =>
+        Footings.AddOrUpdate(point, new StrongBox<(Vector2 Floor, float Up)>((floor, up)));
 
     // a light placed on the map: X/Y is its spot on the ground, Elevation how many levels above it
     public static PointLight Create(MapLight light, SceneHeights? heights, double rowsPerLevel, double scale)
@@ -41,6 +60,7 @@ public static class LightBuilder
         point.GroundX = light.X;
         point.GroundY = light.Y;
         point.Elevation = (float) light.Elevation;
+        SetFooting(point, new Vector2(light.X, light.Y), (float) (light.Elevation * rowsPerLevel));
     }
 
     // a light a prop carries. The prop's base (the bottom middle of its picture, placed at baseX/baseY) stands on the
@@ -68,6 +88,8 @@ public static class LightBuilder
             point.Elevation = 0;
         }
 
+        // either way the prop stands on its picture's bottom row, the light that far up the picture
+        SetFooting(point, new Vector2(point.GroundX, (float) (baseY - 1)), (float) Math.Max(0.0, pictureHeight - 1 - light.Y));
         return point;
     }
 

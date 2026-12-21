@@ -224,6 +224,15 @@
                        SpinButtonPlacementMode="Inline"
                        Value="{x:Bind ViewModel.Shadows.Contact, Mode=TwoWay}"
                        ToolTipService.ToolTip="How dark the soft shadow right under everyone's feet is. 0 turns it off." />
+            <NumberBox Header="Blur (pixels)"
+                       Width="180"
+                       HorizontalAlignment="Left"
+                       Minimum="0"
+                       Maximum="20"
+                       SmallChange="0.5"
+                       SpinButtonPlacementMode="Inline"
+                       Value="{x:Bind ViewModel.Shadows.Softness, Mode=TwoWay}"
+                       ToolTipService.ToolTip="How blurred every shadow is, in screen pixels. 0 is a sharp edge." />
             <StackPanel Orientation="Horizontal"
                         Spacing="24">
               <ToggleSwitch Header="Sun and moon"
@@ -256,6 +265,20 @@
                          SpinButtonPlacementMode="Inline"
                          Value="{x:Bind ViewModel.Shadows.SunHour, Mode=TwoWay}"
                          ToolTipService.ToolTip="Where the sun stands when day and night is off. 15 is mid-afternoon, so shadows fall a little east." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="24">
+              <ToggleSwitch Header="Land casts shadows"
+                            IsOn="{x:Bind ViewModel.Shadows.Terrain, Mode=TwoWay}"
+                            ToolTipService.ToolTip="On outdoor maps with heights, cliffs, walls, buildings and rocks throw their own shadows from the sun, turning and lengthening with the clock, and characters standing in them are darker. Needs Sun and moon on." />
+              <NumberBox Header="Land (0 to 1)"
+                         Width="180"
+                         Minimum="0"
+                         Maximum="1"
+                         SmallChange="0.05"
+                         SpinButtonPlacementMode="Inline"
+                         Value="{x:Bind ViewModel.Shadows.TerrainStrength, Mode=TwoWay}"
+                         ToolTipService.ToolTip="How dark the land's own sun shadows are." />
             </StackPanel>
             <StackPanel Orientation="Horizontal"
                         Spacing="24">

@@ -81,6 +81,28 @@ public class ShadowSettings : PropertyChangedUpdater
         set => SetField(ref field, Math.Clamp(value, 0, 8));
     } = 2;
 
+    // on outdoor maps with heights, cliffs, walls, buildings and rocks throw their own shadows from the sun, turning with
+    // the clock (in place of a painted Shadow layer)
+    public bool Terrain
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // how dark the land's own sun shadows are, 0 to 1
+    public double TerrainStrength
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 1));
+    } = 0.35;
+
+    // how blurred the shadows are, in screen pixels (0 is sharp)
+    public double Softness
+    {
+        get;
+        set => SetField(ref field, Math.Clamp(value, 0, 20));
+    } = 1.5;
+
     // the colour of a full shadow
     public string Color
     {
