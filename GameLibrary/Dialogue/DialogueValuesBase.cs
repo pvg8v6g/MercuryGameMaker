@@ -134,6 +134,7 @@ public abstract class DialogueValuesBase(IGameDataService gameDataService) : IDi
         var value = property switch
         {
             null => NameOf(actor),
+            "nickname" => Nickname(actor),
             "level" => Number(actor.Level),
             "class" => GameData.Disciplines.FirstOrDefault(x => x.Guid == actor.DisciplineGuid)?.Name ?? string.Empty,
             "life" => Number(actor.Life),
@@ -149,6 +150,16 @@ public abstract class DialogueValuesBase(IGameDataService gameDataService) : IDi
         };
 
         return value is null ? null : new DialogueValue(value);
+    }
+
+    // read from the database, so games saved before it was set have it too. An actor without a nickname, or one renamed
+    // in game (the nickname belongs to the old name), goes by their current name
+    private string Nickname(Fighter actor)
+    {
+        var name = NameOf(actor);
+        return GameData.Actors.FirstOrDefault(x => x.Guid == actor.Guid) is { } data && data.Name == name && !string.IsNullOrWhiteSpace(data.Nickname)
+            ? data.Nickname.Trim()
+            : name;
     }
 
     private DialogueValue? ItemValue(string? name, string? property)

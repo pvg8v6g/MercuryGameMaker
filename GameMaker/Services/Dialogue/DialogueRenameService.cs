@@ -128,8 +128,8 @@ public class DialogueRenameService(IGameDataService gameDataService, INavigation
                     replaced = Regex.Replace(replaced, $@"([|·]\s*\*\*){old}(\*\*)", m => m.Groups[1].Value + New + m.Groups[2].Value);
                     replaced = Regex.Replace(replaced, $@"([|·]\s*){old}(?=\s*(?:\(|$|\|))", m => m.Groups[1].Value + New, RegexOptions.Multiline);
 
-                    // {Rusk}, {actor:Rusk.level}, {influence:Rusk}, {tier:Rusk}, {if influence:Rusk >= 40}
-                    replaced = Regex.Replace(replaced, $@"\{{{old}\}}", "{" + New + "}");
+                    // {Rusk}, {Rusk.nickname}, {actor:Rusk.level}, {influence:Rusk}, {tier:Rusk}, {if influence:Rusk >= 40}
+                    replaced = Regex.Replace(replaced, $@"\{{{old}(?=\s*[}}.|])", _ => "{" + New);
                     replaced = Tag(replaced, old, DialogueTag.Actor, DialogueTag.Influence, DialogueTag.Tier);
                     break;
                 case RenameKind.Item:

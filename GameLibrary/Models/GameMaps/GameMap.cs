@@ -197,6 +197,9 @@ public partial class GameMap : BaseModel
     // lights placed on the map, drawn from code
     public ObservableCollection<MapLight> Lights { get; init; } = [];
 
+    // the high ground, low ground and cliffs painted with the Terrain tool, null when none ever were
+    public MapTerrain? Terrain { get; set; }
+
     // the lines patrolling entities walk, drawn with the paths tool
     public ObservableCollection<PatrolPath> PatrolPaths { get; init; } = [];
 

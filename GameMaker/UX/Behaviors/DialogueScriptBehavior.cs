@@ -12,6 +12,7 @@ using Windows.Foundation;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 
 namespace GameMaker.UX.Behaviors;
 
@@ -28,6 +29,9 @@ public static class DialogueScriptBehavior
     private static readonly TimeSpan UndoMerge = TimeSpan.FromMilliseconds(900);
 
     private const int UndoLimit = 300;
+
+    // how far the mouse may drift between the clicks of a triple click
+    private const double ClickDistance = 4;
 
     #endregion
 
@@ -85,6 +89,11 @@ public static class DialogueScriptBehavior
         private DateTime _lastEdit = DateTime.MinValue;
         private readonly List<Snapshot> _undo = [];
         private readonly List<Snapshot> _redo = [];
+        private readonly UISettings _mouse = new();
+        private UIElement? _surface;
+        private int _clicks;
+        private ulong _lastClick;
+        private Point _lastClickAt;
 
         private RichEditTextDocument Document => box.TextDocument;
 
@@ -101,6 +110,8 @@ public static class DialogueScriptBehavior
             box.TextChanged += OnTextChanged;
             box.SelectionChanged += OnSelectionChanged;
             box.PreviewKeyDown += OnPreviewKeyDown;
+            box.Loaded += OnLoaded;
+            if (box.IsLoaded) HookSurface();
             host.LineRequested += OnLineRequested;
             host.SuggestionPicked += OnSuggestionPicked;
             host.EditRequested += OnEditRequested;
@@ -111,6 +122,8 @@ public static class DialogueScriptBehavior
             box.TextChanged -= OnTextChanged;
             box.SelectionChanged -= OnSelectionChanged;
             box.PreviewKeyDown -= OnPreviewKeyDown;
+            box.Loaded -= OnLoaded;
+            UnhookSurface();
             host.LineRequested -= OnLineRequested;
             host.SuggestionPicked -= OnSuggestionPicked;
             host.EditRequested -= OnEditRequested;
@@ -307,6 +320,70 @@ public static class DialogueScriptBehavior
             SetText(snapshot.Text, snapshot.Caret, snapshot.Caret);
             _lastEdit = DateTime.MinValue;
             host.Edited(_text, Caret, false);
+        }
+
+        #endregion
+
+        #region Mouse
+
+        private void OnLoaded(object sender, RoutedEventArgs e) => HookSurface();
+
+        // the scroll viewer inside the box, which hears a press before the box does
+        private void HookSurface()
+        {
+            UnhookSurface();
+            _surface = FindScrollViewer(box);
+            if (_surface is not null) _surface.PointerPressed += OnSurfacePressed;
+        }
+
+        private void UnhookSurface()
+        {
+            if (_surface is not null) _surface.PointerPressed -= OnSurfacePressed;
+            _surface = null;
+        }
+
+        private static ScrollViewer? FindScrollViewer(DependencyObject parent)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if ((child as ScrollViewer ?? FindScrollViewer(child)) is { } found) return found;
+            }
+
+            return null;
+        }
+
+        // after a fast triple click the box keeps dragging the selection once the button is up, so it never sees the
+        // third press (or any fast one after it): the line is selected here instead
+        private void OnSurfacePressed(object sender, PointerRoutedEventArgs e)
+        {
+            var point = e.GetCurrentPoint(box);
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || !point.Properties.IsLeftButtonPressed)
+            {
+                _clicks = 0;
+                return;
+            }
+
+            // timestamps are in microseconds
+            var again = point.Timestamp - _lastClick <= _mouse.DoubleClickTime * 1000UL
+                        && Math.Abs(point.Position.X - _lastClickAt.X) <= ClickDistance
+                        && Math.Abs(point.Position.Y - _lastClickAt.Y) <= ClickDistance;
+
+            _clicks = again ? _clicks + 1 : 1;
+            _lastClick = point.Timestamp;
+            _lastClickAt = point.Position;
+            if (_clicks < 3) return;
+
+            e.Handled = true;
+            if (_clicks == 3) SelectLine(Caret);
+        }
+
+        // the whole line with its line break, so Backspace takes the line away
+        private void SelectLine(int position)
+        {
+            var start = position == 0 ? 0 : _text.LastIndexOf('\n', position - 1) + 1;
+            var end = _text.IndexOf('\n', position);
+            Document.Selection.SetRange(start, end < 0 ? _text.Length : end + 1);
         }
 
         #endregion

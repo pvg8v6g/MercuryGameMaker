@@ -22,6 +22,7 @@ public class MapWater(IGameStateService gameStateService)
     private readonly Dictionary<string, Water> _bodies = [];
     private readonly List<SceneSprite> _sprays = [];
     private MapArea[] _areas = [];
+    private (MapArea Area, Water Water)[] _stops = [];
     private Water[] _waters = [];
     private Guid _map;
 
@@ -30,6 +31,14 @@ public class MapWater(IGameStateService gameStateService)
     #region Properties
 
     public bool HasWater => _waters.Length > 0;
+
+    // whether any water on the map stops walking where it's too deep
+    public bool StopsWalking => _stops.Length > 0;
+
+    // a new number for every map that loads, and for every change of a water level
+    public int MapVersion { get; private set; }
+
+    public int LevelVersion { get; private set; }
 
     public bool IsChanging => _changes.Count > 0;
 
@@ -75,6 +84,9 @@ public class MapWater(IGameStateService gameStateService)
         }
 
         foreach (var water in _waters) water.DryOut();
+        _stops = [.. _areas.Where(x => x.StopsWalking && _bodies.ContainsKey(WaterBuilder.Body(x))).Select(x => (x, _bodies[WaterBuilder.Body(x)]))];
+        MapVersion++;
+        LevelVersion++;
     }
 
     // Set Water Level: a body on the map that's up eases there over this many updates, one on any other map just keeps
@@ -87,6 +99,7 @@ public class MapWater(IGameStateService gameStateService)
         if (updates <= 0)
         {
             water.SetLevel(body, (float) level);
+            LevelVersion++;
             _changes.Remove(body);
             return;
         }
@@ -97,6 +110,7 @@ public class MapWater(IGameStateService gameStateService)
     // one update of every level change, eased in and out
     public void Update()
     {
+        if (_changes.Count > 0) LevelVersion++;
         foreach (var (body, change) in _changes.ToArray())
         {
             change.Elapsed++;
@@ -129,6 +143,19 @@ public class MapWater(IGameStateService gameStateService)
 
         var under = _areas.Any(area => area.Contains(x, y) && level <= area.Level + 0.01);
         return under ? DepthAt(x, y) : 0;
+    }
+
+    // how much deeper than it can be walked in the water is for someone on a level with their feet at a point (unscaled map
+    // pixels), 0 or less where they can stand. Like wading, water under a bridge they're up on doesn't count
+    public float OverLimit(float x, float y, double level)
+    {
+        var over = 0f;
+        foreach (var (area, water) in _stops)
+        {
+            if (level <= area.Level + 0.01 && area.Contains(x, y)) over = Math.Max(over, water.DepthAt(x, y) - (float) area.WalkDepth);
+        }
+
+        return over;
     }
 
     // someone standing in the water with their feet at a point (unscaled map pixels), the front of them at the

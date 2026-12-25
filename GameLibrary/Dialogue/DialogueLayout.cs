@@ -11,8 +11,8 @@ public sealed record DialoguePiece(string Text, DialogueTextStyle Style, GameIco
     public int Length => Icon is null ? Text.Length : 1;
 }
 
-/// <summary>A {pause} or {wait} before the letter at At is typed.</summary>
-public sealed record DialogueMark(int At, DialogueRunKind Kind, double Seconds);
+/// <summary>A {pause}, a {wait} or a {face:...} (Face is the face as written) before the letter at At is typed.</summary>
+public sealed record DialogueMark(int At, DialogueRunKind Kind, double Seconds, string? Face = null);
 
 /// <summary>What one box shows at a time: as many lines as fit in the window. A long paragraph makes several.</summary>
 public sealed class DialoguePage
@@ -84,6 +84,9 @@ public static class DialogueLayout
                     break;
                 case DialogueRunKind.Pause or DialogueRunKind.Wait:
                     marks.Add(new DialogueMark(length, run.Kind, run.Seconds));
+                    break;
+                case DialogueRunKind.Face:
+                    marks.Add(new DialogueMark(length, run.Kind, 0, run.Text));
                     break;
             }
         }

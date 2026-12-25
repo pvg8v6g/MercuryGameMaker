@@ -167,7 +167,7 @@
                   Visibility="{x:Bind ViewModel.SelectedArea.IsWater, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
         <TextBlock Foreground="{StaticResource LightGreyBrush}"
                    TextWrapping="Wrap"
-                   Text="Water areas with the same name are one body of water: they share their water level, style and ripples, and fill and drain together (a canal and its lake drawn as a few rectangles). Give areas different names to drain them separately." />
+                   Text="Water areas with the same name are one body of water: they share their water level, style, ripples and deep water limit, and fill and drain together (a canal and its lake drawn as a few rectangles). Give areas different names to drain them separately." />
         <ComboBox Header="Style"
                   HorizontalAlignment="Stretch"
                   ItemsSource="{extensions:EnumValues EnumType=enums:WaterStylePreset}"
@@ -185,6 +185,19 @@
                    SpinButtonPlacementMode="Inline"
                    Value="{x:Bind ViewModel.SelectedArea.Area.WaterLevel, Mode=TwoWay, FallbackValue=-0.15}"
                    ToolTipService.ToolTip="Where the surface is, in levels like the area's: 0 is the ground, -0.15 is full to just under it. Below the floor (the area's level minus its depth) it's dry. Set Water Level changes it in the game." />
+        <CheckBox IsChecked="{x:Bind ViewModel.SelectedArea.Area.StopsWalking, Mode=TwoWay, FallbackValue='False'}"
+                  behaviors:PointerCursorBehavior.CursorType="Hand"
+                  ToolTipService.ToolTip="Nobody can walk where the water is too deep. They can wade in the shallows, and the line moves with the water level. Off, water never stops anyone.">
+          Deep water stops walking
+        </CheckBox>
+        <NumberBox Header="Deepest To Walk In"
+                   Visibility="{x:Bind ViewModel.SelectedArea.Area.StopsWalking, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                   Minimum="0"
+                   SmallChange="0.05"
+                   LargeChange="0.25"
+                   SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.SelectedArea.Area.WalkDepth, Mode=TwoWay, FallbackValue=0.35}"
+                   ToolTipService.ToolTip="How deep the water can be before it stops walking, in levels. 0.35 is about where the sea turns from green to dark blue. Someone on a bridge or dock isn't stopped when its level is above this area's level." />
         <Grid ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />

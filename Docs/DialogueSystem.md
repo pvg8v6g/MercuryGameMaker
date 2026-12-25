@@ -510,6 +510,7 @@ which keeps working if the thing is renamed. Autocomplete only offers names.
 | `{var:chapter}` | The variable's value. |
 | `{switch:gate_open}` | `on` or `off`, or your own words: `{switch:gate_open\|open\|shut}`. |
 | `{actor:Rusk}` or `{actor:3}` | The actor's current name. |
+| `{Tavren.nickname}` | The actor's nickname from the Actors page (Tav). Their current name when they have no nickname or were renamed in game. |
 | `{actor:Rusk.level}` | Also `.class`, `.life`, `.maxlife`, `.mana`, `.maxmana`, `.exp`, and any attribute by name (`.power`). |
 | `{party:1}` | The actor at that place in the active party. `{leader}` is the same as `{party:1}`. |
 | `{item:Potion}` | The item's name with its icon in the text. Works for consumables, ingredients, materials and equipment. |
@@ -543,6 +544,7 @@ which keeps working if the thing is renamed. Autocomplete only offers names.
 | `{slow}text{/slow}`, `{fast}text{/fast}` | Types this part slower or faster, for a dramatic line or a rushed one. |
 | `{pause}`, `{pause:1.5}` | Stops typing for a moment (a quarter second) or a number of seconds. |
 | `{wait}` | Stops until the player presses the key, then carries on in the same box. |
+| `{face:happy}` | Changes the speaker's face at this point in the line, while it types: a face name, its number, or `none` to hide the picture. The next paragraph starts with its own face. Speech bubbles have no faces, so they ignore it. |
 | `{auto}` | The box moves on by itself after the player has had time to read it, without a key press. |
 
 ### 8.6 Asking the player
@@ -739,8 +741,8 @@ From the mockups (Dialogue Window Mockups canvas):
   the window's top edge on the speaker's side, so the character is big and the scene feels lively. The window's
   text runs the full width under it.
 - **The name is inside the window,** on its first line in the highlight gold, above the text.
-- **Portraits:** the bust uses the actor's full-size transparent faces (the 1024 px `Reference\<Name>\faces\
-  transparent` art), not the 144 px battle HUD cells. Each actor's face list (section 7) therefore points at the
+- **Portraits:** the bust uses the actor's full-size transparent faces (the 1024 px art in
+  `Graphics\Portraits\<Name>`), not the 144 px battle HUD cells. Each actor's face list (section 7) therefore points at the
   large faces, and the HUD keeps using the small sheet.
 - A line with no face (narration, a free speaker without a page face) has no bust; the window is the same.
 - The ask panels (Number, Text, Item) look as in the mockup: the shared dark panel, the selected entry outlined in

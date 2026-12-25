@@ -8,6 +8,7 @@ using GameLibrary.Dialogue;
 using GameLibrary.Enumerations;
 using GameLibrary.Models;
 using GameLibrary.Models.Actions;
+using GameLibrary.Models.Fighter;
 using GameLibrary.Models.Media;
 using GameLibrary.Models.Modules;
 using GameLibrary.Services.GameData;
@@ -118,6 +119,11 @@ public partial class DialogueWindow(
     private Guid? _speakerGuid;
     private bool _speakerOnRight;
     private bool _speakerHasBust;
+
+    // who's talking as written and their database actor, for a {face:...} in the line, and the name and bust showing now
+    private DialogueSpeaker? _line;
+    private Fighter? _lineActor;
+    private volatile Speaker? _showing;
     private string? _voice;
     private int _voiceLetters;
 
@@ -300,14 +306,15 @@ public partial class DialogueWindow(
         var actor = speaker is null ? null : values.Speaker(speaker);
         var database = actor is null ? null : gameDataService.Actors.FirstOrDefault(x => x.Guid == actor.Guid);
         var name = speaker is null ? null : actor?.Name ?? speaker.Name;
-        var pageFace = _owner?.Page.Modules.OfType<FaceModule>().FirstOrDefault();
-        var bust = speaker is null ? null : DialogueBust.For(speaker, database, locationService.GameDirectory, pageFace?.FaceName, pageFace?.FaceIndex);
+        var bust = speaker is null ? null : BustOf(speaker, database);
         var onRight = speaker is not null && _sides.Next(speaker, actor?.Guid.ToString() ?? speaker.Name, _action?.FaceSide ?? DialogueFaceSide.Left);
 
         _voice = database?.VoiceSfx;
         _auto = box.Auto || _skit;
         _speakerGuid = actor?.Guid;
         _speakerOnRight = onRight;
+        _line = speaker;
+        _lineActor = database;
 
         // in a skit the speaker's bust is on the stage, lit, and the window shows only the name
         if (_skit) skitStage.Speak(speaker is null ? null : actor?.Guid, bust);
@@ -321,9 +328,37 @@ public partial class DialogueWindow(
         StartPage(new Speaker(name, windowBust, onRight));
     }
 
+    private DialogueBust? BustOf(DialogueSpeaker speaker, Fighter? database)
+    {
+        var pageFace = _owner?.Page.Modules.OfType<FaceModule>().FirstOrDefault();
+        return DialogueBust.For(speaker, database, locationService.GameDirectory, pageFace?.FaceName, pageFace?.FaceIndex);
+    }
+
+    // {face:...}: the speaker's face changes while the line types
+    private void ChangeFace(string face)
+    {
+        if (_line is not { } line || _showing is not { } showing) return;
+
+        var bust = BustOf(line.WithFace(face), _lineActor);
+        if (_skit)
+        {
+            skitStage.Speak(_speakerGuid, bust);
+            return;
+        }
+
+        _speakerHasBust = bust is not null;
+        _showing = showing with { Bust = bust };
+        UiAsync(async session =>
+        {
+            if (session != Volatile.Read(ref _session) || _showing is not { } now) return;
+            await _pictures.ShowSpeaker(Box, now.Name, now.Bust, now.OnRight);
+        });
+    }
+
     // the first page of a box also changes the speaker, so the name, the bust and the text show together
     private void StartPage(Speaker? speaker)
     {
+        if (speaker is not null) _showing = speaker;
         _page = _pages[_pageIndex];
         _text = new DialogueTextModel(_page.Pieces, _palette) { Revealed = 0 };
         _letters = string.Concat(_page.Pieces.Select(x => x.Icon is null ? x.Text : "￼"));
@@ -348,7 +383,9 @@ public partial class DialogueWindow(
         UiAsync(async session =>
         {
             await _pictures.LoadIcons(text);
-            if (speaker is not null) await _pictures.ShowSpeaker(Box, speaker.Name, speaker.Bust, speaker.OnRight);
+
+            // the bust as it is by now, a {face:...} may have changed it while the icons loaded
+            if (speaker is not null && _showing is { } now) await _pictures.ShowSpeaker(Box, now.Name, now.Bust, now.OnRight);
             if (session != Volatile.Read(ref _session)) return;
 
             Box.Text = text;
@@ -410,6 +447,14 @@ public partial class DialogueWindow(
                 }
 
                 _markIndex++;
+
+                // a face changes even when the typing is skipped, so the line ends on the right one
+                if (mark.Kind == DialogueRunKind.Face)
+                {
+                    if (mark.Face is { } face) ChangeFace(face);
+                    continue;
+                }
+
                 if (skip) continue;
                 _pauseUpdates = gameDataService.Updates((int) (mark.Seconds * 1000));
                 if (_pauseUpdates > 0) break;

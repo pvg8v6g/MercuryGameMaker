@@ -68,12 +68,17 @@
                          Summary="{x:Bind ViewModel.Summary, Mode=OneWay}"
                          Problems="{x:Bind ViewModel.Problems, Mode=OneWay}"
                          HasProblems="{x:Bind ViewModel.HasProblems, Mode=OneWay}">
-        <TextBox Text="{x:Bind ViewModel.SelectedEntity.Description, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
-                 PlaceholderText="A little about this actor"
-                 AcceptsReturn="True"
-                 TextWrapping="Wrap"
-                 Height="64"
-                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <StackPanel Spacing="8">
+          <TextBox Text="{x:Bind ViewModel.SelectedEntity.Nickname, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                   PlaceholderText="Nickname (optional)"
+                   ToolTipService.ToolTip="A short name for dialogue, like Tav for Tavren. Write {Tavren.nickname} in a line to use it. Without one, their name is used." />
+          <TextBox Text="{x:Bind ViewModel.SelectedEntity.Description, Mode=TwoWay, FallbackValue='', UpdateSourceTrigger=PropertyChanged}"
+                   PlaceholderText="A little about this actor"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   Height="64"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        </StackPanel>
       </fields:RecordCard>
 
       <!-- the tabs -->

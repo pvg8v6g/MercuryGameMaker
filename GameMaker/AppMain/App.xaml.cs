@@ -162,6 +162,7 @@ public partial class App
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IMapEditService, MapEditService>();
         services.AddSingleton<IPropFillService, PropFillService>();
+        services.AddSingleton<ITerrainService, TerrainService>();
         services.AddSingleton<ITestLaunchService, TestLaunchService>();
         services.AddSingleton<IDialogueRenameService, DialogueRenameService>();
         services.AddSingleton<ILocationService, LocationService>();

@@ -115,6 +115,7 @@ public static class DialogueHelp
                     Inline("{pause}", "Stops typing for a quarter of a second."),
                     Inline("{pause:1.5}", "Stops typing for that many seconds."),
                     Inline("{wait}", "Stops until the player presses a key, then carries on in the same box."),
+                    Inline("{face:happy}", "Changes the speaker's face at this point in the line, while it's still typing. Use a face name or its number, or {face:none} to hide the picture. The next paragraph starts with its own face again."),
                     Inline("{auto}", "The box moves on by itself once the player has had time to read it."),
                     Inline("{slow}text{/slow}", "Types this part more slowly, for a dramatic line."),
                     Inline("{fast}text{/fast}", "Types this part faster, for a rushed line.")
@@ -148,7 +149,8 @@ public static class DialogueHelp
                 "preview and prints nothing in the game.",
                 [
                     Inline("{Rusk}", "The actor's current name, after any renames. The same as {actor:Rusk}."),
-                    Inline("{actor:Rusk.level}", "Something about an actor: .level, .class, .life, .maxlife, .mana, .maxmana, .exp, or any attribute by name such as .power."),
+                    Inline("{Tavren.nickname}", "The actor's nickname from the Actors page, such as Tav. It's their name when they have no nickname, or were renamed in the game. {leader.nickname} and {party:2.nickname} work too."),
+                    Inline("{actor:Rusk.level}", "Something about an actor: .nickname, .level, .class, .life, .maxlife, .mana, .maxmana, .exp, or any attribute by name such as .power."),
                     Inline("{leader}", "The party leader's name. {party:2} is whoever is second in the active party."),
                     Inline("{var:chapter}", "A variable's value."),
                     Inline("{var:nickname|stranger}", "A variable's value, or the word after | when the variable is empty."),

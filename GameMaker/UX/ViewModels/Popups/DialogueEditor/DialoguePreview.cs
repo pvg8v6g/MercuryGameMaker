@@ -53,6 +53,10 @@ public class DialoguePreview(
     private bool _asking;
     private List<DialoguePage> _pages = [];
 
+    // a page with {face:...} in it shows in steps, one for each face; the last step is the whole page
+    private const int WholePage = int.MaxValue;
+    private int _step = WholePage;
+
     // the question
     private List<(DialogueOption Option, bool Greyed, DialogueTextModel Text)> _options = [];
     private List<(int Id, string Name, GameIcon Icon)> _items = [];
@@ -147,6 +151,7 @@ public class DialoguePreview(
         var index = script.Boxes.FindLastIndex(x => x.Line <= line);
         _boxIndex = Math.Max(0, index);
         _pageIndex = 0;
+        _step = Plays ? 0 : WholePage;
         _asking = false;
         Draw();
     }
@@ -162,11 +167,12 @@ public class DialoguePreview(
         }
 
         _asking = false;
+        if (!Plays) _step = WholePage;
         _boxIndex = Math.Clamp(_boxIndex, 0, Math.Max(0, script.Boxes.Count - 1));
         Draw();
     }
 
-    /// <summary>Enter or a click: the next page, the next box, the question, then back to the start.</summary>
+    /// <summary>Enter or a click: the next face in the page, the next page, the next box, the question, then back to the start.</summary>
     public void Advance()
     {
         if (_answer is not null)
@@ -174,6 +180,7 @@ public class DialoguePreview(
             _answer = null;
             _boxIndex = 0;
             _pageIndex = 0;
+            _step = 0;
             Draw();
             return;
         }
@@ -184,9 +191,17 @@ public class DialoguePreview(
             return;
         }
 
+        if (_step < FaceStops().Count)
+        {
+            _step++;
+            Draw();
+            return;
+        }
+
         if (_pageIndex + 1 < _pages.Count)
         {
             _pageIndex++;
+            _step = 0;
             Draw();
             return;
         }
@@ -195,6 +210,7 @@ public class DialoguePreview(
         {
             _boxIndex++;
             _pageIndex = 0;
+            _step = 0;
             Draw();
             return;
         }
@@ -213,6 +229,7 @@ public class DialoguePreview(
 
         _boxIndex = 0;
         _pageIndex = 0;
+        _step = 0;
         Draw();
     }
 
@@ -311,9 +328,14 @@ public class DialoguePreview(
         _pageIndex = Math.Clamp(_pageIndex, 0, _pages.Count - 1);
 
         var last = _boxIndex == _script.Boxes.Count - 1 && _pageIndex == _pages.Count - 1;
+        var stops = FaceStops();
+        _step = Math.Min(_step, stops.Count);
+        var whole = _step == stops.Count;
         var text = new DialogueTextModel(_pages[_pageIndex].Pieces, _palette);
-        Box.ShowArrow = !(last && _script.Question is not null);
+        if (!whole) text.Revealed = stops[_step];
+        Box.ShowArrow = whole && !(last && _script.Question is not null);
         Status = _answer ?? $"Box {_boxIndex + 1} of {_script.Boxes.Count}" + (_pages.Count > 1 ? $" · page {_pageIndex + 1} of {_pages.Count}" : string.Empty)
+            + (stops.Count > 0 ? $" · face {_step + 1} of {stops.Count + 1}" : string.Empty)
             + (box.BeatBefore ? " · after a beat" : string.Empty) + (box.Auto ? " · moves on by itself" : string.Empty);
         if (_answer is not null) Box.ShowArrow = false;
         ShowBox(box, text, session).Forget();
@@ -360,9 +382,26 @@ public class DialoguePreview(
         return pages.Count > 0 ? pages : [new DialoguePage()];
     }
 
+    // where the page's text stops for each new face; one before the first letter is there from the start
+    private List<int> FaceStops() => IsBubble || _pageIndex >= _pages.Count
+        ? []
+        : [.. _pages[_pageIndex].Marks.Where(x => x.Kind == DialogueRunKind.Face && x.At > 0).Select(x => x.At).Distinct()];
+
+    // the last {face:...} the text shown so far has passed, in this page or one before it, or null for the line's own face
+    private string? FaceNow()
+    {
+        if (_pageIndex >= _pages.Count) return null;
+
+        var stops = FaceStops();
+        var until = _step < stops.Count ? stops[_step] : int.MaxValue;
+        return _pages.Take(_pageIndex).SelectMany(x => x.Marks)
+            .Concat(_pages[_pageIndex].Marks.Where(x => x.At < until))
+            .LastOrDefault(x => x.Kind == DialogueRunKind.Face)?.Face;
+    }
+
     private async Task ShowBox(DialogueBox box, DialogueTextModel text, int session)
     {
-        var (name, bust, onRight, _) = SpeakerOf(_boxIndex);
+        var (name, bust, onRight, _) = SpeakerOf(_boxIndex, FaceNow());
         await _pictures.LoadIcons(text);
         await _pictures.ShowSpeaker(Box, name, bust, onRight);
         if (session != _session) return;
@@ -372,7 +411,7 @@ public class DialoguePreview(
     }
 
     // the speaker of a box; the sides are worked out from the start of the block, since Alternate depends on who spoke before
-    private (string? Name, DialogueBust? Bust, bool OnRight, Guid? Actor) SpeakerOf(int index)
+    private (string? Name, DialogueBust? Bust, bool OnRight, Guid? Actor) SpeakerOf(int index, string? faceNow)
     {
         DialogueSides sides = new();
         (string?, DialogueBust?, bool, Guid?) result = (null, null, false, null);
@@ -390,7 +429,8 @@ public class DialoguePreview(
             var onRight = sides.Next(speaker, actor?.Guid.ToString() ?? speaker.Name, _faceSide);
             if (i < index) continue;
 
-            var bust = DialogueBust.For(speaker, database, locationService.GameDirectory, face?.FaceName, face?.FaceIndex);
+            var shown = faceNow is null ? speaker : speaker.WithFace(faceNow);
+            var bust = DialogueBust.For(shown, database, locationService.GameDirectory, face?.FaceName, face?.FaceIndex);
             result = (actor is null ? speaker.Name : values.NameOf(actor), bust, onRight, actor?.Guid);
         }
 
@@ -420,6 +460,7 @@ public class DialoguePreview(
             _boxIndex = _script.Boxes.Count - 1;
             _pages = Pages(_script.Boxes[_boxIndex]);
             _pageIndex = _pages.Count - 1;
+            _step = WholePage;
             var text = new DialogueTextModel(_pages[_pageIndex].Pieces, _palette);
             Box.ShowArrow = false;
             ShowBox(_script.Boxes[_boxIndex], text, session).Forget();
@@ -491,7 +532,7 @@ public class DialoguePreview(
     private async Task ShowChooser(DialogueQuestion question, int session)
     {
         var hasBox = _script.Boxes.Count > 0;
-        var (_, lastBust, lastOnRight, lastActor) = hasBox ? SpeakerOf(_script.Boxes.Count - 1) : (null, null, false, null);
+        var (_, lastBust, lastOnRight, lastActor) = hasBox ? SpeakerOf(_script.Boxes.Count - 1, FaceNow()) : (null, null, false, null);
         if (values.Chooser(question) is not { } chooser || (hasBox && chooser.Actor.Guid == lastActor)) return;
         var (_, database, speaker) = chooser;
 

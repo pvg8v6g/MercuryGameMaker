@@ -1,5 +1,6 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
@@ -29,6 +30,9 @@ public sealed partial class PopupHost
     /// </summary>
     public async Task<ContentDialogResult> ShowAsync<T>(T popup) where T : FrameworkElement, IPopupView
     {
+        // The keys go to the popup while it's up, and back to what had them once it closes.
+        var focused = FocusManager.GetFocusedElement(XamlRoot) as Control;
+
         // Lock the current top layer so its controls cannot be interacted with while the new popup is up.
         if (LayerRoot.Children.Count > 0)
         {
@@ -42,12 +46,15 @@ public sealed partial class PopupHost
 
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
+        popup.TabFocusNavigation = KeyboardNavigationMode.Cycle;
+        popup.Loaded += OnPopupLoaded;
         layer.Children.Add(popup);
 
         LayerRoot.Children.Add(layer);
         LayerRoot.Visibility = Visibility.Visible;
 
         var result = await popup.Shell.Result;
+        popup.Loaded -= OnPopupLoaded;
 
         LayerRoot.Children.Remove(layer);
 
@@ -60,6 +67,23 @@ public sealed partial class PopupHost
             LayerRoot.Visibility = Visibility.Collapsed;
         }
 
+        focused?.Focus(FocusState.Programmatic);
         return result;
+    }
+
+    // Without this the button that opened the popup keeps the focus behind it, and Enter opens another one. A popup
+    // that has already focused something of its own keeps that.
+    private static void OnPopupLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not (FrameworkElement popup and IPopupView view)) return;
+
+        for (var at = FocusManager.GetFocusedElement(popup.XamlRoot) as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at == popup) return;
+        }
+
+        view.Shell.IsTabStop = true;
+        view.Shell.UseSystemFocusVisuals = false;
+        view.Shell.Focus(FocusState.Programmatic);
     }
 }

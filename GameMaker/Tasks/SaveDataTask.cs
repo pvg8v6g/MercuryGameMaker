@@ -4,6 +4,7 @@ using GameLibrary.Services.Json;
 using GameLibrary.Services.Location;
 using GameLibrary.Tasks;
 using GameMaker.Services.Dialogue;
+using GameMaker.Services.Maps;
 
 namespace GameMaker.Tasks;
 
@@ -18,7 +19,8 @@ public class SaveDataTask(
     ILocationService locationService,
     IGameDataService gameDataService,
     IJsonService jsonService,
-    IDialogueRenameService dialogueRenameService) : EngineTask
+    IDialogueRenameService dialogueRenameService,
+    ITerrainService terrainService) : EngineTask
 {
     #region Constants
 
@@ -64,16 +66,19 @@ public class SaveDataTask(
     // saving only reads the game data and writes files, so it runs in the background and the editor stays responsive
     public override bool RunsInBackground => true;
 
-    public override Task Call()
+    public override async Task Call()
     {
+        // the cliffs of the last brush stroke may still be drawing
+        await terrainService.Finish();
+        terrainService.Claim();
         var gameDirectory = locationService.GameDirectory!;
         var files = BuildFiles(gameDirectory);
 
         // the names as saved: a later rename is offered to the dialogue before the next save
         dialogueRenameService.Remember();
 
-        // a file for every write, one for the backup, one for the clean up
-        MaxWork = files.Count + 2;
+        // a file for every write, one for the backup, one for the terrain pictures, one for the clean up
+        MaxWork = files.Count + 3;
 
         Backup(gameDirectory);
         Work++;
@@ -84,9 +89,11 @@ public class SaveDataTask(
             Work++;
         }
 
+        terrainService.Write();
+        Work++;
+
         RemoveDeletedData(gameDirectory, files.Keys);
         Work = MaxWork;
-        return Task.CompletedTask;
     }
 
     #endregion

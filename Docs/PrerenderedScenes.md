@@ -97,7 +97,7 @@ Goal: a water area's level fills every pixel whose height is below it, depth = l
 6. Test on Cordova's east river (H5 to H7: spring, gorge, falls, pond; surface 12.12 m in the data, banks a full step above the bed).
 7. Update Water.md sections 1 and 6 and this doc.
 
-Gameplay doesn't change: passability, levels and areas stay in the editor.
+Gameplay doesn't change: passability, levels and areas stay in the editor. The one exception is a water area with "Deep water stops walking" ticked (2026-12-24, off by default): the height image and the current water level then decide where walking stops (`GameEngine\Scenes\DeepWater.cs`, called from `HitboxSystem.HitsCollisionArea`). An entity's Level is a whole number and only says whether they're up on a bridge; the in-between heights on slopes are already in the depth.
 
 ### Step 3: walking behind map art (retires the Parallax layer)
 

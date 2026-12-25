@@ -13,6 +13,10 @@ public enum MapLayerType
     [MapLayer(Z = -100)]
     Ground,
 
+    // cliffs and walls painted with the Terrain tool, on the ground and under everyone
+    [MapLayer(Z = -98)]
+    Cliffs,
+
     [MapLayer(Z = 100)]
     Parallax,
 

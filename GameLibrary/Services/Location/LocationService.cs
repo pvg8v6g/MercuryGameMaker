@@ -131,6 +131,9 @@ public class LocationService(IJsonService jsonService) : ILocationService
         Directory.CreateDirectory(Path.Combine(GraphicsDirectory, "Icons"));
         Directory.CreateDirectory(Path.Combine(GraphicsDirectory, "Maps"));
 
+        // the rock textures cliffs are drawn with: pictures that repeat without seams
+        Directory.CreateDirectory(Path.Combine(GraphicsDirectory, "Terrain"));
+
         // trees, rocks, ruins and the like, placed on maps and sorted with the characters by where they meet the ground
         Directory.CreateDirectory(Path.Combine(GraphicsDirectory, "Props"));
     }

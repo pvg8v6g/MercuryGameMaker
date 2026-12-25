@@ -183,6 +183,17 @@
                        HorizontalAlignment="Center" />
           </StackPanel>
         </RadioButton>
+        <RadioButton Style="{StaticResource ToolRailButtonStyle}"
+                     GroupName="MapEditMode"
+                     IsChecked="{x:Bind ViewModel.IsTerrainMode, Mode=TwoWay}"
+                     ToolTipService.ToolTip="Terrain: drag to raise or lower the ground, or to paint cliffs. The rock is drawn when you let go. You paint the ground as seen from above: raised ground shows further up the map, with its wall standing on the edge you painted. Ctrl+Z and Ctrl+Y undo and redo. The rock stops the player where you see it, so it needs no Collision areas.">
+          <StackPanel Spacing="2">
+            <SymbolIcon Symbol="Edit" />
+            <TextBlock Text="Terrain"
+                       FontSize="10"
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+        </RadioButton>
         </StackPanel>
       </StackPanel>
 
@@ -325,6 +336,109 @@
                           IsChecked="{x:Bind ViewModel.ShowNight, Mode=TwoWay}"
                           ToolTipService.ToolTip="Show the map at midnight, with lights set to show at night lit (the same as Night in the View menu)." />
           </StackPanel>
+
+          <!-- Terrain: the brush, the rock and undo -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="10"
+                      Visibility="{x:Bind ViewModel.IsTerrainMode, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock VerticalAlignment="Center"
+                       Text="This map's cliffs and heights came with its art, so they can't be painted here."
+                       Visibility="{x:Bind ViewModel.TerrainTool.IsBlocked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="10"
+                        Visibility="{x:Bind ViewModel.TerrainTool.IsReady, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+              <ComboBox MinWidth="130"
+                        VerticalAlignment="Center"
+                        ItemsSource="{x:Bind ViewModel.TerrainTool.Brushes}"
+                        ItemTemplate="{StaticResource EnumDisplayNameTemplate}"
+                        SelectedItem="{x:Bind ViewModel.TerrainTool.Brush, Mode=TwoWay}"
+                        ToolTipService.ToolTip="Ground puts the ground at the Height. Same Level carries on the level where you start. Slope makes a way up or down: drag from the ground at one end to the ground at the other, about 8 tiles for each level, as wide as the brush. Cliffs are tall peaks of rock. Rock changes the rock of what's already painted and leaves its height. Erase puts back flat ground." />
+              <StackPanel Orientation="Horizontal"
+                          Spacing="6"
+                          Visibility="{x:Bind ViewModel.TerrainTool.HasHeight, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock VerticalAlignment="Center"
+                           Text="Height" />
+                <NumberBox VerticalAlignment="Center"
+                           Minimum="-8"
+                           Maximum="8"
+                           SmallChange="0.1"
+                           SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind ViewModel.TerrainTool.Height, Mode=TwoWay}"
+                           ToolTipService.ToolTip="In levels: type any height, like 1.35, or use the arrows. Ground: the level the ground ends up at, however often you paint over it. 0 is flat ground and a negative number is a hole. Cliffs: how tall the rock is. To change something you've painted, paint over it." />
+                <CheckBox Content="Add to ground"
+                          MinWidth="0"
+                          VerticalAlignment="Center"
+                          behaviors:PointerCursorBehavior.CursorType="Hand"
+                          IsChecked="{x:Bind ViewModel.TerrainTool.AddsHeight, Mode=TwoWay}"
+                          Visibility="{x:Bind ViewModel.TerrainTool.IsGround, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          ToolTipService.ToolTip="Go up by the Height from the ground where you start each stroke, or down when it's negative. Every new stroke in the same place goes further, so -0.5 twice is a hole of -1." />
+              </StackPanel>
+              <Slider Width="130"
+                      VerticalAlignment="Center"
+                      Minimum="24"
+                      Maximum="480"
+                      StepFrequency="24"
+                      Value="{x:Bind ViewModel.TerrainTool.BrushSize, Mode=TwoWay}"
+                      ToolTipService.ToolTip="Brush size" />
+              <DropDownButton Content="{x:Bind ViewModel.TerrainTool.RockText, Mode=OneWay}"
+                              VerticalAlignment="Center"
+                              behaviors:PointerCursorBehavior.CursorType="Hand"
+                              ToolTipService.ToolTip="The rock the brush paints cliffs and walls with. Pick another one at any time: what you've painted already keeps its own.">
+                <DropDownButton.Flyout>
+                  <Flyout Placement="Bottom">
+                    <StackPanel Spacing="10">
+                    <ComboBox MinWidth="180"
+                              Header="Rock"
+                              ItemsSource="{x:Bind ViewModel.TerrainTool.Rocks, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.TerrainTool.Rock, Mode=TwoWay}"
+                              ToolTipService.ToolTip="The rock of the cliffs and walls you paint next. The textures are in Graphics\Terrain." />
+                    <ComboBox MinWidth="180"
+                              Header="Patches"
+                              ItemsSource="{x:Bind ViewModel.TerrainTool.PatchChoices, Mode=OneWay}"
+                              SelectedItem="{x:Bind ViewModel.TerrainTool.Patches, Mode=TwoWay}"
+                              ToolTipService.ToolTip="A second rock that shows in small patches over the first" />
+                    <Button Content="Use on Whole Map"
+                            Command="{x:Bind ViewModel.TerrainTool.RockEverywhereCommand}"
+                            behaviors:PointerCursorBehavior.CursorType="Hand"
+                            ToolTipService.ToolTip="Give every cliff and wall on this map this rock" />
+                    <Button Content="New Rocks"
+                            Command="{x:Bind ViewModel.TerrainTool.NewRocksCommand}"
+                            behaviors:PointerCursorBehavior.CursorType="Hand"
+                            ToolTipService.ToolTip="Keep the painting, but shape its rocks differently" />
+                    </StackPanel>
+                  </Flyout>
+                </DropDownButton.Flyout>
+              </DropDownButton>
+              <Button Content="&#xE7A7;"
+                      FontFamily="{StaticResource SymbolThemeFontFamily}"
+                      VerticalAlignment="Center"
+                      Command="{x:Bind ViewModel.TerrainTool.UndoCommand}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Undo the last stroke (Ctrl+Z)" />
+              <Button Content="&#xE7A6;"
+                      FontFamily="{StaticResource SymbolThemeFontFamily}"
+                      VerticalAlignment="Center"
+                      Command="{x:Bind ViewModel.TerrainTool.RedoCommand}"
+                      behaviors:PointerCursorBehavior.CursorType="Hand"
+                      ToolTipService.ToolTip="Redo (Ctrl+Y)" />
+              <CheckBox Content="Stops walking"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        IsChecked="{x:Bind ViewModel.TerrainTool.StopsWalking, Mode=TwoWay}"
+                        ToolTipService.ToolTip="Nobody can walk on this map's cliffs or up and down its walls. Ground raised or lowered by less than 0.2 levels is walked over. Turn it off to block places yourself with Collision areas." />
+              <CheckBox Content="Show painting"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        behaviors:PointerCursorBehavior.CursorType="Hand"
+                        IsChecked="{x:Bind ViewModel.TerrainTool.ShowPainting, Mode=TwoWay}"
+                        ToolTipService.ToolTip="Show what's painted over the map: high ground blue, low ground purple, cliffs orange" />
+              <ProgressRing Width="20"
+                            Height="20"
+                            VerticalAlignment="Center"
+                            IsActive="{x:Bind ViewModel.TerrainTool.IsDrawing, Mode=OneWay}" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
 
         <StackPanel Grid.Column="1"
@@ -440,6 +554,12 @@
                 <KeyboardAccelerator Key="V"
                                      Modifiers="Control"
                                      behaviors:KeyboardAcceleratorBehavior.Command="{x:Bind ViewModel.PasteSelectionCommand}" />
+                <KeyboardAccelerator Key="Z"
+                                     Modifiers="Control"
+                                     behaviors:KeyboardAcceleratorBehavior.Command="{x:Bind ViewModel.TerrainTool.UndoCommand}" />
+                <KeyboardAccelerator Key="Y"
+                                     Modifiers="Control"
+                                     behaviors:KeyboardAcceleratorBehavior.Command="{x:Bind ViewModel.TerrainTool.RedoCommand}" />
                 <KeyboardAccelerator Key="F"
                                      behaviors:KeyboardAcceleratorBehavior.Command="{x:Bind ViewModel.FlipSelectionCommand}" />
                 <KeyboardAccelerator Key="Left"
@@ -776,6 +896,22 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+
+              <!-- Terrain: what's painted, seen from above, and the brush -->
+              <Image Width="{x:Bind ViewModel.MapPixelWidth, Mode=OneWay}"
+                     Height="{x:Bind ViewModel.MapPixelHeight, Mode=OneWay}"
+                     Source="{x:Bind ViewModel.TerrainTool.PaintingImage, Mode=OneWay}"
+                     Stretch="Fill"
+                     IsHitTestVisible="False"
+                     Visibility="{x:Bind ViewModel.TerrainTool.IsPaintingShown, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+              <Ellipse Canvas.Left="{x:Bind ViewModel.TerrainTool.BrushX, Mode=OneWay}"
+                       Canvas.Top="{x:Bind ViewModel.TerrainTool.BrushY, Mode=OneWay}"
+                       Width="{x:Bind ViewModel.TerrainTool.BrushSize, Mode=OneWay}"
+                       Height="{x:Bind ViewModel.TerrainTool.BrushSize, Mode=OneWay}"
+                       Stroke="{StaticResource LightYellowBrush}"
+                       StrokeThickness="2"
+                       IsHitTestVisible="False"
+                       Visibility="{x:Bind ViewModel.TerrainTool.IsBrushShown, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
               <!-- Prop stamp preview: the picked prop where a click would put it -->
               <Image Canvas.Left="{x:Bind ViewModel.PropTool.GhostX, Mode=OneWay}"

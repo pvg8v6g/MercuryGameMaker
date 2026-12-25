@@ -46,4 +46,14 @@ public sealed class DialogueSpeaker(string name)
 
     // *(left)* or *(right)* for this line only, null to follow the block's Face Side
     public DialogueFaceSide? Side { get; set; }
+
+    /// <summary>The same speaker with another face, as written in {face:...}: a name, a number counting from 1, or none.</summary>
+    public DialogueSpeaker WithFace(string face)
+    {
+        var speaker = new DialogueSpeaker(name) { Tag = Tag, Side = Side };
+        if (face.ToLowerInvariant() is "no face" or "noface" or "none") speaker.NoFace = true;
+        else if (int.TryParse(face, out var number)) speaker.ExpressionNumber = number;
+        else speaker.Expression = face;
+        return speaker;
+    }
 }

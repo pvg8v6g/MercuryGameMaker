@@ -222,6 +222,13 @@ public partial class DebugOverlay(
     // a collision and a bar on each side it's walled off from, like the editor: moving up onto it comes in through its bottom
     private static IEnumerable<DebugShape> WithBars(MapArea area, double scale)
     {
+        // the painted rock is blocked all over, not only at its edges
+        if (area is TerrainArea rock)
+        {
+            foreach (var (x, y, width, height) in rock.Boxes()) yield return new DebugShape(x * scale, y * scale, width * scale, height * scale, AreaColor(MapAreaType.Collision));
+            yield break;
+        }
+
         var box = ToShape(area, scale);
         yield return box;
 

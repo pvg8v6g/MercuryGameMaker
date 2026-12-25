@@ -1,4 +1,5 @@
 ﻿using GameEngine.Models;
+using GameEngine.Scenes;
 using GameEngine.Services.GameState;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Areas;
@@ -12,7 +13,7 @@ namespace GameEngine.Systems;
 /// An entity uses its hitboxes for every direction plus the ones for the direction it faces.
 /// An entity's level is its Z: it only bumps into areas and entities on the same level.
 /// </summary>
-public class HitboxSystem(IGameDataService gameDataService, IGameStateService gameStateService) : IEntitySystem
+public class HitboxSystem(IGameDataService gameDataService, IGameStateService gameStateService, DeepWater deepWater) : IEntitySystem
 {
     #region Update
 
@@ -197,18 +198,29 @@ public class HitboxSystem(IGameDataService gameDataService, IGameStateService ga
     }
 
     // the collision areas painted on the map in the editor and the prop footprints. One only stops moving onto it in the
-    // directions it blocks, an entity already standing on it moves freely, so a raised platform can be left from inside
+    // directions it blocks, an entity already standing on it moves freely, so a raised platform can be left from inside.
+    // Water too deep to walk in is in the way too
     public bool HitsCollisionArea(MapHitbox[] current, MapHitbox[] projected, Direction direction, int level)
     {
         foreach (var area in gameStateService.MapAreas)
         {
             if (area.AreaType != MapAreaType.Collision || area.Level != level || !area.Blocks(direction)) continue;
+
+            // a map's painted rock is all one area: someone already on some of it can walk off, never further on
+            if (area is TerrainArea rock)
+            {
+                if (Covered(rock, projected) > Covered(rock, current)) return true;
+                continue;
+            }
+
             if (current.Any(box => Overlaps(box, area))) continue;
             if (projected.Any(box => Overlaps(box, area))) return true;
         }
 
-        return false;
+        return deepWater.Blocks(current, projected, level);
     }
+
+    private int Covered(TerrainArea rock, MapHitbox[] boxes) => boxes.Sum(x => rock.Covered(x.X, x.Y, x.Width, x.Height, gameDataService.ScaleFactor));
 
     // map areas are saved in unscaled map pixels like entity positions. A shaped area is tested by its shape
     public bool Overlaps(MapHitbox box, MapArea area) => area.Overlaps(box.X, box.Y, box.Width, box.Height, gameDataService.ScaleFactor);

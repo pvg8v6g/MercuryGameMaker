@@ -575,8 +575,13 @@ public static partial class DialogueParser
                     }
 
                     FlushText();
-                    Tag(text[(i + 1)..end], lineAt(i));
+                    var content = text[(i + 1)..end];
+                    Tag(content, lineAt(i));
+
+                    // a face shows nothing itself, so with a space on both sides only one of them is kept
+                    var spaced = i == 0 || char.IsWhiteSpace(text[i - 1]);
                     i = end;
+                    if (spaced && content.TrimStart().StartsWith("face:", StringComparison.OrdinalIgnoreCase) && i + 1 < text.Length && text[i + 1] == ' ') i++;
                     continue;
             }
 
@@ -655,6 +660,9 @@ public static partial class DialogueParser
                 case "wait":
                     Add(new DialogueRun(DialogueRunKind.Wait, Style()));
                     return;
+                case "face":
+                    script.Warnings.Add(new DialogueWarning(line, "{face} needs a face, like {face:happy}."));
+                    return;
                 case "auto":
                     if (box is not null) box.Auto = true;
                     else script.Warnings.Add(new DialogueWarning(line, "{auto} only works in a line's text."));
@@ -669,6 +677,17 @@ public static partial class DialogueParser
                 var color = word[6..].Trim();
                 if (color.Length == 0) script.Warnings.Add(new DialogueWarning(line, "{color} needs a colour name, like {color:gold}."));
                 else colors.Push((color, line));
+                return;
+            }
+
+            if (lower.StartsWith("face:"))
+            {
+                var face = word[5..].Trim();
+                if (face.Length == 0) script.Warnings.Add(new DialogueWarning(line, "{face} needs a face, like {face:happy}."));
+                else if (box is null) script.Warnings.Add(new DialogueWarning(line, "{face:...} only works in a line's text."));
+                else if (box.Speaker is null) script.Warnings.Add(new DialogueWarning(line, $"{{{word}}}: narration has no speaker, so there's no face to change."));
+                else if (int.TryParse(face, out var number) && number < 1) script.Warnings.Add(new DialogueWarning(line, "Face numbers start at 1."));
+                else Add(new DialogueRun(DialogueRunKind.Face, Style(), face, Line: line));
                 return;
             }
 

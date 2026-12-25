@@ -227,6 +227,7 @@ public class MapScene(
             gameStateService.MapAreas.Clear();
             gameStateService.MapAreas.AddRange(map.Areas);
             gameStateService.MapAreas.AddRange(footprints);
+            if (TerrainArea.For(map) is { } terrain) gameStateService.MapAreas.Add(terrain);
 
             pageRunner.Clear();
             itemPopups.Clear();

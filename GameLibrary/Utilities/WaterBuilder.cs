@@ -48,6 +48,25 @@ public static class WaterBuilder
 
     #endregion
 
+    #region Fields
+
+    // the library's sea matched to how the island's art is painted: even green shallows with no bright rim or band,
+    // turning to black between DeepStart and DeepEnd
+    private static readonly WaterStyle Sea = WaterStyle.Sea with
+    {
+        Tint = new Vector3(0.4219f, 0.3674f, 0.3067f),
+        ShoreBrightness = 1.0f,
+        BandContrast = 0.0f,
+        BandTint = Vector3.One,
+        DeepColor = Vector3.Zero,
+        DeepStart = 0.34f,
+        DeepEnd = 0.52f,
+        EdgeSoftness = 0.1f,
+        SurfaceColor = new Vector3(0.0674f, 0.1857f, 0.2128f)
+    };
+
+    #endregion
+
     #region Methods
 
     // where a map's heights are: a PNG the size of the map whose red and green hold a 16-bit height (red the high byte),
@@ -171,7 +190,7 @@ public static class WaterBuilder
         WaterStylePreset.CavePool => WaterStyle.CavePool,
         WaterStylePreset.Swamp => WaterStyle.Swamp,
         WaterStylePreset.Dam => WaterStyle.Dam,
-        _ => WaterStyle.Sea
+        _ => Sea
     };
 
     // a shaped area's corners from its top left, times the scale it's drawn at (a heat haze is sized in the game's pixels).

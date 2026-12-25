@@ -68,6 +68,16 @@ public sealed class MapScene
     // something another picture places on screen (a waterfall puts its mist at its foot), the camera leaves it alone
     public void AddPlacedBy(PictureBox sprite, double z) => Insert(sprite, new SceneSprite(new Point(0, 0), z, 0, 1.0f, PlacesItself: true));
 
+    // takes out a picture nothing else on the map uses. The canvas lets go of its bitmap
+    public void Remove(string imagePath)
+    {
+        foreach (var sprite in Sprites.Where(x => x.ImagePath == imagePath).ToArray())
+        {
+            Sprites.Remove(sprite);
+            _sprites.Remove(sprite);
+        }
+    }
+
     // moving does not re-sort, rebuild the scene once the move is finished
     public void Move(PictureBox sprite, double worldX, double worldY, EditorCamera camera)
     {

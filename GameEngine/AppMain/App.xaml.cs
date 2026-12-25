@@ -174,6 +174,7 @@ public partial class App
         services.AddSingleton<MapAudio>();
         services.AddSingleton<MapWeather>();
         services.AddSingleton<MapWater>();
+        services.AddSingleton<DeepWater>();
         services.AddSingleton<MapGround>();
         services.AddSingleton<MapPropWater>();
         services.AddSingleton<MapDayNight>();

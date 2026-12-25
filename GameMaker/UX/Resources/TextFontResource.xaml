@@ -51,6 +51,18 @@
                           VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
                           VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
                           ZoomMode="Disabled" />
+            <!-- the faded hint in an empty box: WinUI finds it by this name and hides it once there's text -->
+            <TextBlock x:Name="PlaceholderTextContentPresenter"
+                       Grid.Row="1"
+                       Grid.Column="0"
+                       Grid.ColumnSpan="2"
+                       Foreground="{Binding PlaceholderForeground, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={ThemeResource TextFillColorTertiaryBrush}}"
+                       Margin="{TemplateBinding BorderThickness}"
+                       Padding="{TemplateBinding Padding}"
+                       Text="{TemplateBinding PlaceholderText}"
+                       TextAlignment="{TemplateBinding TextAlignment}"
+                       TextWrapping="{TemplateBinding TextWrapping}"
+                       IsHitTestVisible="False" />
             <Button x:Name="DeleteButton"
                     Grid.Row="1"
                     Grid.Column="1"

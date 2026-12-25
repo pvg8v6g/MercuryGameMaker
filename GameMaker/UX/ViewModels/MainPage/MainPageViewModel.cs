@@ -44,6 +44,7 @@ public partial class MainPageViewModel(
     INavigationService navigationService,
     IMapEditService mapEditService,
     IPropFillService propFillService,
+    ITerrainService terrainService,
     ITestLaunchService testLaunchService) : BaseViewModel
 {
     #region Fields
@@ -151,12 +152,17 @@ public partial class MainPageViewModel(
 
     public LightTool LightTool => field ??= new LightTool(this);
 
+    public TerrainTool TerrainTool => field ??= new TerrainTool(this, terrainService, navigationService);
+
+    public string GraphicsDirectory => locationService.GraphicsDirectory!;
+
     private IMapTool ActiveTool => EditMode switch
     {
         MapEditMode.Areas => AreaTool,
         MapEditMode.Props => PropTool,
         MapEditMode.Paths => PathTool,
         MapEditMode.Lights => LightTool,
+        MapEditMode.Terrain => TerrainTool,
         _ => EntityTool
     };
 
@@ -172,11 +178,13 @@ public partial class MainPageViewModel(
             OnPropertyChanged(nameof(IsPropMode));
             OnPropertyChanged(nameof(IsPathMode));
             OnPropertyChanged(nameof(IsLightMode));
+            OnPropertyChanged(nameof(IsTerrainMode));
             OnPropertyChanged(nameof(PathsVisible));
             DeleteSelectionCommand.RaiseCanExecuteChanged();
             EditSelectionCommand.RaiseCanExecuteChanged();
             ApplyFocus();
             PropTool.OnModeChanged();
+            TerrainTool.OnModeChanged();
             Select(null);
 
             // the Lights tool keeps its picked light between visits, so what's selected changes with the mode
@@ -231,6 +239,15 @@ public partial class MainPageViewModel(
         set
         {
             if (value) EditMode = MapEditMode.Lights;
+        }
+    }
+
+    public bool IsTerrainMode
+    {
+        get => EditMode == MapEditMode.Terrain;
+        set
+        {
+            if (value) EditMode = MapEditMode.Terrain;
         }
     }
 
@@ -727,6 +744,7 @@ public partial class MainPageViewModel(
         OnPropertyChanged(nameof(MapPixelWidth));
         OnPropertyChanged(nameof(MapPixelHeight));
         RebuildGrid();
+        TerrainTool.Resize();
         RebuildScene(); // environments are tiled to the map size
         OnCameraChanged();
     }
@@ -743,6 +761,7 @@ public partial class MainPageViewModel(
     {
         RebuildTree(SelectedMap?.Guid);
         RefreshMapState();
+        TerrainTool.Load(IsMapSelected ? SelectedMap : null);
     }
 
     private void ToggleToolRail()
@@ -837,7 +856,7 @@ public partial class MainPageViewModel(
         {
             MapSceneBuilder.Build(
                 Scene,
-                Map.Layers.Where(x => IsLayerShown(x.Layer)),
+                Map.Layers.Where(x => IsLayerShown(x.Layer) && !(x.Layer.Type == MapLayerType.Cliffs && SelectedMap is { } painted && TerrainTool.HasDrawing(painted))),
                 ShowEnvironments ? Map.Environments.Where(x => x.IsOn) : [],
                 Entities,
                 PropTool.Props,
@@ -852,6 +871,7 @@ public partial class MainPageViewModel(
                 MapPixelWidth,
                 MapPixelHeight,
                 TileSize);
+            if (Map.Layers.FirstOrDefault(x => x.Layer.Type == MapLayerType.Cliffs) is { } cliffs) TerrainTool.AddTo(Scene, cliffs.Layer);
         }
 
         PropTool.RefreshFootprints();
@@ -930,6 +950,16 @@ public partial class MainPageViewModel(
     // when they arrive. Null when the map has none
     private SceneHeights? MapHeights(GameMap map)
     {
+        // painted since the editor opened: the heights as drawn last, saved or not
+        if (TerrainTool.HasDrawing(map))
+        {
+            _heightsSource = null;
+            _heights = TerrainTool.Heights(map);
+            MapHasHeights = _heights is not null;
+            ShowWaterDepth = _heights is null;
+            return _heights;
+        }
+
         var path = locationService.GraphicsDirectory is { } graphics ? WaterBuilder.HeightPath(graphics, map.Id) : null;
         (string Path, DateTime Written)? source = path is not null && File.Exists(path) ? (path, File.GetLastWriteTimeUtc(path)) : null;
         if (source == _heightsSource) return _heights;
@@ -1014,7 +1044,7 @@ public partial class MainPageViewModel(
         RefreshWater();
     }
 
-    // water areas with the same name are one body of water with one level, style and ripples: a change to one goes to
+    // water areas with the same name are one body of water with one level, style, ripples and walking limit: a change to one goes to
     // all of them, and an area renamed into a body takes the body's
     private void KeepBodyLevel(MapArea area, string? property)
     {
@@ -1038,10 +1068,18 @@ public partial class MainPageViewModel(
                 case nameof(MapArea.ShowRipples):
                     foreach (var other in others) other.ShowRipples = area.ShowRipples;
                     break;
+                case nameof(MapArea.StopsWalking):
+                    foreach (var other in others) other.StopsWalking = area.StopsWalking;
+                    break;
+                case nameof(MapArea.WalkDepth):
+                    foreach (var other in others) other.WalkDepth = area.WalkDepth;
+                    break;
                 case nameof(MapArea.Name) or nameof(MapArea.AreaType):
                     area.WaterLevel = others[0].WaterLevel;
                     area.WaterStyle = others[0].WaterStyle;
                     area.ShowRipples = others[0].ShowRipples;
+                    area.StopsWalking = others[0].StopsWalking;
+                    area.WalkDepth = others[0].WalkDepth;
                     break;
             }
         }
@@ -1083,6 +1121,7 @@ public partial class MainPageViewModel(
         {
             PathTool.Load(null);
             LightTool.Load(null);
+            TerrainTool.Load(null);
             return;
         }
 
@@ -1090,6 +1129,7 @@ public partial class MainPageViewModel(
         foreach (var area in map.Areas) Areas.Add(new MapAreaModel(area, AreaTool.GridSize));
         PathTool.Load(map);
         LightTool.Load(map);
+        TerrainTool.Load(map);
     }
 
     // the grid shows what the cursor snaps to
@@ -1100,7 +1140,7 @@ public partial class MainPageViewModel(
 
         // props (and entities with Snap to tile off) sit on the 4 px character step grid, too fine to draw, so the tile
         // grid shows instead
-        var size = IsPropMode || IsEntityMode ? TileSize : SnapSize;
+        var size = IsPropMode || IsEntityMode || IsTerrainMode ? TileSize : SnapSize;
         for (var x = 0; x <= MapPixelWidth; x += size) GridLines.Add(new GridLine(x, 0, x, MapPixelHeight));
         for (var y = 0; y <= MapPixelHeight; y += size) GridLines.Add(new GridLine(0, y, MapPixelWidth, y));
     }
@@ -1171,8 +1211,8 @@ public partial class MainPageViewModel(
         var inside = EditorGrid.IsInside(world, MapPixelWidth, MapPixelHeight);
         _lastWorld = world;
 
-        // the hover box marks the cell the cursor snaps to, props show their picture instead
-        IsHovering = inside && !IsPropMode;
+        // the hover box marks the cell the cursor snaps to, props show their picture and terrain its brush instead
+        IsHovering = inside && !IsPropMode && !IsTerrainMode;
         if (inside)
         {
             var cell = EditorGrid.ToCell(world, SnapSize, MapPixelWidth, MapPixelHeight);

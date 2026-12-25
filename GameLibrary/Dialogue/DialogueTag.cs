@@ -52,7 +52,7 @@ public sealed record DialogueTag(
     // the actor properties every game has; any attribute name (.power) is allowed as well
     public static IReadOnlySet<string> ActorProperties { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "level", "class", "life", "maxlife", "mana", "maxmana", "exp"
+        "nickname", "level", "class", "life", "maxlife", "mana", "maxmana", "exp"
     };
 
     public static bool IsKind(string word) => NamedKinds.Contains(word) || PlainKinds.Contains(word);

@@ -23,6 +23,9 @@ public class DialoguePictures(IGraphicsService graphicsService, InterfaceImages 
     private readonly Dictionary<string, BitmapImage> _pictures = [];
     private readonly Dictionary<string, (double Width, double Height)> _sizes = [];
 
+    // bumped for each speaker or face shown, so a slower picture from before doesn't land over a newer one
+    private int _speaker;
+
     #endregion
 
     #region Methods
@@ -30,10 +33,14 @@ public class DialoguePictures(IGraphicsService graphicsService, InterfaceImages 
     /// <summary>Shows the speaker's name and bust on the box. A missing picture shows no bust rather than failing.</summary>
     public async Task ShowSpeaker(DialogueBoxModel box, string? name, DialogueBust? bust, bool onRight)
     {
+        var speaker = ++_speaker;
         box.Name = name;
         box.BustOnRight = onRight;
 
-        if (await Bust(bust) is not { } found)
+        var picture = await Bust(bust);
+        if (speaker != _speaker) return;
+
+        if (picture is not { } found)
         {
             box.SetBust(null, Rect.Empty, 0, 0);
             return;

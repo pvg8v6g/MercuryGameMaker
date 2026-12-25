@@ -3,6 +3,7 @@ using GameEngine.Models;
 using GameEngine.Models.Battle;
 using GameEngine.Navigation;
 using GameEngine.Pages;
+using GameEngine.Scenes;
 using GameEngine.Services.GameState;
 using GameLibrary.Enumerations;
 using GameLibrary.Models.Actions;
@@ -30,6 +31,7 @@ public class MovementRouteSystem(
     NavigationService navigationService,
     PathWalker pathWalker,
     HitboxSystem hitboxSystem,
+    DeepWater deepWater,
     BalloonSystem balloonSystem,
     AnimationSystem animationSystem) : IEntitySystem
 {
@@ -454,7 +456,7 @@ public class MovementRouteSystem(
     #region Place Randomly
 
     // the entity's feet go on a random open tile of the area it stands in: every tile it could reach from its own
-    // without crossing a collision area on its level (the walls of a battle field). A tile another entity was placed on
+    // without crossing a collision area on its level (the walls of a battle field) or water too deep to walk in. A tile another entity was placed on
     // is skipped while there are free ones. The whole entity moves with its feet, so its picture stands on the tile
     private void PlaceRandomly(MapEntity entity, PositionModule position, RouteState state)
     {
@@ -483,7 +485,8 @@ public class MovementRouteSystem(
         if (entity.State<ProjectileState>() is { IsProjectile: true } projectile) projectile.Jumped = true;
     }
 
-    // the tiles reachable from the start tile, walking tile to tile, without stepping on a collision area of the level
+    // the tiles reachable from the start tile, walking tile to tile, without stepping on a collision area of the level or into
+    // water too deep to walk in
     private List<(int X, int Y)> OpenArea(int width, int height, (int X, int Y) start, int level)
     {
         var scale = gameDataService.ScaleFactor;
@@ -499,6 +502,7 @@ public class MovementRouteSystem(
 
             var (x, y) = (cell.X * tile, cell.Y * tile);
             if (walls.Any(wall => wall.Overlaps(x, y, tile, tile, scale))) continue;
+            if (deepWater.TooDeep(x + (tile / 2.0), y + tile, level)) continue;
 
             open.Add(cell);
             foreach (var next in new[] { (cell.X + 1, cell.Y), (cell.X - 1, cell.Y), (cell.X, cell.Y + 1), (cell.X, cell.Y - 1) })

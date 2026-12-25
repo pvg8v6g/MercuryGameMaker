@@ -15,7 +15,10 @@ public enum DialogueRunKind
     Pause,
 
     // {wait}: typing stops until the player presses the key
-    Wait
+    Wait,
+
+    // {face:happy}: the speaker's face changes here, Text is the face as written (a name, a number or none)
+    Face
 }
 
 public enum DialogueTextSize
@@ -41,5 +44,5 @@ public readonly record struct DialogueTextStyle(
     DialogueTextSize Size,
     DialogueTextSpeed Speed);
 
-/// <summary>A piece of a box: styled text, a value tag, a line break or a pause.</summary>
-public sealed record DialogueRun(DialogueRunKind Kind, DialogueTextStyle Style, string Text = "", DialogueTag? Tag = null, double Seconds = 0);
+/// <summary>A piece of a box: styled text, a value tag, a line break, a pause or a change of face (Line is where it's written).</summary>
+public sealed record DialogueRun(DialogueRunKind Kind, DialogueTextStyle Style, string Text = "", DialogueTag? Tag = null, double Seconds = 0, int Line = 0);

@@ -33,6 +33,7 @@
                         VerticalContentAlignment="Stretch"
                         behaviors:PointerCommandBehavior.FocusOnPressed="True"
                         behaviors:PointerCommandBehavior.PointerPressedCommand="{x:Bind ViewModel.PreviewClickCommand}"
+                        behaviors:KeyCommandBehavior.FocusOnLoaded="True"
                         behaviors:KeyCommandBehavior.KeyDownCommand="{x:Bind ViewModel.PreviewKeyCommand}">
           <Viewbox Stretch="Uniform">
             <Grid Width="{x:Bind ViewModel.Preview.GameWidth}"
@@ -67,7 +68,9 @@
           </Grid.ColumnDefinitions>
           <TextBlock Text="{x:Bind ViewModel.Preview.Status, Mode=OneWay}"
                      TextWrapping="Wrap" />
+          <!-- these buttons leave the keys with the picture, so Enter still steps on after a click -->
           <Button Grid.Column="1"
+                  AllowFocusOnInteraction="False"
                   Command="{x:Bind ViewModel.RestartCommand}"
                   ToolTipService.ToolTip="Play the talk again from the top, with the test values as they are now.">
             <StackPanel Orientation="Horizontal"
@@ -96,9 +99,11 @@
                        VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Content="Yes, it passes"
+                    AllowFocusOnInteraction="False"
                     Command="{x:Bind ViewModel.TakeThenCommand}" />
             <Button Grid.Column="2"
                     Content="No"
+                    AllowFocusOnInteraction="False"
                     Command="{x:Bind ViewModel.TakeElseCommand}" />
           </Grid>
         </Border>

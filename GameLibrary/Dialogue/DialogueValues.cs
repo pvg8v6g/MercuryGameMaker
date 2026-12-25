@@ -91,6 +91,7 @@ public static class DialogueValues
         {
             if (box.Speaker is { } speaker) CheckSpeaker(script, box.Line, speaker, values);
             CheckRuns(script, box.Runs, values);
+            CheckFaces(script, box, values);
         }
 
         if (script.Question is { } question)
@@ -167,6 +168,30 @@ public static class DialogueValues
             actor = values.Actor(speaker.Name);
         }
 
+        CheckFace(script, line, speaker, actor);
+    }
+
+    // every {face:...} in the line, against the faces its speaker has
+    private static void CheckFaces(DialogueScript script, DialogueBox box, IDialogueValues values)
+    {
+        if (box.Speaker is not { } speaker) return;
+
+        // only an actor named outright can be checked, a party place changes in game
+        var name = speaker.Tag switch
+        {
+            null => speaker.Name,
+            { Kind: DialogueTag.Actor, NameTag: null } tag => tag.Name,
+            _ => null
+        };
+        if (name is null) return;
+
+        var actor = values.Actor(name);
+        if (actor is null && speaker.Tag is not null) return;
+        foreach (var run in box.Runs.Where(x => x.Kind == DialogueRunKind.Face)) CheckFace(script, run.Line, speaker.WithFace(run.Text), actor);
+    }
+
+    private static void CheckFace(DialogueScript script, int line, DialogueSpeaker speaker, DialogueActor? actor)
+    {
         var face = speaker.Expression ?? speaker.ExpressionNumber?.ToString(CultureInfo.InvariantCulture);
         if (actor is null)
         {
@@ -193,7 +218,7 @@ public static class DialogueValues
 
     // counts get separators (1,250); names and classes are left alone
     private static bool IsNumeric(DialogueTag tag) => tag.Property is { } property
-        ? property != "class"
+        ? property is not ("class" or "nickname")
         : tag.Kind is DialogueTag.Var or DialogueTag.Money or DialogueTag.Influence;
 
     private static bool IsOn(string? text)

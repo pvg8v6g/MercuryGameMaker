@@ -130,6 +130,20 @@ public partial class MapArea : Area
         set => SetField(ref field, value);
     } = true;
 
+    // whether nobody can walk where the water is deeper than WalkDepth (levels), at whatever level it is right now. Off,
+    // water never stops anyone. Shared by a body of water like its level
+    public bool StopsWalking
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    public double WalkDepth
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 0.35;
+
     // rapids, 0 (none) to 1: standing waves over the rocks and churned water carried downstream. Give it a fast flow too
     public double WaterRoughness
     {
@@ -262,7 +276,7 @@ public partial class MapArea : Area
     }
 
     // whether a point (map pixels) is inside the area
-    public bool Contains(double x, double y)
+    public virtual bool Contains(double x, double y)
     {
         if (x < OffsetX || x >= OffsetX + Width || y < OffsetY || y >= OffsetY + Height) return false;
         return !IsShaped || AreaShape.Inside(Outline(), x, y);
@@ -270,7 +284,7 @@ public partial class MapArea : Area
 
     // whether a box overlaps the area, both in map pixels times the scale (the game's scaled pixels). Boxes that only touch
     // its edge don't overlap it
-    public bool Overlaps(double x, double y, double width, double height, double scale = 1)
+    public virtual bool Overlaps(double x, double y, double width, double height, double scale = 1)
     {
         var left = OffsetX * scale;
         var top = OffsetY * scale;

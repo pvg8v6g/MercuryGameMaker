@@ -37,7 +37,7 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
 
     private const int MaxSuggestions = 40;
 
-    private static readonly string[] Properties = ["level", "class", "life", "maxlife", "mana", "maxmana", "exp"];
+    private static readonly string[] Properties = ["nickname", "level", "class", "life", "maxlife", "mana", "maxmana", "exp"];
 
     private static readonly (string Kind, string Detail)[] Kinds =
     [
@@ -64,13 +64,14 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
         ("fast", "faster typing, up to {/fast}"),
         ("pause", "a short pause, or pause:1.5"),
         ("wait", "waits for the key"),
+        ("face", "changes the speaker's face from here"),
         ("auto", "the box moves on by itself"),
         ("if", "only shows the option when…"),
         ("default", "the option the cursor starts on")
     ];
 
     // these take a name after a colon, the rest are whole
-    private static readonly HashSet<string> TakesName = ["var", "switch", "actor", "party", "item", "arte", "state", "enemy", "class", "influence", "tier", "color", "if"];
+    private static readonly HashSet<string> TakesName = ["var", "switch", "actor", "party", "item", "arte", "state", "enemy", "class", "influence", "tier", "color", "face", "if"];
 
     #endregion
 
@@ -101,6 +102,14 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
     [GeneratedRegex(@"^\s*(?<name>\p{Lu}[^:*(){}]{0,40}?)\s*\((?<partial>[^),]*)$")]
     private static partial Regex ShorthandExpressionPattern();
 
+    // {face:partial  the speaker's faces
+    [GeneratedRegex(@"\{\s*face:(?<partial>[^{}]*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex FaceTagPattern();
+
+    // who a paragraph's first line is said by: **Rusk**, **Rusk:** or Rusk (
+    [GeneratedRegex(@"^\s*(?:\*\*(?<name>[^*:]+):?\*\*|(?<name>\p{Lu}[^:*(){}]{0,40}?)\s*\()")]
+    private static partial Regex ParagraphSpeakerPattern();
+
     [GeneratedRegex(@"^\s*\*\*(?<partial>[^*]*)$")]
     private static partial Regex SpeakerPattern();
 
@@ -125,6 +134,12 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
             var partial = variable.Groups["partial"].Value;
             var close = after.StartsWith('`') ? string.Empty : "`";
             return Result(caret, partial, VariableNames().Select(x => new DialogueSuggestion(x, "variable", x + close)));
+        }
+
+        if (FaceTagPattern().Match(prefix) is { Success: true } face)
+        {
+            if (ParagraphSpeaker(text, lineStart) is not { } name) return null;
+            return Expressions(name, face.Groups["partial"].Value, caret, after.StartsWith('}') ? string.Empty : "}");
         }
 
         if (TagStart(prefix) is { } tagStart) return Tag(prefix[(tagStart + 1)..], caret, after);
@@ -196,10 +211,10 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
     {
         var close = after.StartsWith('}') ? string.Empty : "}";
 
-        // {actor:Rusk.  properties
+        // {actor:Rusk.  and {Rusk.  properties
         var colon = partial.IndexOf(':');
         var dot = partial.LastIndexOf('.');
-        if (colon > 0 && dot > colon)
+        if (dot > 0 && (colon > 0 ? dot > colon : values.Database(partial[..dot]) is not null))
         {
             var property = partial[(dot + 1)..];
             var names = Properties.Concat(gameDataService.Attributes.Select(x => x.Name.ToLowerInvariant()));
@@ -217,7 +232,10 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
         // {partial  kinds, and actors by name ({Rusk})
         var kinds = Kinds.Select(x => new DialogueSuggestion(x.Kind, x.Detail, x.Kind + (TakesName.Contains(x.Kind) ? (x.Kind == "if" ? " " : ":") : close)));
         var actors = gameDataService.Actors.Select(x => new DialogueSuggestion(x.Name, "actor's name", x.Name + close));
-        return Result(caret, partial, kinds.Concat(actors));
+        var nicknames = gameDataService.Actors
+            .Where(x => !string.IsNullOrWhiteSpace(x.Nickname))
+            .Select(x => new DialogueSuggestion($"{x.Name}.nickname", x.Nickname, $"{x.Name}.nickname{close}"));
+        return Result(caret, partial, kinds.Concat(actors).Concat(nicknames));
     }
 
     private IEnumerable<DialogueSuggestion> Names(string kind) => kind switch
@@ -311,6 +329,16 @@ public partial class DialogueCompletions(IGameDataService gameDataService, ILoca
         // nothing to offer, or the only one is exactly what's typed
         if (found.Length == 0 || (found.Length == 1 && string.Equals(found[0].Text, typed, StringComparison.OrdinalIgnoreCase))) return null;
         return new DialogueCompletion(caret - partial.Length, partial.Length, found);
+    }
+
+    // the name at the start of the paragraph this line is in
+    private static string? ParagraphSpeaker(string text, int lineStart)
+    {
+        while (!StartsParagraph(text, lineStart)) lineStart = lineStart < 2 ? 0 : text.LastIndexOf('\n', lineStart - 2) + 1;
+
+        var end = text.IndexOf('\n', lineStart);
+        var line = end < 0 ? text[lineStart..] : text[lineStart..end];
+        return ParagraphSpeakerPattern().Match(line) is { Success: true } speaker ? speaker.Groups["name"].Value : null;
     }
 
     // the line starts the text, or comes after a blank line

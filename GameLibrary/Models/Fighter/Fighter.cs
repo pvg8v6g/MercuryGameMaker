@@ -9,6 +9,13 @@ public partial class Fighter : BaseModel
 {
     #region Properties
 
+    // the short name friends use (Tav for Tavren), printed in dialogue by {Tavren.nickname}. Empty means the full name
+    public string Nickname
+    {
+        get;
+        set => SetField(ref field, value);
+    } = string.Empty;
+
     public string Description
     {
         get;
